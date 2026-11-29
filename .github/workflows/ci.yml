@@ -70,6 +70,8 @@ jobs:
         run: psql "$E2E_DB_URL" -v ON_ERROR_STOP=1 -f e2e/db/rls-audit.sql
       - name: Isolation audit (no row points across workspaces, tenant clock, archive cascade, link guards)
         run: psql "$E2E_DB_URL" -v ON_ERROR_STOP=1 -f e2e/db/isolation-audit.sql
+      - name: Staff audit (the team CRM answers its team only, each role keeps to its part, reads and writes are logged)
+        run: psql "$E2E_DB_URL" -v ON_ERROR_STOP=1 -f e2e/db/staff-audit.sql
       - name: Install browsers
         run: npx playwright install --with-deps chromium webkit
       - name: Build the app against the local stack
