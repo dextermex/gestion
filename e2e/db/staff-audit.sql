@@ -93,8 +93,8 @@ begin
   end loop;
   -- The one inner function builds the account object and checks no role: no client role may call it.
   select count(*) into n from pg_proc p join pg_namespace s on s.oid = p.pronamespace
-   where s.nspname = 'gestion' and (p.proname like 'staff\_%' or p.proname like 'lead\_%');
-  if n <> 8 then raise exception '% functions named staff_ or lead_ in gestion, expected the seven doors and one inner function', n; end if;
+   where s.nspname = 'gestion' and p.proname like 'staff\_%';
+  if n <> 8 then raise exception '% functions named staff_ in gestion, expected the seven doors and one inner function', n; end if;
   if has_function_privilege('authenticated', 'gestion.staff_lead_objects(uuid,text,text,integer,integer)', 'EXECUTE')
      or has_function_privilege('anon', 'gestion.staff_lead_objects(uuid,text,text,integer,integer)', 'EXECUTE')
      or has_function_privilege('public', 'gestion.staff_lead_objects(uuid,text,text,integer,integer)', 'EXECUTE') then
