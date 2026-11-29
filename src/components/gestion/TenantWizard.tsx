@@ -346,8 +346,9 @@ export default function TenantWizard({
             results.push({ name, email: p.email.trim(), link: null, mailed: false });
           }
         }
+        // No refresh here: this page's own server render sends a let lot to its property, which would take the
+        // result away before it is read. "Ouvrir la location" goes there and refreshes.
         setActivated(results);
-        router.refresh();
         return;
       }
       setActivateError(
