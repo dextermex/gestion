@@ -5,6 +5,7 @@ import { reminderDue, type Reminder } from "@/domain/billing/trial";
 import { LOCALES, fmt, type Locale } from "@/lib/i18n/config";
 import type { Dict } from "@/lib/i18n/fr";
 import { escapeHtml, type MailMessage, type MailResult } from "@/lib/mail";
+import { mailButton, mailFrame, mailLead, mailNote, mailParagraph } from "@/lib/delivery/layout";
 import { euros, formatDate } from "@/lib/types";
 import { dayOf, periodName } from "./format";
 import { APP, META, subscriptionView, type SubscriptionView } from "./service";
@@ -28,13 +29,13 @@ export function reminderMail(kind: Reminder, sub: SubscriptionView, d: Dict, loc
   const subject = fmt(kind === "d2" ? b.mailD2Subject : b.mailCardSubject, values);
   const body = fmt(kind === "d2" ? b.mailD2Body : b.mailCardBody, values);
   const text = [d.mail.helloAnonymous, "", body, "", `${b.mailButton}: ${link}`, "", d.mail.signature, "", b.mailFoot].join("\n");
-  const html = `<div style="font-family:Inter,Helvetica,Arial,sans-serif;font-size:15px;line-height:1.55;color:#1f2924;max-width:560px">
-<p>${escapeHtml(d.mail.helloAnonymous)}</p>
-<p>${escapeHtml(body)}</p>
-<p><a href="${escapeHtml(link)}" style="display:inline-block;background:#10505c;color:#fff;text-decoration:none;font-weight:600;padding:10px 16px;border-radius:12px">${escapeHtml(b.mailButton)}</a></p>
-<p>${escapeHtml(d.mail.signature)}</p>
-<p style="color:#5d6b64;font-size:13px">${escapeHtml(b.mailFoot)}</p>
-</div>`;
+  const html = mailFrame([
+    mailLead(escapeHtml(d.mail.helloAnonymous)),
+    mailParagraph(escapeHtml(body)),
+    mailButton(escapeHtml(b.mailButton), escapeHtml(link)),
+    mailParagraph(escapeHtml(d.mail.signature)),
+    mailNote(escapeHtml(b.mailFoot)),
+  ].join("\n"));
   return { subject, text, html };
 }
 

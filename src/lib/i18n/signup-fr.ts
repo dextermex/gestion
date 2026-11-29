@@ -124,6 +124,8 @@ export const signupFr = {
   "captchaLoading": "Vérification de sécurité…",
   "captchaRetry": "Réessayer la vérification",
   "emailExists": "Cette adresse ne peut pas être ajoutée. Utilisez une autre adresse ou connectez-vous à votre compte existant.",
+  "marketingOptIn": "Recevoir les conseils et les offres de Morada par e-mail et par SMS",
+  "marketingOptInHint": "Facultatif. Vous pouvez changer d’avis à tout moment depuis votre compte.",
   "sessionExpired": "Votre session a expiré. Reconnectez-vous pour reprendre.",
   "saveFailed": "Vos informations n’ont pas pu être enregistrées. Réessayez.",
   "existingTitle": "Vous êtes déjà chez vous.",

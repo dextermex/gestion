@@ -49,6 +49,9 @@ import { fmt } from "@/lib/i18n/config";
  */
 
 export type Person = { contactId: string | null; firstName: string; lastName: string; email: string; phone: string };
+/** How one tenant's invitation went at activation: mailed, a link to hand over, or not created. */
+type InviteResult = { name: string; email: string; link: string | null; mailed: boolean };
+const INVITABLE = /^[^@\s]+@[^@\s]+\.[^@\s]+$/;
 
 type LeaseStatus = "draft" | "active" | "notice" | "ended";
 
@@ -120,6 +123,15 @@ export default function TenantWizard({
   const [compliance, setCompliance] = useState<string[]>([]);
   const [activating, setActivating] = useState(false);
   const [activateError, setActivateError] = useState<ApiProblem | null>(null);
+  // The tenants are invited to their space as the rental is activated, unless the owner unticks it.
+  const [inviteOnActivate, setInviteOnActivate] = useState(true);
+  // Once active, how each invitation went: the wizard stays to say it (a link to hand over when no e-mail left).
+  const [activated, setActivated] = useState<InviteResult[] | null>(null);
+  const [copiedLink, setCopiedLink] = useState<string | null>(null);
+  // What this rental does to the subscription, read on the last step (null: nothing to say).
+  const [priceNote, setPriceNote] = useState<string | null>(null);
+  // The contact ids of the people named, in order, as the last save returned them.
+  const savedContactIds = useRef<string[]>([]);
 
   const [people, setPeople] = useState<Person[]>(
     existing && existing.tenants.length > 0 ? existing.tenants : [blankPerson()],
@@ -160,6 +172,8 @@ export default function TenantWizard({
   const nameOk = people.some(hasName);
   const rentOk = rent.trim() !== "" && rent.trim() !== "0";
   const named = people.filter(hasName);
+  /** The tenants named with an address: the ones an invitation can reach. */
+  const invitable = named.filter((p) => INVITABLE.test(p.email.trim()));
   const filled = { tenant: nameOk, rent: rentOk };
 
   const setPerson = (i: number, patch: Partial<Person>) =>
@@ -251,6 +265,7 @@ export default function TenantWizard({
         issues?: Array<{ message: string }>;
       };
       setLeaseId(saved.leaseId);
+      savedContactIds.current = saved.contactIds;
       setCompleted(saved.completed);
       setCompliance((saved.issues ?? []).map((i) => i.message));
       // The people now have their contact ids, so the next save updates
@@ -269,6 +284,38 @@ export default function TenantWizard({
   };
   const busy = saving || activating;
 
+  // On the last step, what this rental does to the subscription: asked once per rent, said only when there is something to say.
+  const rentCents = parseEuroInput(rent);
+  useEffect(() => {
+    if (step !== "activation" || !real || rentCents === null) return;
+    let alive = true;
+    setPriceNote(null);
+    fetch(`/api/abonnement/effet?lot=${encodeURIComponent(unitId)}&loyer=${rentCents}`, { cache: "no-store" })
+      .then((res) => (res.ok ? res.json() : null))
+      .then((data: { applies?: boolean; trial?: boolean; same?: boolean; before?: string; after?: string; date?: string | null } | null) => {
+        if (!alive || !data?.applies || !data.after) return;
+        const template = data.same ? d.location.priceEffectSame : data.trial && data.date ? d.location.priceEffectTrial : d.location.priceEffect;
+        setPriceNote(fmt(template, { before: data.before ?? "", after: data.after, date: data.date ?? "" }));
+      })
+      .catch(() => undefined);
+    return () => {
+      alive = false;
+    };
+  }, [step, real, rentCents, unitId, d]);
+
+  const openRental = () => {
+    router.push(`/app/biens/${propertyId}?onglet=location&lot=${unitId}`);
+    router.refresh();
+  };
+  const copyLink = async (link: string) => {
+    try {
+      await navigator.clipboard.writeText(link);
+      setCopiedLink(link);
+    } catch {
+      /* The link stays on screen to be selected by hand. */
+    }
+  };
+
   /** The rental becomes active: the one move that changes the lot's state. */
   const activate = async () => {
     setActivating(true);
@@ -282,8 +329,26 @@ export default function TenantWizard({
         body: JSON.stringify({ action: "activate", ...(startedEarlier && trackFrom === "start" ? { trackFrom: "start" } : {}) }),
       });
       if (res.ok) {
-        router.push(`/app/biens/${propertyId}?onglet=location&lot=${unitId}`);
-        router.refresh();
+        const invitees = inviteOnActivate ? named.map((p, i) => ({ p, contactId: savedContactIds.current[i] ?? p.contactId })).filter((x) => INVITABLE.test(x.p.email.trim()) && x.contactId) : [];
+        if (invitees.length === 0) {
+          openRental();
+          return;
+        }
+        // The rental is active whatever happens next: an invitation that fails is said, never undone.
+        const results: InviteResult[] = [];
+        for (const { p, contactId } of invitees) {
+          const name = `${p.firstName} ${p.lastName}`.trim();
+          try {
+            const sent = await fetch("/api/portail/invitations", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ leaseId: id, contactId }) });
+            const data = (await sent.json().catch(() => ({}))) as { email?: string; link?: string; sent?: boolean };
+            results.push(sent.ok && data.link ? { name, email: data.email ?? p.email.trim(), link: data.link, mailed: data.sent === true } : { name, email: p.email.trim(), link: null, mailed: false });
+          } catch {
+            results.push({ name, email: p.email.trim(), link: null, mailed: false });
+          }
+        }
+        // No refresh here: this page's own server render sends a let lot to its property, which would take the
+        // result away before it is read. "Ouvrir la location" goes there and refreshes.
+        setActivated(results);
         return;
       }
       setActivateError(
@@ -904,6 +969,43 @@ export default function TenantWizard({
                 </dl>
 
                 <p className="mt-5 text-sm leading-relaxed text-ink-soft">{d.location.activationHint}</p>
+                {priceNote && !activated && (
+                  <p role="status" data-price-effect className="mt-4 rounded-xl bg-sky-50 px-4 py-3 text-sm leading-relaxed text-ink">
+                    {priceNote}
+                  </p>
+                )}
+                {real && !activated && invitable.length > 0 && (
+                  <label className="mt-4 flex cursor-pointer items-start gap-3 rounded-xl border border-ink/10 px-4 py-3">
+                    <input type="checkbox" checked={inviteOnActivate} onChange={(e) => setInviteOnActivate(e.target.checked)} className="mt-0.5 size-5 shrink-0 accent-brand-700" />
+                    <span>
+                      <span className="block text-sm font-semibold text-ink">{fmt(d.location.inviteAtActivation, { names: invitable.map((p) => p.firstName.trim() || p.lastName.trim()).join(", ") })}</span>
+                      <span className="mt-0.5 block text-xs leading-relaxed text-ink-soft">{d.location.inviteAtActivationHint}</span>
+                    </span>
+                  </label>
+                )}
+                {activated && (
+                  <div role="status" data-activated className="mt-4 rounded-xl bg-emerald-50 px-4 py-4">
+                    <p className="text-sm font-semibold text-emerald-900">{d.location.activatedTitle}</p>
+                    <ul className="mt-2 space-y-3">
+                      {activated.map((r) => (
+                        <li key={r.email} className="text-sm leading-relaxed text-ink">
+                          {r.mailed ? fmt(d.baux.portalMailed, { email: r.email }) : r.link ? `${r.name} · ${d.baux.portalNotMailed}` : `${r.name} · ${d.baux.portalFailed}`}
+                          {!r.mailed && r.link && (
+                            <span className="mt-1.5 flex flex-wrap items-center gap-2">
+                              <code className="min-w-0 flex-1 break-all rounded-lg bg-white px-2 py-1.5 text-xs text-ink-soft">{r.link}</code>
+                              <button type="button" onClick={() => void copyLink(r.link!)} className="min-h-10 rounded-full bg-white px-3 text-xs font-semibold text-brand-700 hover:underline">
+                                {copiedLink === r.link ? d.baux.portalCopied : d.baux.portalCopy}
+                              </button>
+                            </span>
+                          )}
+                        </li>
+                      ))}
+                    </ul>
+                    <div className="mt-4">
+                      <Button onClick={openRental}>{d.location.openRental}</Button>
+                    </div>
+                  </div>
+                )}
 
                 {!ready && (
                   <div role="status" className="mt-4 rounded-xl bg-amber-50 px-4 py-3">
@@ -933,7 +1035,7 @@ export default function TenantWizard({
                 )}
                 {errorLine}
 
-                {real ? (
+                {activated ? null : real ? (
                   footer({ onNext: () => void activate(), nextLabel: d.location.activate, canNext: ready })
                 ) : (
                   <>

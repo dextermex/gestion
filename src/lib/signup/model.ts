@@ -19,7 +19,8 @@ export const EMPTY_PREFERENCES: Preferences = { properties: null, challenge: nul
 
 export const profileInput = z.discriminatedUnion("action", [
   z.object({ action: z.literal("details"), firstName: z.string().trim().min(1).max(60), lastName: z.string().trim().min(1).max(60), role: roleSchema, locale: z.enum(["fr", "en", "de", "lu"]) }),
-  z.object({ action: z.literal("email"), email: z.string().trim().email().max(160) }),
+  // `marketing` is the optional box under the address (tips and offers by e-mail and SMS): absent or false, nothing is recorded.
+  z.object({ action: z.literal("email"), email: z.string().trim().email().max(160), marketing: z.boolean().optional() }),
   // Kept for an invitation's sign-up, which waits for the address to be confirmed (its acceptance reads it).
   z.object({ action: z.literal("email_confirmed") }),
   // Supabase stores only a bcrypt hash; 72 bytes is bcrypt's limit.

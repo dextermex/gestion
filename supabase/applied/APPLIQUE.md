@@ -579,6 +579,35 @@ n'est pas posé. Restent à faire côté Stripe : le point de terminaison du
 webhook et son secret (voir docs/WEB-ONBOARDING.md, partie B.3).
 `0035_registres_portail.sql` attend toujours l'accord du propriétaire.
 
+## 0037 · 2026-11-29 · l'alerte à l'équipe à la fin d'une inscription (appliquée)
+
+Sur demande d'Alexandre du 29 novembre 2026 (« merge […] and apply for the
+two database changes ») : `gestion_0037_lead_alerts` appliquée par l'outil de
+migration Supabase, le texte de ce dépôt sans ses lignes de commentaire. Elle
+ajoute `gestion.lead_alerts` (une alerte par compte, lue et écrite par la
+seule fonction Edge `leads`), `gestion.leads_post` et le déclencheur
+`lead_signup_done` sur `auth.users`, qui demande l'alerte quand l'inscription
+d'un bailleur passe à « complete ». Il ne lève jamais. Vérifié juste après,
+sur des objets jetables défaits dans la même transaction : un rôle sans droit
+sur le schéma `gestion` ni sur la fonction déclenche sans erreur, donc le
+service de comptes aussi.
+
+La fonction Edge `leads` (`supabase/shared/functions/leads`, version 1,
+`verify_jwt` désactivé) est déployée. Elle n'envoie rien tant que ses secrets
+`TELEGRAM_BOT_TOKEN` et `TELEGRAM_CHAT_ID` ne sont pas posés ;
+`LEADS_ALERT_CONTACT=1` ajoute le nom, l'adresse et le numéro à l'alerte
+(le choix du propriétaire).
+
+## 0038 · 2026-11-29 · le choix sur les messages commerciaux (appliquée)
+
+Même demande, même jour : `gestion_0038_marketing_consent` appliquée par
+l'outil de migration Supabase. Elle ajoute `gestion.marketing_consents` (une
+ligne par décision, datée par la base, que chacun lit et écrit pour lui-même,
+jamais modifiée) et `gestion.marketing_choice` (la dernière décision d'une
+personne, pour les envois). L'application web y écrit à l'inscription (case
+non cochée sous l'adresse e-mail) et depuis « Mon compte ». Sans ligne :
+aucun message commercial.
+
 ## 0039 · 2026-11-29 · le CRM interne de l'équipe (NON appliquée)
 
 `0039_team_crm.sql` n'est pas en production. Elle ajoute quatre tables

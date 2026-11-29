@@ -38,6 +38,15 @@ const ANSWERS_KEY = "morada.signup.answers";
 const WINBACK_KEY = "morada.signup.winback";
 /** How long "Nous créons votre espace" counts, while the server finishes the account. */
 export const SETUP_MS = 3200;
+/**
+ * The code the account system mails: its length is a setting of the account
+ * system (six to eight digits), not of this page, so the field takes either
+ * and shows as many places as were typed, six at least.
+ */
+const EMAIL_CODE_MIN = 6;
+const EMAIL_CODE_MAX = 8;
+const EMAIL_CODE = new RegExp(`^\\d{${EMAIL_CODE_MIN},${EMAIL_CODE_MAX}}$`);
+const emailCodeSlots = (typed: number) => Math.min(EMAIL_CODE_MAX, Math.max(EMAIL_CODE_MIN, typed));
 /** The design preview's billing: payments on, a trial to offer, so every screen can be seen. */
 const PREVIEW_BILLING: BillingState = { configured: true, access: "locked", reason: "no_trial", trialOffered: true };
 const NO_INTERESTS: InterestsValue = { first: [], horizon: null, watch: [] };
@@ -135,6 +144,8 @@ export default function SignupFunnel({ locale: initialLocale, preview = false, s
   const [phone, setPhone] = useState("");
   const [code, setCode] = useState("");
   const [emailCode, setEmailCode] = useState("");
+  // The optional box under the address: tips and offers by e-mail and SMS. Unticked until the person ticks it.
+  const [marketing, setMarketing] = useState(false);
   const confirming = useRef(false);
   const [role, setRole] = useState<SignupRole | null>(null);
   const [firstName, setFirstName] = useState("");
@@ -623,7 +634,7 @@ export default function SignupFunnel({ locale: initialLocale, preview = false, s
       } else if (step === "email") {
         const value = String(data.get("email") ?? "").trim().toLowerCase(); setEmail(value);
         if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(value)) { invalid(c.invalidEmail, "signup-email"); return; }
-        const result = await save({ action: "email", email: value });
+        const result = await save({ action: "email", email: value, ...(marketing && role === "landlord" ? { marketing: true } : {}) });
         if (!result) return;
         setEmailPending(result.emailPending === true);
         setEmailCode(""); setRetryAt(Date.now() + 60000); setRemaining(60);
@@ -631,7 +642,7 @@ export default function SignupFunnel({ locale: initialLocale, preview = false, s
         if (invited && result.emailPending === true) go("email-code"); else await continueAfterEmail(result.next);
       } else if (step === "email-code") {
         const token = String(data.get("email-code") ?? "").replace(/\s/g, "");
-        if (!/^\d{6}$/.test(token)) { invalid(c.invalidCode, "email-code"); return; }
+        if (!EMAIL_CODE.test(token)) { invalid(c.invalidCode, "email-code"); return; }
         if (!preview) {
           const result = await getSupabase().auth.verifyOtp({ email, token, type: "email_change" });
           if (result.error) { invalid(errorMessage("verify", result.error, c), "email-code"); return; }
@@ -854,8 +865,8 @@ export default function SignupFunnel({ locale: initialLocale, preview = false, s
               {step === "email-code" && <>
                 <div className="signup-otp" data-error={!!error || undefined}>
                   <label className="sr-only" htmlFor="email-code">{c.code}</label>
-                  <input id="email-code" name="email-code" type="text" inputMode="numeric" autoComplete="one-time-code" pattern="[0-9]{6}" value={emailCode} onChange={(event) => setEmailCode(event.target.value.replace(/\D/g, "").slice(0, 6))} aria-invalid={!!error || undefined} aria-describedby={error ? "signup-error" : "email-code-hint"} />
-                  <div className="signup-otp-slots" aria-hidden="true">{Array.from({ length: 6 }, (_, index) => <span key={index} data-current={index === emailCode.length}>{emailCode[index] ?? ""}</span>)}</div>
+                  <input id="email-code" name="email-code" type="text" inputMode="numeric" autoComplete="one-time-code" pattern={`[0-9]{${EMAIL_CODE_MIN},${EMAIL_CODE_MAX}}`} value={emailCode} onChange={(event) => setEmailCode(event.target.value.replace(/\D/g, "").slice(0, EMAIL_CODE_MAX))} aria-invalid={!!error || undefined} aria-describedby={error ? "signup-error" : "email-code-hint"} />
+                  <div className="signup-otp-slots" aria-hidden="true" data-slots={emailCodeSlots(emailCode.length)}>{Array.from({ length: emailCodeSlots(emailCode.length) }, (_, index) => <span key={index} data-current={index === emailCode.length}>{emailCode[index] ?? ""}</span>)}</div>
                 </div>
                 <p id="email-code-hint" className="signup-helper">{c.emailCodeHint}</p>
                 <p className="signup-helper">{c.emailCodeOtherAccount}</p>
@@ -872,6 +883,10 @@ export default function SignupFunnel({ locale: initialLocale, preview = false, s
                 <FloatingField id="signup-last" name="family-name" label={c.lastName} autoComplete="family-name" defaultValue={lastName} onChange={(event) => setLastName(event.target.value)} maxLength={60} required error={!!error} />
               </div>}
               {step === "email" && <FloatingField id="signup-email" name="email" label={c.email} type="email" inputMode="email" autoComplete="email" autoCapitalize="none" spellCheck={false} value={email} onChange={(event) => { setEmail(event.target.value); setEmailVerified(false); }} maxLength={160} required error={!!error} />}
+              {step === "email" && role === "landlord" && <label className="signup-optin">
+                <input type="checkbox" name="marketing" checked={marketing} onChange={(event) => setMarketing(event.target.checked)} />
+                <span><span className="signup-optin-label">{c.marketingOptIn}</span><span className="signup-optin-hint">{c.marketingOptInHint}</span></span>
+              </label>}
               {step === "properties" && <QuizChoices c={c} step={quizKey} selected={answerOf(answers, quizKey)} onSelect={(value) => { setAnswers((current) => answer(current, quizKey, value)); setError(""); }} />}
               {step === "interests" && <InterestsChips c={c} value={interests} onChange={(value) => { setInterests(value); setError(""); }} />}
             </fieldset>

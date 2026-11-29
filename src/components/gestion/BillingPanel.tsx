@@ -29,6 +29,8 @@ export interface BillingPanelProps {
   badge: { label: string; color: string } | null;
   /** Back from Stripe's Checkout. */
   confirmed: boolean;
+  /** What the sign-up quoted from the answers, when it recorded an offer: the lots, and the price per month by rhythm. Said beside the price the lots let now come to. */
+  estimate?: { units: number; monthly: Record<Rhythm, Cents> } | null;
 }
 
 const RUNNING = ["trialing", "active", "past_due", "incomplete"];
@@ -58,7 +60,7 @@ function errorText(b: B, code: unknown): string {
  * src/domain/billing/pricing.ts, the same engine the Stripe price is
  * computed by, over the rents of the lots the account lets.
  */
-export default function BillingPanel({ locale, b, data, rents, sample, now, badge, confirmed }: BillingPanelProps) {
+export default function BillingPanel({ locale, b, data, rents, sample, now, badge, confirmed, estimate = null }: BillingPanelProps) {
   const router = useRouter();
   const sub = data.subscription;
   const running = !!sub && RUNNING.includes(sub.status);
@@ -146,6 +148,13 @@ export default function BillingPanel({ locale, b, data, rents, sample, now, badg
   else if (sub && phase === "active") status = sub.cancelAtPeriodEnd ? fmt(b.statusCanceling, { date: date(sub.periodEnd) }) : fmt(b.statusActive, { date: date(sub.periodEnd), amount: money(sub.charged) });
   else if (phase === "payment") status = b.statusPastDue;
 
+  // The sign-up's estimate beside today's price, while they differ and the subscription is priced here: the price follows the lots let, in both directions.
+  const estimated = estimate && running && !custom ? estimate.monthly[sub!.rhythm ?? rhythm] : null;
+  const todays = quotes[sub?.rhythm ?? rhythm].shownMonthly;
+  const estimateNote = estimated !== null && estimated !== todays
+    ? fmt(b.estimateNote, { estimate: money(estimated), lots: lotsLabel(b, locale, estimate!.units), now: money(todays) })
+    : null;
+
   return (
     <div className="crm-billing grid items-start gap-6 lg:grid-cols-[minmax(0,1fr)_minmax(0,380px)]">
       <div className="min-w-0 space-y-6 lg:col-start-1 lg:row-start-1">
@@ -206,6 +215,7 @@ export default function BillingPanel({ locale, b, data, rents, sample, now, badg
             </p>
           )}
           {status && <p className="mb-4 rounded-2xl bg-sand-50 px-4 py-3 text-sm leading-relaxed text-ink">{status}</p>}
+          {estimateNote && <p data-estimate-note className="mb-4 rounded-2xl bg-sky-50 px-4 py-3 text-sm leading-relaxed text-ink">{estimateNote}</p>}
           {sub?.card && running && (
             <p className="mb-4 flex items-center gap-2 text-sm text-ink-soft">
               <Icon name="lock" size={16} aria-hidden />
