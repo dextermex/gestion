@@ -38,6 +38,7 @@ declare
   lead2_id uuid := gen_random_uuid();     -- signed up only, free mail, address not confirmed
   legacy_id uuid := gen_random_uuid();    -- from before the sign-up, holds a workspace
   stranger_id uuid := gen_random_uuid();  -- neither: not an account the team sees
+  tenant_id uuid := gen_random_uuid();    -- signed up as a landlord's tenant, no workspace: not a prospect, not seen either
   agency_a uuid := gen_random_uuid();
   agency_b uuid := gen_random_uuid();
   secret text := 'staff-audit-secret-' || left(replace(gen_random_uuid()::text, '-', ''), 12);
@@ -125,7 +126,10 @@ begin
     insert into auth.users (id, aud, role, email, email_confirmed_at, raw_user_meta_data, created_at, updated_at) values
       (lead2_id, 'authenticated', 'authenticated', 'sam.' || sfx || '@gmail.com', null,
         '{"morada_signup":{"stage":"role","role":"landlord","preferences":{"properties":"1"}}}', now() + interval '3 days', now()),
-      (legacy_id, 'authenticated', 'authenticated', 'legacy-' || sfx || '@regie-' || sfx || '.lu', now(), null, now() + interval '1 day', now());
+      (legacy_id, 'authenticated', 'authenticated', 'legacy-' || sfx || '@regie-' || sfx || '.lu', now(), null, now() + interval '1 day', now()),
+      -- Dated ahead of every lead: listed, it would come first and break the order checked below.
+      (tenant_id, 'authenticated', 'authenticated', 'tenant-' || sfx || '@cabinet-' || sfx || '.lu', now(),
+        '{"first_name":"Tess","last_name":"Tenant","morada_signup":{"version":1,"stage":"complete","role":"tenant"}}', now() + interval '5 days', now());
     -- The name a person keeps in their profile comes before the one typed at sign-up.
     insert into public.profiles (id, first_name, last_name) values (owner_id, 'Odile', 'Owner')
       on conflict (id) do update set first_name = excluded.first_name, last_name = excluded.last_name;
@@ -225,7 +229,7 @@ begin
     select x into o from gestion.staff_leads(null, null, 1, 2) x;
     if (o ->> 'user_id')::uuid <> legacy_id then raise exception 'limit and offset do not page the list: %', o; end if;
     select count(*) into n from gestion.staff_leads('stranger-' || sfx) x;
-    select count(*) into m from gestion.staff_leads(sfx) x where (x ->> 'user_id')::uuid in (owner_id, sales_id, support_id, outsider_id, stranger_id);
+    select count(*) into m from gestion.staff_leads(sfx) x where (x ->> 'user_id')::uuid in (owner_id, sales_id, support_id, outsider_id, stranger_id, tenant_id);
     if n <> 0 or m <> 0 then raise exception 'an account that neither signed up nor holds a workspace is listed'; end if;
 
     o := list -> 1;
@@ -281,7 +285,7 @@ begin
        or o - 'notes_list' <> list -> 1 then
       raise exception 'one account does not read as the list''s object plus its notes: %', o;
     end if;
-    foreach who in array array[gen_random_uuid(), stranger_id, null::uuid] loop
+    foreach who in array array[gen_random_uuid(), stranger_id, tenant_id, null::uuid] loop
       begin
         perform gestion.staff_lead(who);
         raise exception 'ACCEPTED: reading an account the team does not see (%)', who;
@@ -314,7 +318,7 @@ begin
       perform gestion.staff_add_note(lead_id, null);
       raise exception 'ACCEPTED: a note without a body';
     exception when invalid_parameter_value then null; end;
-    foreach who in array array[gen_random_uuid(), stranger_id, null::uuid] loop
+    foreach who in array array[gen_random_uuid(), stranger_id, tenant_id, null::uuid] loop
       begin
         perform gestion.staff_add_note(who, 'x');
         raise exception 'ACCEPTED: a note on an account the team does not see (%)', who;
@@ -354,7 +358,7 @@ begin
         raise exception 'ACCEPTED: the stage "%"', q;
       exception when invalid_parameter_value then null; end;
     end loop;
-    foreach who in array array[gen_random_uuid(), stranger_id, null::uuid] loop
+    foreach who in array array[gen_random_uuid(), stranger_id, tenant_id, null::uuid] loop
       begin
         perform gestion.staff_set_lead(who, 'contacted', null);
         raise exception 'ACCEPTED: a stage on an account the team does not see (%)', who;
@@ -557,7 +561,7 @@ begin
 
   -- 11. Nothing was left behind, and the grant handed back for check 8 is gone.
   if current_user in ('authenticated', 'anon') then raise exception 'the audit ended as %', current_user; end if;
-  if exists (select 1 from auth.users where id in (owner_id, sales_id, support_id, outsider_id, lead_id, lead2_id, legacy_id, stranger_id))
+  if exists (select 1 from auth.users where id in (owner_id, sales_id, support_id, outsider_id, lead_id, lead2_id, legacy_id, stranger_id, tenant_id))
      or exists (select 1 from public.agencies where id in (agency_a, agency_b))
      or exists (select 1 from gestion.staff_members) or exists (select 1 from gestion.lead_notes where user_id in (lead_id, lead2_id))
      or exists (select 1 from gestion.staff_access_log where staff_id in (owner_id, sales_id, support_id, outsider_id)) then

@@ -161,8 +161,9 @@ grant execute on function gestion.staff_role() to authenticated;
 -- l'appelle : seule, elle ne donnerait rien de plus à personne.
 --
 -- Un compte y figure s'il est passé par l'inscription du produit
--- (`morada_signup` dans ses métadonnées) ou s'il tient un espace (une ligne
--- dans public.crm_members). `p_user` null : tous ces comptes, du plus récent
+-- (`morada_signup` dans ses métadonnées) autrement que comme locataire, ou
+-- s'il tient un espace (une ligne dans public.crm_members). Le locataire
+-- d'un bailleur n'est pas un prospect de Morada : il n'apparaît pas ici. `p_user` null : tous ces comptes, du plus récent
 -- au plus ancien, filtrés et paginés ; sinon ce compte seul.
 --
 -- Une seule requête : le filtre et la page d'abord, puis les espaces,
@@ -232,7 +233,8 @@ begin
           select case when lower(btrim(u.email::text)) ~ '^[^@]*@[a-z0-9.-]+\.[a-z]{2,}$'
                       then split_part(lower(btrim(u.email::text)), '@', 2) end as domain) dom
        where ($1::uuid is null or u.id = $1)
-         and (u.raw_user_meta_data ? 'morada_signup'
+         and ((u.raw_user_meta_data ? 'morada_signup'
+               and coalesce(u.raw_user_meta_data #>> '{morada_signup,role}', '') <> 'tenant')
               or exists (select 1 from public.crm_members m where m.user_id = u.id))
     ),
     page as (
