@@ -155,15 +155,23 @@ export function PlanReady({ c, locale, challenge, goal, sections }: { c: SignupC
 
 /**
  * A real picture of the product in the person's language, on the surface they are signing up on: the web
- * app's home screen in a browser window on a computer, the iPhone app's Accueil on a phone. Both are the
- * sample workspace. Only the one shown is in the page for a reader (the other is not rendered at that width).
+ * app's home screen on a MacBook from 1024 px, the iPhone app's Accueil on an iPhone below. Both are the
+ * sample workspace, each inside Apple's own product bezel (Apple Design Resources: MacBook Pro 14-inch
+ * and iPhone 18 Pro Max; the licence and its clause are in docs/SIGNUP-FUNNEL.md). The picture sits in
+ * the bezel's transparent opening, measured on the file (signup.css); the bezel is drawn over it. Only
+ * the device shown is in the page for a reader, and only its two files are loaded. The bezels are served
+ * as they are (WebP at twice the size shown): they are already the size needed, and converting one of
+ * them again on request did not finish.
  */
 export function ProductShot({ locale, phoneAlt, desktopAlt }: { locale: Locale; phoneAlt: string; desktopAlt: string }) {
   return <>
-    <div className="signup-shot signup-shot-phone"><Image src={`/signup/home-${locale}.jpg`} alt={phoneAlt} width={440} height={956} sizes="(max-width: 600px) 62vw, 260px" /></div>
-    <div className="signup-shot-desk">
-      <div className="signup-shot-bar" aria-hidden="true"><i /><i /><i /><span>app.morada.lu</span></div>
-      <Image src={`/signup/desk-${locale}.jpg`} alt={desktopAlt} width={1440} height={900} sizes="(min-width: 1024px) 620px, 1px" />
+    <div className="signup-device signup-device-phone">
+      <div className="signup-device-screen"><Image src={`/signup/home-${locale}.jpg`} alt={phoneAlt} width={880} height={1912} sizes="(max-width: 1023px) 240px, 1px" /></div>
+      <Image className="signup-device-bezel" src="/signup/bezel-iphone.webp" alt="" width={720} height={1469} unoptimized />
+    </div>
+    <div className="signup-device signup-device-mac">
+      <div className="signup-device-screen"><Image src={`/signup/desk-${locale}.jpg`} alt={desktopAlt} width={1440} height={900} sizes="(min-width: 1024px) 400px, 1px" /></div>
+      <Image className="signup-device-bezel" src="/signup/bezel-macbook.webp" alt="" width={1200} height={726} unoptimized />
     </div>
   </>;
 }
