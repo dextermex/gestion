@@ -1,5 +1,6 @@
 import { fmt } from "@/lib/i18n/config";
 import type { Dict } from "@/lib/i18n/fr";
+import { mailButton, mailFrame, mailLead, mailNote, mailParagraph, mailQuote } from "./layout";
 
 /**
  * What an e-mail of the workspace says, in the reader's language, from the
@@ -35,16 +36,16 @@ function greeting(d: Dict, firstName: string): string {
 
 function render(paragraphs: string[], quote: string | null, button: { label: string; href: string }, foot: string, signature: string): { text: string; html: string } {
   const lines = [...paragraphs, ...(quote ? ["", quote] : []), "", button.href, "", foot, "", signature];
-  const html = [
-    `<div style="font-family:Inter,Helvetica,Arial,sans-serif;font-size:15px;line-height:1.55;color:#1f2924;max-width:560px">`,
-    ...paragraphs.map((p) => `<p>${escapeHtml(p)}</p>`),
-    ...(quote ? [`<blockquote style="margin:0 0 12px;padding:8px 14px;border-left:3px solid #d9d2c5;color:#3d4a44;white-space:pre-wrap">${escapeHtml(quote)}</blockquote>`] : []),
-    `<p><a href="${escapeHtml(button.href)}" style="display:inline-block;background:#17635c;color:#fff;text-decoration:none;font-weight:600;padding:10px 16px;border-radius:12px">${escapeHtml(button.label)}</a></p>`,
-    `<p style="color:#5d6b64;font-size:13px">${escapeHtml(button.href)}</p>`,
-    `<p style="color:#5d6b64;font-size:13px">${escapeHtml(foot)}</p>`,
-    `<p>${escapeHtml(signature)}</p>`,
-    `</div>`,
-  ].join("\n");
+  const [first, ...rest] = paragraphs;
+  const html = mailFrame([
+    ...(first ? [mailLead(escapeHtml(first))] : []),
+    ...rest.map((p) => mailParagraph(escapeHtml(p))),
+    ...(quote ? [mailQuote(escapeHtml(quote))] : []),
+    mailButton(escapeHtml(button.label), escapeHtml(button.href)),
+    mailNote(escapeHtml(button.href)),
+    mailNote(escapeHtml(foot)),
+    mailParagraph(escapeHtml(signature)),
+  ].join("\n"));
   return { text: lines.join("\n"), html };
 }
 

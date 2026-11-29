@@ -8,6 +8,7 @@ import { TRIAL_DAYS, billedRents } from "@/domain/billing/pricing";
 import { DAY, billingState } from "@/domain/billing/trial";
 import { billingPhaseMeta } from "@/lib/types";
 import { billingPage, confirmationShown, type BillingPageData } from "@/lib/billing/view";
+import { offerQuote, offerSchema } from "@/lib/signup/offer";
 
 /**
  * Abonnement: how to be billed, the price, the card and the invoices. The
@@ -38,11 +39,17 @@ export default async function SubscriptionPage({ searchParams }: { searchParams:
       : await billingPage({ org, userId: session.userId, email: session.email, locale }, now);
   }
 
+  // What the sign-up quoted (kept on the account beside the answers), to say beside today's price.
+  const recorded = sample ? null : offerSchema.safeParse(((await getSession())?.metadata?.morada_mobile as { offer?: unknown } | undefined)?.offer);
+  const estimate = recorded?.success
+    ? { units: recorded.data.units, monthly: { quarter: offerQuote({ ...recorded.data, billing: "quarter" }).shownMonthly, year: offerQuote({ ...recorded.data, billing: "year" }).shownMonthly } }
+    : null;
+
   const badge = data.state ? billingPhaseMeta(d)[data.state.phase] : null;
   return (
     <>
       <PageHeader title={d.billing.title} subtitle={d.billing.subtitle} />
-      <BillingPanel locale={locale} b={d.billing} data={data} rents={rents} sample={sample} now={now} badge={badge} confirmed={confirmationShown(params.confirme, data, sample)} />
+      <BillingPanel locale={locale} b={d.billing} data={data} rents={rents} sample={sample} now={now} badge={badge} confirmed={confirmationShown(params.confirme, data, sample)} estimate={estimate} />
     </>
   );
 }

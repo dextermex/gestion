@@ -6,7 +6,7 @@ import type { BillingRow } from "@/domain/billing/trial";
 import { offerQuote } from "@/lib/signup/offer";
 import {
   META, PRODUCT, WINBACK_COUPON, checkoutBelongs, checkoutBranding, checkoutReturn, chooseRhythm, createCheckout, customerFacts, ensureSnapshot, findCustomer,
-  nextQuote, pickSubscription, portalUrl, snapshotOf, stepLoyalty, subscriptionView, syncPrice, type BillingSnapshot, type CheckoutInput,
+  nextQuote, pickSubscription, portalUrl, priceEffect, snapshotOf, stepLoyalty, subscriptionView, syncPrice, type BillingSnapshot, type CheckoutInput,
 } from "@/lib/billing/service";
 import { decideAccess, recordedRows, type AccessDeps } from "@/lib/billing/access";
 import { lockedFor } from "@/lib/billing/gate";
@@ -423,6 +423,29 @@ describe("rhythm and price of a running subscription", () => {
   });
 });
 
+describe("what one more let lot does to the price, said before it is let", () => {
+  it("goes from the least a subscription bills to the first lot's own price, free during the trial", () => {
+    const sub = view();
+    const effect = priceEffect(snapshot({ subscription: sub }), [], 240_000, NOW);
+    // Nothing let yet counts one lot at the first price (10 € a month); a lot let at 2 400 € is in the fourth band (25 €).
+    expect(effect).toEqual({ rhythm: sub.rhythm, beforeMonthly: 1000, afterMonthly: 2500, trialing: true, firstChargeAt: sub.trialEnd });
+  });
+  it("adds the lot's own band to a portfolio, and names no first payment once the subscription is paid", () => {
+    const effect = priceEffect(snapshot({ subscription: view({ status: "active", trial_end: null }) }), RENTS, 240_000, NOW)!;
+    expect(effect.beforeMonthly).toBe(3 * 1400);
+    expect(effect.afterMonthly).toBe(3 * 1400 + 2500);
+    expect(effect.trialing).toBe(false);
+    expect(effect.firstChargeAt).toBeNull();
+  });
+  it("says nothing when no subscription priced here runs, when it is set to end, or past the published terms", () => {
+    expect(priceEffect(null, RENTS, 120_000, NOW)).toBeNull();
+    expect(priceEffect(snapshot(), RENTS, 120_000, NOW)).toBeNull();
+    expect(priceEffect(snapshot({ subscription: view({ status: "active" }, { [META.pricing]: "" }) }), RENTS, 120_000, NOW)).toBeNull();
+    expect(priceEffect(snapshot({ subscription: view({ cancel_at_period_end: true }) }), RENTS, 120_000, NOW)).toBeNull();
+    expect(priceEffect(snapshot({ subscription: view() }), Array.from({ length: 50 }, () => 120_000), 120_000, NOW)).toBeNull();
+  });
+});
+
 describe("the portal", () => {
   it("opens the portal on the app's own settings, created once", async () => {
     const { stripe, calls } = standIn((c) => {
@@ -431,10 +454,20 @@ describe("the portal", () => {
       if (c.path === "/v1/billing_portal/sessions") return { body: { id: "bps_1", url: "https://billing.stripe.com/p/session/x" } };
       return undefined;
     });
-    expect(await portalUrl(stripe, "cus_A", "https://app.morada.lu/app/abonnement", "lu", "payment_method_update")).toBe("https://billing.stripe.com/p/session/x");
+    const words = { locale: "lu", headline: "Ären Abonnement vu Morada Gestion", privacyUrl: "https://morada.lu/legal/confidentialite", termsUrl: "https://morada.lu/legal/conditions" };
+    expect(await portalUrl(stripe, "cus_A", "https://app.morada.lu/app/abonnement", words, "payment_method_update")).toBe("https://billing.stripe.com/p/session/x");
     const config = calls.find((c) => c.path === "/v1/billing_portal/configurations" && c.method === "POST")!.form;
     expect(config.get("features[subscription_cancel][mode]")).toBe("at_period_end");
     expect(config.get("features[payment_method_update][enabled]")).toBe("true");
+    // The product's own headline and legal pages, one configuration per language.
+    expect(config.get("business_profile[headline]")).toBe("Ären Abonnement vu Morada Gestion");
+    expect(config.get("business_profile[privacy_policy_url]")).toBe("https://morada.lu/legal/confidentialite");
+    expect(config.get("business_profile[terms_of_service_url]")).toBe("https://morada.lu/legal/conditions");
+    expect(config.get("metadata[morada_locale]")).toBe("lu");
+    // A second opening in the same language creates nothing more.
+    const before = calls.filter((c) => c.path === "/v1/billing_portal/configurations").length;
+    await portalUrl(stripe, "cus_A", "https://app.morada.lu/app/abonnement", words);
+    expect(calls.filter((c) => c.path === "/v1/billing_portal/configurations").length).toBe(before);
     const session = calls.find((c) => c.path === "/v1/billing_portal/sessions")!.form;
     expect(session.get("configuration")).toBe("bpc_1");
     expect(session.get("flow_data[type]")).toBe("payment_method_update");

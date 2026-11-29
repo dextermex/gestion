@@ -579,6 +579,19 @@ n'est pas posé. Restent à faire côté Stripe : le point de terminaison du
 webhook et son secret (voir docs/WEB-ONBOARDING.md, partie B.3).
 `0035_registres_portail.sql` attend toujours l'accord du propriétaire.
 
+## 0037 · en attente · l'alerte à l'équipe à la fin d'une inscription
+
+`0037_lead_alerts.sql` n'est pas appliquée. Elle ajoute la table
+`gestion.lead_alerts` (une alerte par compte, lue et écrite par la seule
+fonction Edge `leads`), `gestion.leads_post` et un déclencheur sur
+`auth.users` qui demande l'alerte quand l'inscription d'un bailleur passe à
+« complete ». Il ne lève jamais : une inscription ne peut pas échouer à cause
+de lui. La fonction Edge `leads` (`supabase/shared/functions/leads`,
+`verify_jwt` désactivé) n'est pas déployée ; ses secrets sont
+`TELEGRAM_BOT_TOKEN` et `TELEGRAM_CHAT_ID` (sans eux elle n'envoie rien), et
+`LEADS_ALERT_CONTACT=1` ajoute le nom, l'adresse et le numéro à l'alerte.
+À appliquer et déployer une fois le bot créé, avec l'accord du propriétaire.
+
 ## 0038 · en attente · le choix sur les messages commerciaux
 
 `0038_marketing_consent.sql` n'est pas appliquée. Elle ajoute
