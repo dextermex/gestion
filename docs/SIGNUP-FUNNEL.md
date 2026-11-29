@@ -108,11 +108,18 @@ The trial and the payment (A.4), only when `GET /api/abonnement/etat` answers
 subscription already running, no answer, or an invitation's account) the plan
 goes straight to "Bienvenue". Three screens: "Nous voulons que vous essayiez
 Morada gratuitement" (a real capture on the sample workspace, of the surface
-the person signs up on: from 1024 px the web app's home screen in a browser
-window, `public/signup/desk-<locale>.jpg`, captured from a production build of
-this repository at 1200 by 750; below, the app's Accueil,
-`public/signup/home-<locale>.jpg`, copied from the iPhone app's
-`assets/onboarding`; retake the desktop one when the home screen changes),
+the person signs up on, inside Apple's own product bezel: from 1024 px the web
+app's home screen on a MacBook Pro 14-inch, `public/signup/desk-<locale>.jpg`,
+captured from a production build of this repository at 1200 by 750; below, the
+app's Accueil on an iPhone 18 Pro Max, `public/signup/home-<locale>.jpg`,
+copied from the iPhone app's `assets/onboarding`; retake the desktop one when
+the home screen changes. The bezels are `public/signup/bezel-macbook.webp` and
+`bezel-iphone.webp`, from Apple Design Resources (the owner's instruction of
+29 November 2026), resized and never redrawn; each screen opening was measured
+on the file's transparency and the figures are in `signup.css`. They are
+served as they are, not through the image optimiser. Apple's licence is kept
+in `docs/licences/`; its text limits these resources to mock-ups of software
+for Apple platforms, which the owner has been told),
 "Nous vous prévenons avant la fin de votre essai" (the
 bell; by e-mail, two days before the end), then the offer: "Vos 30 premiers
 jours sont offerts", three dated rows (today, in 28 days the reminder, in 30
