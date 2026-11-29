@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { countriesFor, normalizePhone } from "../phone";
-import { EMPTY_PREFERENCES, emailGiven, funnelStep, profileInput, providerAccount, resumeStep, safeSignupNext } from "../model";
+import { EMPTY_PREFERENCES, emailGiven, funnelStep, profileInput, providerAccount, resumeStep, safeSignupNext, stageAfter } from "../model";
 import { dashboardFromQuiz } from "../dashboard";
 
 describe("phone entry", () => {
@@ -76,6 +76,15 @@ describe("resumeStep (the iPhone app's, with its two departures from the web's f
     expect(resumeStep(user({ user_metadata: done, phone_confirmed_at: "x", new_email: "a@b.lu" }))).toBe("create-password");
     expect(resumeStep(user({ user_metadata: { morada_signup: { version: 1, role: "landlord", stage: "email_code" } }, phone_confirmed_at: "x", new_email: "a@b.lu" }))).toBe("create-password");
   });
+  it("never opens the password step for an account that has its password", () => {
+    const held = (extra: object) => user({ user_metadata: { morada_signup: { version: 1, role: "landlord", stage: "password", password_set_at: "x", ...extra } }, phone_confirmed_at: "x", new_email: "a@b.lu" });
+    expect(resumeStep(held({}))).toBe("properties");
+    expect(resumeStep(held({ completed_at: "x" }))).toBe("existing");
+    expect(resumeStep(held({ role: "tenant" }))).toBe("existing");
+    expect(resumeStep(held({ stage: "email_code" }))).toBe("properties");
+    // Without an address it is still the address that is asked, and only that.
+    expect(resumeStep(user({ user_metadata: { morada_signup: { version: 1, role: "landlord", stage: "password", password_set_at: "x", completed_at: "x" } }, phone_confirmed_at: "x" }))).toBe("email");
+  });
   it("keeps an invitation's sign-up at the e-mail code until the address is confirmed, and nobody else", () => {
     const pending = user({ user_metadata: { morada_signup: { version: 1, role: "tenant", stage: "password" } }, phone_confirmed_at: "x", new_email: "a@b.lu" });
     expect(funnelStep(pending, true)).toBe("email-code");
@@ -88,6 +97,26 @@ describe("resumeStep (the iPhone app's, with its two departures from the web's f
     expect(providerAccount({ app_metadata: { provider: "phone", providers: ["phone"] } } as never)).toBe(false);
     expect(emailGiven({ email: "", email_confirmed_at: undefined, new_email: "a@b.lu" } as never)).toBe(true);
     expect(emailGiven({ email: "", email_confirmed_at: undefined, new_email: "" } as never)).toBe(false);
+  });
+});
+
+describe("stageAfter (a step never moves an account back)", () => {
+  it("records the step reached on a new account", () => {
+    expect(stageAfter({ role: "landlord", stage: "role" }, "email")).toBe("email");
+    expect(stageAfter({ role: "landlord" }, "email")).toBe("email");
+    expect(stageAfter({ role: "landlord", stage: "email" }, "password")).toBe("password");
+    expect(stageAfter({ role: "landlord", stage: "email_code" }, "password")).toBe("password");
+  });
+  it("keeps a later stage when an earlier step is submitted again", () => {
+    for (const stage of ["password", "tailor", "complete"] as const) expect(stageAfter({ role: "landlord", stage }, "email")).toBe(stage);
+    expect(stageAfter({ role: "landlord", stage: "email_code" }, "email")).toBe("email_code");
+    for (const stage of ["tailor", "complete"] as const) expect(stageAfter({ role: "landlord", stage }, "password")).toBe(stage);
+  });
+  it("puts an account back where its own records say it is", () => {
+    expect(stageAfter({ role: "landlord", stage: "password", password_set_at: "x", completed_at: "x" }, "password")).toBe("complete");
+    expect(stageAfter({ role: "landlord", stage: "email", password_set_at: "x", completed_at: "x" }, "email")).toBe("complete");
+    expect(stageAfter({ role: "landlord", stage: "password", password_set_at: "x" }, "password")).toBe("tailor");
+    expect(stageAfter({ role: "tenant", stage: "email", password_set_at: "x" }, "email")).toBe("complete");
   });
 });
 

@@ -366,7 +366,8 @@ export const signupFr = {
     "tryFree": {
       "title": "Nous voulons que vous essayiez Morada gratuitement.",
       "cta": "Essayer gratuitement",
-      "shot": "Accueil de Morada sur un téléphone, avec des chiffres d’exemple"
+      "shot": "Accueil de Morada sur un téléphone, avec des chiffres d’exemple",
+      "shotDesktop": "Accueil de Morada sur un ordinateur, avec des chiffres d’exemple"
     },
     "reminder": {
       "title": "Nous vous prévenons avant la fin de votre essai.",

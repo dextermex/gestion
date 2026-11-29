@@ -64,7 +64,7 @@ describe("authenticated profile completion", () => {
   });
   it("adds an email to the same account and reports pending confirmation", async () => {
     const response = await POST(request({ action: "email", email: "Alex@example.test" }));
-    expect(await response.json()).toEqual({ ok: true, emailPending: true });
+    expect(await response.json()).toEqual({ ok: true, emailPending: true, next: "create-password" });
     expect(updateSignupUser).toHaveBeenCalledWith("user-token", { email: "alex@example.test" });
   });
   it("does not resend a confirmation for an unchanged pending address", async () => {
@@ -90,7 +90,7 @@ describe("authenticated profile completion", () => {
     vi.mocked(updateSignupUser).mockClear();
     Object.assign(current, { email: "alex@example.test", email_confirmed_at: "2026-09-27" });
     const response = await POST(request({ action: "email", email: "alex@example.test" }));
-    expect(await response.json()).toEqual({ ok: true, emailPending: false });
+    expect(await response.json()).toEqual({ ok: true, emailPending: false, next: "create-password" });
     expect(updateSignupUser).toHaveBeenCalledTimes(1);
     expect(updateSignupUser).toHaveBeenCalledWith("user-token", { data: { morada_signup: expect.objectContaining({ stage: "password" }) } });
     vi.mocked(updateSignupUser).mockClear();
@@ -135,19 +135,42 @@ describe("authenticated profile completion", () => {
     current.user_metadata.morada_signup.stage = "complete";
     expect(await (await POST(request({ action: "password", password: "long-enough-1" }))).json()).toEqual({ ok: true, stage: "complete" });
   });
-  it("answers an address another account holds like any other, and goes on to the password the same way", async () => {
-    vi.mocked(updateSignupUser).mockResolvedValueOnce({ error: { code: "email_exists" } });
-    const response = await POST(request({ action: "email", email: "existing@example.test" }));
-    expect(response.status).toBe(200);
-    expect(await response.json()).toEqual({ ok: true, emailPending: true });
-    expect(updateSignupUser).toHaveBeenLastCalledWith("user-token", { data: { morada_signup: expect.objectContaining({ stage: "password" }) } });
-    // Auth holds no pending address for it, and the password is accepted all the same (the same screens for every address).
-    current.user_metadata.morada_signup.stage = "password";
-    expect(await (await POST(request({ action: "password", password: "long-enough-1" }))).json()).toEqual({ ok: true, stage: "tailor" });
+  it("says so when the account system will not attach the address, and records nothing", async () => {
+    for (const code of ["email_exists", "user_already_exists"]) {
+      vi.mocked(updateSignupUser).mockClear();
+      vi.mocked(updateSignupUser).mockResolvedValueOnce({ error: { code } });
+      const response = await POST(request({ action: "email", email: "existing@example.test" }));
+      expect(response.status).toBe(409);
+      expect(await response.json()).toEqual({ error: "email_exists" });
+      // The address was asked for once; the stage was not written.
+      expect(updateSignupUser).toHaveBeenCalledTimes(1);
+    }
+    // The step is not passed: no password before an address is held.
+    expect(await (await POST(request({ action: "password", password: "long-enough-1" }))).json()).toEqual({ error: "email_unconfirmed" });
     vi.mocked(updateSignupUser).mockClear();
     vi.mocked(updateSignupUser).mockResolvedValueOnce({ error: { code: "over_email_send_rate_limit" } });
-    current.user_metadata.morada_signup.stage = "email";
     expect(await (await POST(request({ action: "email", email: "other@example.test" }))).json()).toEqual({ error: "rate_limited" });
+  });
+  it("lets an account that finished without an address give one later, and sends it on to what it still lacks", async () => {
+    // A finished account whose stage was moved back: the address heals it and nothing is asked twice.
+    Object.assign(current.user_metadata.morada_signup, { stage: "password", password_set_at: "2026-11-29T15:10:51Z", completed_at: "2026-11-29T15:11:39Z" });
+    const done = await POST(request({ action: "email", email: "late@example.test" }));
+    expect(await done.json()).toEqual({ ok: true, emailPending: true, next: "existing" });
+    expect(updateSignupUser).toHaveBeenLastCalledWith("user-token", { data: { morada_signup: expect.objectContaining({ stage: "complete" }) } });
+    // A landlord with a password who never answered the questions goes to them, not to the password.
+    current.user_metadata.morada_signup = { role: "landlord", stage: "password", password_set_at: "2026-11-29T15:10:51Z" } as never;
+    const asked = await POST(request({ action: "email", email: "late@example.test" }));
+    expect(await asked.json()).toEqual({ ok: true, emailPending: true, next: "properties" });
+    expect(updateSignupUser).toHaveBeenLastCalledWith("user-token", { data: { morada_signup: expect.objectContaining({ stage: "tailor" }) } });
+  });
+  it("never moves a stage back when the name is given again, and keeps a finished account's role", async () => {
+    Object.assign(current.user_metadata.morada_signup, { stage: "complete", password_set_at: "2026-11-29T15:10:51Z", completed_at: "2026-11-29T15:11:39Z" });
+    expect((await POST(request({ ...details, role: "tenant" }))).status).toBe(200);
+    expect(updateSignupUser).toHaveBeenLastCalledWith("user-token", expect.objectContaining({ data: expect.objectContaining({ morada_signup: expect.objectContaining({ stage: "complete", role: "landlord" }) }) }));
+    // Before the account is finished, the role can still be corrected.
+    current.user_metadata.morada_signup = { role: "landlord", stage: "password" } as never;
+    await POST(request({ ...details, role: "tenant" }));
+    expect(updateSignupUser).toHaveBeenLastCalledWith("user-token", expect.objectContaining({ data: expect.objectContaining({ morada_signup: expect.objectContaining({ stage: "password", role: "tenant" }) }) }));
   });
   it("sets the first password only: a password already set is changed through the reset link", async () => {
     Object.assign(current, { email: "alex@example.test", email_confirmed_at: "2026-09-27" });

@@ -63,8 +63,16 @@ The account (A.1):
    link, and the funnel goes on. One exception: an account created to accept an
    invitation (`next=/invitation`) still waits for the code or the link
    (`funnelStep` in `src/lib/signup/model.ts`), because accepting the
-   invitation reads the confirmed address. An address another account holds is
-   answered like any other and the funnel goes on the same way.
+   invitation reads the confirmed address. An address the account system
+   refuses because another account holds it is said at this step, as the iPhone
+   app says it ("Cette adresse ne peut pas être ajoutée…"): the step is not
+   passed, so no account goes on without an address. The caller is signed in
+   with a verified phone and each attempt is counted (`RATE.mailAccount`). After
+   the address the route names the next step (`next`, from `resumeStep`): the
+   password for a new account, and for an account that gave its address late,
+   the questions or nothing. A step given again never moves the stage back
+   (`stageAfter`), and the password step is never opened for an account that
+   has its password.
 6. Password (required, at least 8 characters, typed twice). Sign-in by e-mail
    and password works once the address is confirmed; phone login stays
    available. A tenant finishes here (welcome, then `/locataire` or the
@@ -99,9 +107,13 @@ The trial and the payment (A.4), only when `GET /api/abonnement/etat` answers
 `configured: true` and `access: "locked"`; otherwise (no Stripe key, as in CI, a
 subscription already running, no answer, or an invitation's account) the plan
 goes straight to "Bienvenue". Three screens: "Nous voulons que vous essayiez
-Morada gratuitement" (a real capture of the app's Accueil on the sample
-workspace, `public/signup/home-<locale>.jpg`, copied from the iPhone app's
-`assets/onboarding`), "Nous vous prévenons avant la fin de votre essai" (the
+Morada gratuitement" (a real capture on the sample workspace, of the surface
+the person signs up on: from 1024 px the web app's home screen in a browser
+window, `public/signup/desk-<locale>.jpg`, captured from a production build of
+this repository at 1200 by 750; below, the app's Accueil,
+`public/signup/home-<locale>.jpg`, copied from the iPhone app's
+`assets/onboarding`; retake the desktop one when the home screen changes),
+"Nous vous prévenons avant la fin de votre essai" (the
 bell; by e-mail, two days before the end), then the offer: "Vos 30 premiers
 jours sont offerts", three dated rows (today, in 28 days the reminder, in 30
 days the subscription starts), one price line from `offerQuote`

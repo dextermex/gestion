@@ -343,13 +343,15 @@ export default function SignupFunnel({ locale: initialLocale, preview = false, s
     try { await work(); } catch (failure) { setError(errorMessage("save", failure as { name?: string }, c)); } finally { lock.current = false; setBusy(false); }
   };
 
-  const save = async (body: Record<string, unknown>) => {
+  /** `settled` names refusals that mean the step is already behind the account: answered as such, with no error shown. */
+  const save = async (body: Record<string, unknown>, settled: string[] = []) => {
     if (preview) return { ok: true, emailPending: !emailVerified };
     const response = await fetch("/api/signup/profile", {
       method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body), signal: AbortSignal.timeout(20000),
     });
     const result = await response.json();
     if (!response.ok) {
+      if (settled.includes(result.error)) return { ok: false, settled: true };
       if (result.error === "session_expired" || result.error === "phone_required") go("phone");
       setError(errorMessage("save", { code: result.error, status: response.status }, c)); return null;
     }
@@ -395,8 +397,27 @@ export default function SignupFunnel({ locale: initialLocale, preview = false, s
       // clicked on another device): renewed, it carries the confirmed address,
       // which accepting an invitation reads.
       await getSupabase().auth.refreshSession().catch(() => undefined);
-      if (await save({ action: "email_confirmed" })) { setEmailPending(false); setEmailVerified(true); go("create-password"); }
+      const result = await save({ action: "email_confirmed" });
+      if (result) { setEmailPending(false); setEmailVerified(true); await continueAfterEmail(result.next); }
     } finally { confirming.current = false; }
+  };
+
+  // An account with nothing left to answer here: the trial screens while its workspace is locked on
+  // a deployment that takes payments, otherwise the space (which decides who may enter).
+  const leaveFunnel = async () => {
+    if (role !== "tenant" && !invited) {
+      const state = await readBillingState();
+      setBilling(state);
+      if (afterPlan(state, invited) === "try") { go("try"); return; }
+    }
+    window.location.assign(safeSignupNext(next, role === "tenant" ? "tenant" : "landlord"));
+  };
+  // After the address, the step the server names: the password for a new account; for an account
+  // that already has one (it gave its address late), the questions or nothing.
+  const continueAfterEmail = async (step: unknown) => {
+    if (step === "properties") openQuestion(1);
+    else if (step === "existing") await leaveFunnel();
+    else go("create-password");
   };
   const emailConfirmedRef = useRef(emailConfirmedNow);
   emailConfirmedRef.current = emailConfirmedNow;
@@ -604,7 +625,7 @@ export default function SignupFunnel({ locale: initialLocale, preview = false, s
         setEmailPending(result.emailPending === true);
         setEmailCode(""); setRetryAt(Date.now() + 60000); setRemaining(60);
         // The address is recorded and its confirmation mail goes out; only an invitation waits for it.
-        go(invited && result.emailPending === true ? "email-code" : "create-password");
+        if (invited && result.emailPending === true) go("email-code"); else await continueAfterEmail(result.next);
       } else if (step === "email-code") {
         const token = String(data.get("email-code") ?? "").replace(/\s/g, "");
         if (!/^\d{6}$/.test(token)) { invalid(c.invalidCode, "email-code"); return; }
@@ -618,8 +639,14 @@ export default function SignupFunnel({ locale: initialLocale, preview = false, s
         const repeat = String(data.get("confirm-password") ?? "");
         if (password.length < 8) { invalid(c.weakPassword, "create-password"); return; }
         if (password !== repeat) { invalid(c.passwordMismatch, "confirm-password"); return; }
-        const result = await save({ action: "password", password });
+        const result = await save({ action: "password", password }, ["password_set"]);
         if (!result) return;
+        if (result.settled) {
+          // The account has its password already: the step is behind it. The account itself says where it goes on.
+          const { data } = await getSupabase().auth.getUser();
+          if (data.user) await restoreUser(data.user, true); else go("phone");
+          return;
+        }
         if (result.stage === "complete" || role === "tenant") go("welcome"); else openQuestion(1);
       } else if (step === "properties") {
         if (answerOf(answers, quizKey) === null) { invalid(c.selectOption); return; }
@@ -764,7 +791,7 @@ export default function SignupFunnel({ locale: initialLocale, preview = false, s
             <button className="signup-primary" type="button" onClick={() => go(nextAfterPlan)}>{k.ready.cta}</button>
             {nextAfterPlan === "try" && <p className="signup-free">{k.ready.foot}</p>}
           </> : step === "try" ? <>
-            <ProductShot locale={locale} alt={k.tryFree.shot} />
+            <ProductShot locale={locale} phoneAlt={k.tryFree.shot} desktopAlt={k.tryFree.shotDesktop} />
             <p className="signup-no-payment"><Icon name="check" />{k.offer.noPayment}</p>
             <button className="signup-primary" type="button" onClick={() => go("reminder")}>{k.tryFree.cta}</button>
           </> : step === "reminder" ? <>
