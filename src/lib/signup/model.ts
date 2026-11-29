@@ -52,6 +52,21 @@ export type SignupStage = "role" | "email" | "email_code" | "password" | "tailor
 type SignupMeta = { version?: number; stage?: SignupStage; role?: SignupRole; password_set_at?: string; completed_at?: string; ref?: string };
 
 export const signupMeta = (user: Pick<User, "user_metadata">): SignupMeta | null => user.user_metadata?.morada_signup ?? null;
+
+const STAGE_ORDER: SignupStage[] = ["role", "email", "email_code", "password", "tailor", "complete"];
+
+/**
+ * The stage a step leaves the account at: the step's own, never one behind
+ * what the account already holds. A step submitted again (the name corrected
+ * after the questions, an address given later) keeps the account where it
+ * was. What the account's own records prove counts too: a finished sign-up
+ * stays finished, and an account with its password is past the password.
+ */
+export function stageAfter(prior: SignupMeta, reached: "email" | "password"): SignupStage {
+  const proven: SignupStage | null = prior.completed_at ? "complete" : prior.password_set_at ? (prior.role === "tenant" ? "complete" : "tailor") : null;
+  const rank = (stage: SignupStage | null | undefined) => (stage ? STAGE_ORDER.indexOf(stage) : -1);
+  return STAGE_ORDER[Math.max(rank(reached), rank(prior.stage), rank(proven))];
+}
 export const emailConfirmed = (user: Pick<User, "email" | "email_confirmed_at" | "new_email">) => !!user.email && !!user.email_confirmed_at && !user.new_email;
 
 /** An account opened with Apple or Google (Supabase lists the identity's provider). */
@@ -70,7 +85,8 @@ export const emailGiven = (user: Pick<User, "email" | "email_confirmed_at" | "ne
  * former rules (the owner's decision of October 2026): an Apple or Google
  * account skips the phone and the password, and the e-mail is asked but
  * never verified in the funnel (a pending address does not send a finished
- * account back to a code).
+ * account back to a code). One line differs from the app's: the last rule
+ * never sends an account that has its password to the password step.
  */
 export function resumeStep(user: Pick<User, "user_metadata" | "app_metadata" | "phone_confirmed_at" | "email" | "email_confirmed_at" | "new_email">): SignupStep {
   const meta = signupMeta(user);
@@ -82,7 +98,13 @@ export function resumeStep(user: Pick<User, "user_metadata" | "app_metadata" | "
   if (meta.stage === "email" || !emailGiven(user)) return "email";
   if (!meta.password_set_at && !provider) return "create-password";
   if (meta.stage === "tailor" && meta.role === "landlord") return "properties";
-  if (meta.stage === "email_code" || meta.stage === "password") return provider ? "properties" : "create-password";
+  if (meta.stage === "email_code" || meta.stage === "password") {
+    if (provider) return "properties";
+    // Reached with a password already set only (see above). The web's password step sets the first
+    // password and refuses a second, so it is never opened for such an account: the questions for a
+    // landlord who has not answered them, otherwise nothing is left.
+    return meta.role === "landlord" && !meta.completed_at ? "properties" : "existing";
+  }
   return "existing";
 }
 

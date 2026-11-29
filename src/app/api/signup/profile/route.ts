@@ -3,7 +3,7 @@ import { refuseCrossOrigin } from "@/lib/gestion/api";
 import { RATE, refuseOverRate } from "@/lib/gestion/rate-limit";
 import { authedClient, getSession } from "@/lib/supabase/server";
 import { updateSignupUser } from "@/lib/signup/update-user";
-import { emailConfirmed, emailGiven, profileInput, providerAccount } from "@/lib/signup/model";
+import { emailConfirmed, emailGiven, profileInput, providerAccount, resumeStep, stageAfter } from "@/lib/signup/model";
 
 export async function POST(request: NextRequest) {
   const refused = refuseCrossOrigin(request);
@@ -30,7 +30,8 @@ export async function POST(request: NextRequest) {
       if (error || !data) return NextResponse.json({ error: "save_failed" }, { status: 502 });
       const saved = await updateSignupUser(session.accessToken, { data: {
         first_name: body.firstName, last_name: body.lastName, preferred_language: body.locale,
-        morada_signup: { ...prior, version: 1, role: body.role, stage: "email" },
+        // The name corrected later moves nothing back, and a finished account keeps the role it finished with.
+        morada_signup: { ...prior, version: 1, role: prior.completed_at && prior.role ? prior.role : body.role, stage: stageAfter(prior, "email") },
       } });
       if (saved.error) return NextResponse.json({ error: "save_failed" }, { status: 502 });
       return NextResponse.json({ ok: true });
@@ -51,35 +52,39 @@ export async function POST(request: NextRequest) {
         const changed = await updateSignupUser(session.accessToken, { email });
         if (changed.error) {
           const code = changed.error.code;
-          // An address another account holds is answered like any other: a code is
-          // awaited, none comes, and the screen says what that may mean. Whether an
-          // account exists for an address is not said here (nor at sign-in or reset).
-          // The funnel then goes on exactly as for any other address (no mail arrives, and the
-          // address is asked again on a later visit, as for any address never confirmed).
-          const taken = code === "email_exists" || code === "user_already_exists";
-          if (!taken) return NextResponse.json({ error: code === "over_email_send_rate_limit" || code === "over_request_rate_limit" ? "rate_limited" : "save_failed" }, { status: 400 });
+          // An address the account system will not attach to this account (another account holds
+          // it) is said, as the iPhone app says it: the person gives another address or signs in
+          // to the account they have. Nothing is recorded and the step is not passed, so no
+          // account goes on without an address. The caller is signed in with a verified phone
+          // and every attempt is counted above.
+          if (code === "email_exists" || code === "user_already_exists") return NextResponse.json({ error: "email_exists" }, { status: 409 });
+          return NextResponse.json({ error: code === "over_email_send_rate_limit" || code === "over_request_rate_limit" ? "rate_limited" : "save_failed" }, { status: 400 });
         }
       }
       // The address is recorded and its confirmation mail goes out; the funnel does not wait for it (the owner's rule of
       // October 2026, the iPhone app's). A stage already past the password is never moved back.
-      const stage = ["tailor", "complete"].includes(prior.stage) ? prior.stage : "password";
-      const saved = await updateSignupUser(session.accessToken, { data: { morada_signup: { ...prior, stage } } });
+      const signup = { ...prior, stage: stageAfter(prior, "password") };
+      const saved = await updateSignupUser(session.accessToken, { data: { morada_signup: signup } });
       if (saved.error) return NextResponse.json({ error: "save_failed" }, { status: 502 });
-      return NextResponse.json({ ok: true, emailPending: !already });
+      // Where the account goes on from here, by the one rule: the password for a new account, and
+      // for an account that gave its address late, whatever it still lacks (or nothing).
+      const next = resumeStep({ ...user, new_email: already ? user.new_email : email, user_metadata: { ...user.user_metadata, morada_signup: signup } });
+      return NextResponse.json({ ok: true, emailPending: !already, next });
     }
 
     if (body.action === "email_confirmed") {
       // Auth, not the client, says whether the code or the link was accepted.
       if (!emailConfirmed(user)) return NextResponse.json({ error: "email_unconfirmed" }, { status: 409 });
-      if (!["complete", "tailor", "password"].includes(prior.stage)) {
-        const saved = await updateSignupUser(session.accessToken, { data: { morada_signup: { ...prior, stage: "password" } } });
+      const signup = { ...prior, stage: stageAfter(prior, "password") };
+      if (signup.stage !== prior.stage) {
+        const saved = await updateSignupUser(session.accessToken, { data: { morada_signup: signup } });
         if (saved.error) return NextResponse.json({ error: "save_failed" }, { status: 502 });
       }
-      return NextResponse.json({ ok: true });
+      return NextResponse.json({ ok: true, next: resumeStep({ ...user, user_metadata: { ...user.user_metadata, morada_signup: signup } }) });
     }
 
-    // Past the e-mail step only: an address given (confirmed or pending, as Auth holds it), or the
-    // e-mail step accepted by this route (an address another account holds leaves none pending).
+    // Past the e-mail step only: an address given (confirmed or pending, as Auth holds it), or a
+    // stage this route recorded past it (accounts from before the address was required to be held).
     if (!emailGiven(user) && !["email_code", "password", "tailor", "complete"].includes(prior.stage)) return NextResponse.json({ error: "email_unconfirmed" }, { status: 409 });
 
     if (body.action === "password") {
