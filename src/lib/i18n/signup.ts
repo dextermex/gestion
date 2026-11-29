@@ -369,7 +369,8 @@ const en: SignupCopy = {
     "tryFree": {
       "title": "We want you to try Morada for free.",
       "cta": "Try for free",
-      "shot": "Morada’s home screen on a phone, with sample figures"
+      "shot": "Morada’s home screen on a phone, with sample figures",
+      "shotDesktop": "Morada’s home screen on a computer, with sample figures"
     },
     "reminder": {
       "title": "We will remind you before your trial ends.",
@@ -805,7 +806,8 @@ const de: SignupCopy = {
     "tryFree": {
       "title": "Wir möchten, dass Sie Morada gratis testen.",
       "cta": "Gratis testen",
-      "shot": "Die Startseite von Morada auf einem Telefon, mit Beispielzahlen"
+      "shot": "Die Startseite von Morada auf einem Telefon, mit Beispielzahlen",
+      "shotDesktop": "Die Startseite von Morada auf einem Computer, mit Beispielzahlen"
     },
     "reminder": {
       "title": "Wir erinnern Sie vor dem Ende Ihrer Testphase.",
@@ -1241,7 +1243,8 @@ const lu: SignupCopy = {
     "tryFree": {
       "title": "Mir wëllen, datt Dir Morada gratis testt.",
       "cta": "Gratis testen",
-      "shot": "D’Startsäit vu Morada op engem Telefon, mat Beispillzuelen"
+      "shot": "D’Startsäit vu Morada op engem Telefon, mat Beispillzuelen",
+      "shotDesktop": "D’Startsäit vu Morada op engem Computer, mat Beispillzuelen"
     },
     "reminder": {
       "title": "Mir erënneren Iech virum Enn vun Ärer Testphas.",

@@ -153,9 +153,19 @@ export function PlanReady({ c, locale, challenge, goal, sections }: { c: SignupC
   </div>;
 }
 
-/** A real picture of the product: Accueil on the sample workspace, captured in the iPhone app, in the person's language. */
-export function ProductShot({ locale, alt }: { locale: Locale; alt: string }) {
-  return <div className="signup-shot"><Image src={`/signup/home-${locale}.jpg`} alt={alt} width={440} height={956} sizes="(max-width: 600px) 62vw, 260px" /></div>;
+/**
+ * A real picture of the product in the person's language, on the surface they are signing up on: the web
+ * app's home screen in a browser window on a computer, the iPhone app's Accueil on a phone. Both are the
+ * sample workspace. Only the one shown is in the page for a reader (the other is not rendered at that width).
+ */
+export function ProductShot({ locale, phoneAlt, desktopAlt }: { locale: Locale; phoneAlt: string; desktopAlt: string }) {
+  return <>
+    <div className="signup-shot signup-shot-phone"><Image src={`/signup/home-${locale}.jpg`} alt={phoneAlt} width={440} height={956} sizes="(max-width: 600px) 62vw, 260px" /></div>
+    <div className="signup-shot-desk">
+      <div className="signup-shot-bar" aria-hidden="true"><i /><i /><i /><span>app.morada.lu</span></div>
+      <Image src={`/signup/desk-${locale}.jpg`} alt={desktopAlt} width={1440} height={900} sizes="(min-width: 1024px) 620px, 1px" />
+    </div>
+  </>;
 }
 
 /** The bell with its badge: the reminder e-mail before the trial ends. */

@@ -102,7 +102,7 @@ test("phone signup persists one identity, records its email without waiting for 
   const email = `landlord.${Date.now()}@signup.morada.test`;
   const registered = await save(request, session, { action: "email", email });
   expect(registered.status()).toBe(200);
-  expect(await registered.json()).toEqual({ ok: true, emailPending: true });
+  expect(await registered.json()).toEqual({ ok: true, emailPending: true, next: "create-password" });
   // The address is recorded and its mail goes out; the funnel goes on to the password without waiting for it.
   expect((await save(request, session, { action: "email_confirmed" })).status()).toBe(409);
   expect(await (await save(request, session, { action: "complete", preferences })).json()).toEqual({ error: "password_required" });
@@ -150,6 +150,14 @@ test("phone signup persists one identity, records its email without waiting for 
 test("tenant signup saves its own profile and opens without creating a landlord workspace", async ({ request }) => {
   const { db, session } = await phoneAccount("+12025550102");
   expect((await save(request, session, { action: "details", firstName: "Signup", lastName: "Tenant", role: "tenant", locale: "fr" })).status()).toBe(200);
+  // An address another account holds is refused at the e-mail step, in words: the step is not passed and nothing follows it.
+  const held = `held.${Date.now()}@signup.morada.test`;
+  expect((await client().auth.signUp({ email: held, password: "Held-Passw0rd" })).error).toBeNull();
+  const refused = await save(request, session, { action: "email", email: held });
+  expect(refused.status()).toBe(409);
+  expect(await refused.json()).toEqual({ error: "email_exists" });
+  expect((await db.auth.getUser()).data.user?.user_metadata.morada_signup).toMatchObject({ stage: "email" });
+  expect((await save(request, session, { action: "password", password: "Tenant-Passw0rd" })).status()).toBe(409);
   const email = `tenant.${Date.now()}@signup.morada.test`;
   expect((await save(request, session, { action: "email", email })).status()).toBe(200);
   // An invitation's sign-up confirms the address before going on: the link in the email works as well as the code.

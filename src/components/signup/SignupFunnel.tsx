@@ -791,7 +791,7 @@ export default function SignupFunnel({ locale: initialLocale, preview = false, s
             <button className="signup-primary" type="button" onClick={() => go(nextAfterPlan)}>{k.ready.cta}</button>
             {nextAfterPlan === "try" && <p className="signup-free">{k.ready.foot}</p>}
           </> : step === "try" ? <>
-            <ProductShot locale={locale} alt={k.tryFree.shot} />
+            <ProductShot locale={locale} phoneAlt={k.tryFree.shot} desktopAlt={k.tryFree.shotDesktop} />
             <p className="signup-no-payment"><Icon name="check" />{k.offer.noPayment}</p>
             <button className="signup-primary" type="button" onClick={() => go("reminder")}>{k.tryFree.cta}</button>
           </> : step === "reminder" ? <>
