@@ -25,7 +25,7 @@ import { answerForUnits, unitsFromAnswer, webProperties, WINBACK_PCT, type Units
 import { EMPTY_ANSWERS, QUIZ_STEPS, answer, answerOf, answersFromStored, questionFromParam, storedQuiz, type QuizAnswers } from "@/lib/signup/quiz";
 import { dashboardFromQuiz, fromInterests, visibleWidgets, type DashboardPrefs, type Watch } from "@/lib/signup/dashboard";
 import { JOURNEY, journeyProgress, quizStep, type JourneyStep } from "@/lib/signup/journey";
-import { afterOfferClosed, afterPlan, billingState, checkoutTarget, offerFrom, priceLine, spaceAddress, winbackLine, type BillingState } from "@/lib/signup/flow";
+import { afterOfferClosed, afterPlan, arrivalFor, billingState, checkoutTarget, offerFrom, priceLine, spaceAddress, winbackLine, type BillingState } from "@/lib/signup/flow";
 import { TESTIMONIALS, reviewsAvailable } from "@/lib/signup/reviews";
 import {
   InterestsChips, PlanReady, PotentialCurve, PricePanel, PriceLine, ProductShot, QuizChoices, ReminderBell, ReviewsWall, SetupCount, TrialRows, UnderstandLink, WinbackCard,
@@ -200,12 +200,16 @@ export default function SignupFunnel({ locale: initialLocale, preview = false, s
   const winbackSeen = useCallback((stored?: unknown) => readSession<boolean>(WINBACK_KEY) === true || stored === "winback" || stored === "declined", []);
 
   // The offer, for an account whose sign-up is done (`?etape=offre`): only while this workspace is locked on a deployment that takes payments.
-  const openOffer = useCallback(async (storedOutcome?: unknown) => {
+  // `funnelAccount` is false for an account from before this funnel: with nothing to pay it goes to its space, not to a sign-up's "Bienvenue".
+  const openOffer = useCallback(async (storedOutcome?: unknown, funnelAccount = true) => {
     const state = preview ? PREVIEW_BILLING : await readBillingState();
     setBilling(state);
-    if (!state || !state.configured || state.access === "open") { go("welcome"); return; }
+    if (!state || !state.configured || state.access === "open") {
+      if (funnelAccount) go("welcome"); else window.location.assign(safeSignupNext(next, "landlord"));
+      return;
+    }
     go(cancelled && !winbackSeen(storedOutcome) ? "winback" : "offer");
-  }, [preview, go, cancelled, winbackSeen]);
+  }, [preview, go, cancelled, winbackSeen, next]);
 
   // Signing in (password, phone code, email link) opens the space directly
   // when the profile is complete; an unfinished signup resumes where it stopped.
@@ -234,11 +238,10 @@ export default function SignupFunnel({ locale: initialLocale, preview = false, s
     const target = funnelStep(user, invited);
     if (target === "properties") { openQuestion(question ?? 1); return; }
     if (target !== "existing") { go(target); return; }
-    const complete = meta?.stage === "complete";
-    if (entry === "welcome" && meta) go("welcome");
-    else if (entry === "offer" && complete && meta?.role === "landlord" && !invited) await openOffer(mobile.quiz?.offer);
-    // A landlord whose sign-up is done has nothing left here: the space (which shows the locked screen when it must).
-    else if (arriving && !loginMode && !entry && complete && meta?.role === "landlord") window.location.assign(safeSignupNext(next, "landlord"));
+    const landing = arrivalFor({ entry, funnel: !!meta, role: meta?.role === "tenant" ? "tenant" : meta?.role === "landlord" ? "landlord" : null, invited, arriving, loginMode });
+    if (landing === "welcome") go("welcome");
+    else if (landing === "offer") await openOffer(mobile.quiz?.offer, !!meta);
+    else if (landing === "space") window.location.assign(safeSignupNext(next, "landlord"));
     else go("existing");
   }, [go, initialEmail, invited, openQuestion, question, entry, openOffer, loginMode, next]);
 

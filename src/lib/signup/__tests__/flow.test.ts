@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { JOURNEY, journeyProgress, quizStep } from "../journey";
 import { EMPTY_ANSWERS, QUIZ_STEPS, answer, answerOf, answersFromStored, firstOpen, optionsOf, questionFromParam, storedQuiz } from "../quiz";
 import { DEFAULT_DASHBOARD, dashboardFromQuiz, fromInterests, visibleWidgets } from "../dashboard";
-import { afterOfferClosed, afterPlan, billingState, checkoutTarget, offerFrom, priceLine, spaceAddress, winbackLine, REMINDER_DAY } from "../flow";
+import { afterOfferClosed, afterPlan, arrivalFor, billingState, checkoutTarget, offerFrom, priceLine, spaceAddress, winbackLine, REMINDER_DAY } from "../flow";
 import { TESTIMONIALS, averageStars, reviewsAvailable } from "../reviews";
 
 describe("the questions", () => {
@@ -93,6 +93,29 @@ describe("after the plan", () => {
     expect(spaceAddress({ kind: "mixed", units: "6-10" })).toBe("/app/biens/nouveau?tour=1");
     expect(spaceAddress({ kind: "flats", units: "0" })).toBe("/app?tour=1");
     expect(spaceAddress(null)).toBe("/app?tour=1");
+  });
+});
+
+describe("where a signed-in account lands on the sign-up page", () => {
+  const base = { funnel: true, role: "landlord" as const, invited: false, arriving: true, loginMode: false };
+  it("opens the offer for a landlord sent there by the locked screen, whether or not the account came through this funnel", () => {
+    expect(arrivalFor({ ...base, entry: "offer" })).toBe("offer");
+    // An account opened by e-mail before the funnel has no sign-up record and no role: it must reach the offer too.
+    expect(arrivalFor({ ...base, entry: "offer", funnel: false, role: null })).toBe("offer");
+    expect(arrivalFor({ ...base, entry: "offer", role: "tenant" })).toBe("account");
+    expect(arrivalFor({ ...base, entry: "offer", invited: true })).toBe("account");
+  });
+  it("ends a sign-up on its welcome, and sends an older account back from Checkout straight to its space", () => {
+    expect(arrivalFor({ ...base, entry: "welcome" })).toBe("welcome");
+    expect(arrivalFor({ ...base, entry: "welcome", role: "tenant" })).toBe("welcome");
+    expect(arrivalFor({ ...base, entry: "welcome", funnel: false, role: null })).toBe("space");
+  });
+  it("sends a finished landlord who merely arrives to the space, and names the account otherwise", () => {
+    expect(arrivalFor(base)).toBe("space");
+    expect(arrivalFor({ ...base, loginMode: true })).toBe("account");
+    expect(arrivalFor({ ...base, arriving: false })).toBe("account");
+    expect(arrivalFor({ ...base, role: "tenant" })).toBe("account");
+    expect(arrivalFor({ ...base, funnel: false, role: null })).toBe("account");
   });
 });
 

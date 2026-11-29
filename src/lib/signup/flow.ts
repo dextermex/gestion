@@ -37,6 +37,23 @@ export function afterPlan(state: BillingState | null, invited: boolean): "try" |
   return state.configured && state.access === "locked" ? "try" : "welcome";
 }
 
+/**
+ * Where a signed-in account with nothing left to answer lands on the sign-up
+ * page, by the address it arrived at. An account from before this funnel
+ * (opened by e-mail, no sign-up record) is a landlord's like any other: the
+ * locked screen sends it to the offer too, and after Checkout it goes
+ * straight to its space, since "Bienvenue" is the end of a sign-up it never
+ * made. `account` is the screen that names the account signed in.
+ */
+export type Arrival = "welcome" | "offer" | "space" | "account";
+export function arrivalFor(input: { entry?: "offer" | "welcome"; funnel: boolean; role: "landlord" | "tenant" | null; invited: boolean; arriving: boolean; loginMode: boolean }): Arrival {
+  if (input.entry === "welcome") return input.funnel ? "welcome" : "space";
+  if (input.entry === "offer" && input.role !== "tenant" && !input.invited) return "offer";
+  // A landlord whose sign-up is done has nothing left here: the space (which shows the locked screen when it must).
+  if (input.arriving && !input.loginMode && !input.entry && input.funnel && input.role === "landlord") return "space";
+  return "account";
+}
+
 /** Closing the offer opens the one-time offer, once; after that, the space (which shows the locked screen). */
 export const afterOfferClosed = (winbackShown: boolean): "winback" | "leave" => (winbackShown ? "leave" : "winback");
 
