@@ -38,6 +38,15 @@ const ANSWERS_KEY = "morada.signup.answers";
 const WINBACK_KEY = "morada.signup.winback";
 /** How long "Nous créons votre espace" counts, while the server finishes the account. */
 export const SETUP_MS = 3200;
+/**
+ * The code the account system mails: its length is a setting of the account
+ * system (six to eight digits), not of this page, so the field takes either
+ * and shows as many places as were typed, six at least.
+ */
+const EMAIL_CODE_MIN = 6;
+const EMAIL_CODE_MAX = 8;
+const EMAIL_CODE = new RegExp(`^\\d{${EMAIL_CODE_MIN},${EMAIL_CODE_MAX}}$`);
+const emailCodeSlots = (typed: number) => Math.min(EMAIL_CODE_MAX, Math.max(EMAIL_CODE_MIN, typed));
 /** The design preview's billing: payments on, a trial to offer, so every screen can be seen. */
 const PREVIEW_BILLING: BillingState = { configured: true, access: "locked", reason: "no_trial", trialOffered: true };
 const NO_INTERESTS: InterestsValue = { first: [], horizon: null, watch: [] };
@@ -631,7 +640,7 @@ export default function SignupFunnel({ locale: initialLocale, preview = false, s
         if (invited && result.emailPending === true) go("email-code"); else await continueAfterEmail(result.next);
       } else if (step === "email-code") {
         const token = String(data.get("email-code") ?? "").replace(/\s/g, "");
-        if (!/^\d{6}$/.test(token)) { invalid(c.invalidCode, "email-code"); return; }
+        if (!EMAIL_CODE.test(token)) { invalid(c.invalidCode, "email-code"); return; }
         if (!preview) {
           const result = await getSupabase().auth.verifyOtp({ email, token, type: "email_change" });
           if (result.error) { invalid(errorMessage("verify", result.error, c), "email-code"); return; }
@@ -854,8 +863,8 @@ export default function SignupFunnel({ locale: initialLocale, preview = false, s
               {step === "email-code" && <>
                 <div className="signup-otp" data-error={!!error || undefined}>
                   <label className="sr-only" htmlFor="email-code">{c.code}</label>
-                  <input id="email-code" name="email-code" type="text" inputMode="numeric" autoComplete="one-time-code" pattern="[0-9]{6}" value={emailCode} onChange={(event) => setEmailCode(event.target.value.replace(/\D/g, "").slice(0, 6))} aria-invalid={!!error || undefined} aria-describedby={error ? "signup-error" : "email-code-hint"} />
-                  <div className="signup-otp-slots" aria-hidden="true">{Array.from({ length: 6 }, (_, index) => <span key={index} data-current={index === emailCode.length}>{emailCode[index] ?? ""}</span>)}</div>
+                  <input id="email-code" name="email-code" type="text" inputMode="numeric" autoComplete="one-time-code" pattern={`[0-9]{${EMAIL_CODE_MIN},${EMAIL_CODE_MAX}}`} value={emailCode} onChange={(event) => setEmailCode(event.target.value.replace(/\D/g, "").slice(0, EMAIL_CODE_MAX))} aria-invalid={!!error || undefined} aria-describedby={error ? "signup-error" : "email-code-hint"} />
+                  <div className="signup-otp-slots" aria-hidden="true" data-slots={emailCodeSlots(emailCode.length)}>{Array.from({ length: emailCodeSlots(emailCode.length) }, (_, index) => <span key={index} data-current={index === emailCode.length}>{emailCode[index] ?? ""}</span>)}</div>
                 </div>
                 <p id="email-code-hint" className="signup-helper">{c.emailCodeHint}</p>
                 <p className="signup-helper">{c.emailCodeOtherAccount}</p>
