@@ -3,6 +3,7 @@ import type { OrgContext } from "@/lib/gestion/api";
 import type { Dict } from "@/lib/i18n";
 import { fmt } from "@/lib/i18n/config";
 import { escapeHtml, mailConfigured, sendMail } from "@/lib/mail";
+import { mailButton, mailFrame, mailLead, mailNote, mailParagraph } from "@/lib/delivery/layout";
 
 /**
  * Inviting a tenant into their space, from the owner's side.
@@ -95,14 +96,14 @@ export function invitationMail(d: Dict, v: InvitationMailVars): { subject: strin
     "",
     t.mailSignature,
   ];
-  const html = `<div style="font-family:Inter,Helvetica,Arial,sans-serif;font-size:15px;line-height:1.55;color:#1f2924;max-width:560px">
-<p>${escapeHtml(fmt(t.mailHello, { name: v.firstName }))}</p>
-<p>${escapeHtml(fmt(t.mailBody, { org: v.orgName, home }))}</p>
-<p><a href="${escapeHtml(v.link)}" style="display:inline-block;background:#17635c;color:#fff;text-decoration:none;font-weight:600;padding:10px 16px;border-radius:12px">${escapeHtml(t.mailButton)}</a></p>
-<p style="color:#5d6b64;font-size:13px">${escapeHtml(v.link)}</p>
-<p style="color:#5d6b64;font-size:13px">${escapeHtml(fmt(t.mailExpires, { date: v.expiresOn }))}</p>
-<p>${escapeHtml(t.mailSignature)}</p>
-</div>`;
+  const html = mailFrame([
+    mailLead(escapeHtml(fmt(t.mailHello, { name: v.firstName }))),
+    mailParagraph(escapeHtml(fmt(t.mailBody, { org: v.orgName, home }))),
+    mailButton(escapeHtml(t.mailButton), escapeHtml(v.link)),
+    mailNote(escapeHtml(v.link)),
+    mailNote(escapeHtml(fmt(t.mailExpires, { date: v.expiresOn }))),
+    mailParagraph(escapeHtml(t.mailSignature)),
+  ].join("\n"));
   return { subject: fmt(t.mailSubject, { home }), text: lines.join("\n"), html };
 }
 

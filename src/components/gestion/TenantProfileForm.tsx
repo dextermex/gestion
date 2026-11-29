@@ -159,7 +159,8 @@ export default function TenantProfileForm({
   /** Hands the account system the code; on its yes, the profile follows and the page reads the account back. */
   const confirm = async (channel: Channel) => {
     const token = code[channel].replace(/\s/g, "");
-    if (!/^\d{6}$/.test(token)) {
+    // A text message's code has six digits; the account system's e-mail code has six to eight, by its own setting.
+    if (!(channel === "email" ? /^\d{6,8}$/ : /^\d{6}$/).test(token)) {
       say(channel, "error", labels.codeInvalid);
       return;
     }
