@@ -415,15 +415,38 @@ export async function checkoutBelongs(stripe: Stripe, orgId: string, sessionId: 
   return (await checkoutReturn(stripe, orgId, sessionId)) !== null;
 }
 
-let portalConfiguration: string | null = null;
+const portalConfigurations = new Map<string, string>();
+/** The version of the portal's settings: raised when they change, so a new configuration replaces the old ones. */
+const PORTAL_VERSION = "2";
+const PORTAL_META = "morada_portal";
 
-/** The portal's settings this app relies on, created once in the Stripe account. */
-async function ensurePortalConfiguration(stripe: Stripe): Promise<string> {
-  if (portalConfiguration) return portalConfiguration;
+/** What the portal says of the product, in the member's language: Stripe takes one headline per configuration. */
+export interface PortalWords {
+  locale: string;
+  /** At most 60 characters (Stripe's limit). */
+  headline: string;
+  privacyUrl: string;
+  termsUrl: string;
+}
+
+/**
+ * The portal's settings this app relies on, created once per language in
+ * the Stripe account: what a member may do there, and the product's own
+ * headline and legal links in place of the account's default sentence. The
+ * name, the icon and the colours shown there are the Stripe account's
+ * branding, set in its Dashboard: no call sets them for one product.
+ */
+async function ensurePortalConfiguration(stripe: Stripe, words: PortalWords): Promise<string> {
+  const known = portalConfigurations.get(words.locale);
+  if (known) return known;
   const list = await stripe.billingPortal.configurations.list({ active: true, limit: 100 });
-  const ours = list.data.find((c) => c.metadata?.[META.app] === APP);
-  if (ours) return (portalConfiguration = ours.id);
+  const ours = list.data.find((c) => c.metadata?.[META.app] === APP && c.metadata?.[PORTAL_META] === PORTAL_VERSION && c.metadata?.[META.locale] === words.locale);
+  if (ours) {
+    portalConfigurations.set(words.locale, ours.id);
+    return ours.id;
+  }
   const created = await stripe.billingPortal.configurations.create({
+    business_profile: { headline: words.headline.slice(0, 60), privacy_policy_url: words.privacyUrl, terms_of_service_url: words.termsUrl },
     features: {
       customer_update: { enabled: true, allowed_updates: ["name", "email", "address", "tax_id"] },
       invoice_history: { enabled: true },
@@ -434,19 +457,20 @@ async function ensurePortalConfiguration(stripe: Stripe): Promise<string> {
         cancellation_reason: { enabled: true, options: ["too_expensive", "missing_features", "switched_service", "unused", "other"] },
       },
     },
-    metadata: { [META.app]: APP },
-  }, { idempotencyKey: "morada-gestion-portal-v1" });
-  return (portalConfiguration = created.id);
+    metadata: { [META.app]: APP, [PORTAL_META]: PORTAL_VERSION, [META.locale]: words.locale },
+  }, { idempotencyKey: `morada-gestion-portal-v${PORTAL_VERSION}-${words.locale}` });
+  portalConfigurations.set(words.locale, created.id);
+  return created.id;
 }
 
 /** Stripe's page for the card, the invoices and cancelling, back to the subscription page after. */
-export async function portalUrl(stripe: Stripe, customerId: string, returnUrl: string, locale: string, flow?: "payment_method_update"): Promise<string> {
-  const configuration = await ensurePortalConfiguration(stripe);
+export async function portalUrl(stripe: Stripe, customerId: string, returnUrl: string, words: PortalWords, flow?: "payment_method_update"): Promise<string> {
+  const configuration = await ensurePortalConfiguration(stripe, words);
   const session = await stripe.billingPortal.sessions.create({
     customer: customerId,
     configuration,
     return_url: returnUrl,
-    locale: checkoutLocale(locale),
+    locale: checkoutLocale(words.locale),
     ...(flow ? { flow_data: { type: flow } } : {}),
   });
   return session.url;
@@ -479,6 +503,33 @@ export function nextQuote(snapshot: BillingSnapshot, rents: readonly Cents[], no
   const sub = snapshot.subscription;
   if (!sub || !isRunning(sub) || !sub.managed || !sub.itemId || !sub.rhythm || sub.cancelAtPeriodEnd) return null;
   return quote(rents, sub.rhythm, nextChargeYear(sub, now));
+}
+
+/** What one more let lot does to a running subscription's price, per month, and when it is first paid. */
+export interface PriceEffect {
+  rhythm: Rhythm;
+  /** The price per month before and with the lot (a year's two free months and the loyalty year counted). */
+  beforeMonthly: Cents;
+  afterMonthly: Cents;
+  /** In its trial: nothing is charged until `firstChargeAt`. */
+  trialing: boolean;
+  firstChargeAt: number | null;
+}
+
+/**
+ * The effect of letting one more lot at `rent`, said before the lot is let.
+ * Null when there is nothing to say: no subscription priced here runs, it is
+ * set to end, or the portfolio would pass the published terms (the team
+ * then builds the price).
+ */
+export function priceEffect(snapshot: BillingSnapshot | null, rents: readonly Cents[], rent: Cents, now: number): PriceEffect | null {
+  if (!snapshot) return null;
+  const before = nextQuote(snapshot, rents, now);
+  const after = nextQuote(snapshot, [...rents, Math.max(0, Math.round(rent))], now);
+  const sub = snapshot.subscription;
+  if (!before || !after || !sub || !after.fits) return null;
+  const trialing = sub.status === "trialing";
+  return { rhythm: after.rhythm, beforeMonthly: before.shownMonthly, afterMonthly: after.shownMonthly, trialing, firstChargeAt: trialing ? sub.trialEnd : null };
 }
 
 /**

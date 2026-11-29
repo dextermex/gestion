@@ -222,8 +222,14 @@ export async function createHouse(page: Page, name: string): Promise<{ propertyI
  * The rental dossier for a lot, through its nine steps, activated at the
  * end: the tenant's identity, the rent, and "Suivant" on everything the
  * owner may fill in later. Ends on "<tenant> est locataire."
+ *
+ * The last step offers to invite the tenant as the rental is activated, ticked
+ * by default. `invite: false` (the default here) unticks it, so the flows that
+ * invite from the Location tab still start from a tenant never invited;
+ * `invite: true` keeps it and returns the link the owner is handed (no mail
+ * leaves in tests).
  */
-export async function letLot(page: Page, unitId: string, tenant: Person, rent = "1250", startDate?: string): Promise<void> {
+export async function letLot(page: Page, unitId: string, tenant: Person, rent = "1250", startDate?: string, invite = false): Promise<string | null> {
   await page.goto(`/app/biens/locataire?lot=${encodeURIComponent(unitId)}`);
   await page.getByLabel("Prénom").first().fill(tenant.first);
   await page.getByLabel("Nom", { exact: true }).first().fill(tenant.last);
@@ -240,12 +246,27 @@ export async function letLot(page: Page, unitId: string, tenant: Person, rent = 
   await page.getByLabel("Loyer hors charges").fill(rent);
   await page.getByLabel("Charges mensuelles").fill("150");
   await nextUntil(page, page.getByRole("button", { name: "Activer la location" }), 8);
+  const offer = page.getByRole("checkbox", { name: new RegExp(`Inviter ${tenant.first} dans l'espace locataire`) });
+  await expect(offer).toBeChecked();
+  if (!invite) await offer.uncheck();
   await page.getByRole("button", { name: "Activer la location" }).click();
+  let link: string | null = null;
+  if (invite) {
+    // The wizard stays to say how the invitation went: the rental is active, and the link is handed over.
+    const done = page.locator("[data-activated]");
+    await expect(done).toBeVisible({ timeout: 30_000 });
+    await expect(done).toContainText("La location est active.");
+    const code = done.locator("code").filter({ hasText: "/invitation/" });
+    await expect(code).toBeVisible();
+    link = (await code.textContent())?.trim() ?? "";
+    await done.getByRole("button", { name: "Ouvrir la location" }).click();
+  }
   // Activation lands on the property's Location tab, where the tenant now
   // appears with the day the tenancy started.
   await page.waitForURL(/\/app\/biens\/[^/?]+\?onglet=location/, { timeout: 30_000 });
   await expect(page.getByText(`${tenant.first} ${tenant.last}`).first()).toBeVisible();
   await expect(page.getByText(/Locataire depuis le/).first()).toBeVisible();
+  return link;
 }
 
 /** The lease id, read from the departure link the property's Location tab offers. */
