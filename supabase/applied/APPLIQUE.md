@@ -591,3 +591,14 @@ de lui. La fonction Edge `leads` (`supabase/shared/functions/leads`,
 `TELEGRAM_BOT_TOKEN` et `TELEGRAM_CHAT_ID` (sans eux elle n'envoie rien), et
 `LEADS_ALERT_CONTACT=1` ajoute le nom, l'adresse et le numéro à l'alerte.
 À appliquer et déployer une fois le bot créé, avec l'accord du propriétaire.
+
+## 0038 · en attente · le choix sur les messages commerciaux
+
+`0038_marketing_consent.sql` n'est pas appliquée. Elle ajoute
+`gestion.marketing_consents` (une ligne par décision, datée par la base, que
+chacun lit et écrit pour lui-même, jamais modifiée) et
+`gestion.marketing_choice` (la dernière décision d'une personne, pour les
+envois). L'application web écrit dans cette table à l'inscription (case non
+cochée sous l'adresse e-mail) et depuis « Mon compte » ; tant que la table
+n'existe pas, rien n'est enregistré et personne ne reçoit de message
+commercial. À appliquer avec l'accord du propriétaire.

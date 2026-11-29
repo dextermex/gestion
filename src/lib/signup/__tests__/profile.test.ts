@@ -172,6 +172,28 @@ describe("authenticated profile completion", () => {
     await POST(request({ ...details, role: "tenant" }));
     expect(updateSignupUser).toHaveBeenLastCalledWith("user-token", expect.objectContaining({ data: expect.objectContaining({ morada_signup: expect.objectContaining({ stage: "password", role: "tenant" }) }) }));
   });
+  it("records the optional box about tips and offers only when a landlord ticked it, and never for a refused address", async () => {
+    const insert = vi.fn(async () => ({ error: null }));
+    const withTable = () => db.schema.mockImplementation((() => ({ rpc: db.rpc, from: vi.fn(() => ({ insert })) })) as never);
+    withTable();
+    // Unticked: nothing is written. No row is no marketing.
+    expect((await POST(request({ action: "email", email: "alex@example.test" }))).status).toBe(200);
+    expect((await POST(request({ action: "email", email: "alex2@example.test", marketing: false }))).status).toBe(200);
+    expect(insert).not.toHaveBeenCalled();
+    // Ticked: one row, the person's own, with the language of the account.
+    Object.assign(current.user_metadata, { preferred_language: "de" });
+    expect((await POST(request({ action: "email", email: "alex3@example.test", marketing: true }))).status).toBe(200);
+    expect(insert).toHaveBeenCalledTimes(1);
+    expect(insert).toHaveBeenCalledWith(expect.objectContaining({ user_id: "verified-user", email: true, sms: true, locale: "de", source: "web_signup" }));
+    // A tenant is not asked, and a refused address records nothing.
+    insert.mockClear();
+    current.user_metadata.morada_signup.role = "tenant";
+    await POST(request({ action: "email", email: "alex4@example.test", marketing: true }));
+    current.user_metadata.morada_signup.role = "landlord";
+    vi.mocked(updateSignupUser).mockResolvedValueOnce({ error: { code: "email_exists" } });
+    expect((await POST(request({ action: "email", email: "held@example.test", marketing: true }))).status).toBe(409);
+    expect(insert).not.toHaveBeenCalled();
+  });
   it("sets the first password only: a password already set is changed through the reset link", async () => {
     Object.assign(current, { email: "alex@example.test", email_confirmed_at: "2026-09-27" });
     Object.assign(current.user_metadata.morada_signup, { password_set_at: "2026-09-27T10:00:00Z" });
