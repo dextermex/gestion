@@ -578,3 +578,44 @@ déployée ; elle refuse tout appel tant que son secret `STRIPE_WEBHOOK_SECRET`
 n'est pas posé. Restent à faire côté Stripe : le point de terminaison du
 webhook et son secret (voir docs/WEB-ONBOARDING.md, partie B.3).
 `0035_registres_portail.sql` attend toujours l'accord du propriétaire.
+
+## 0039 · 2026-11-29 · le CRM interne de l'équipe (NON appliquée)
+
+`0039_team_crm.sql` n'est pas en production. Elle ajoute quatre tables
+(`gestion.staff_members`, `gestion.lead_status`, `gestion.lead_notes`,
+`gestion.staff_access_log`), fermées à tout client (aucun droit pour `anon`
+ni `authenticated`, RLS active, une policy qui refuse tout), et sept
+fonctions (`staff_role`, `staff_leads`, `staff_lead`, `staff_set_lead`,
+`staff_add_note`, `staff_team`, `staff_set_member`) que le site de l'équipe
+(`dextermex/morada-team`) appelle sous le jeton de chacun, sans clé de
+service ; une huitième, interne (`staff_lead_objects`), construit la fiche
+d'un compte et n'est exécutable par aucun client. Qui n'est pas dans
+`gestion.staff_members` n'obtient rien. D'un compte, elle montre l'identité,
+les réponses à l'inscription, le nom des espaces et le rôle dans chacun,
+l'état de l'abonnement, l'étape et les notes de l'équipe ; rien des données
+d'un espace. Chaque lecture d'une fiche et chaque écriture est journalisée.
+Elle ne modifie aucun objet existant et l'application n'en dépend pas.
+`0038` (`gestion.marketing_consents`, sur une autre branche) peut arriver
+avant ou après : 0039 la lit quand elle existe.
+
+Vérifiée hors production seulement : rejouée plusieurs fois de suite sur un
+PostgreSQL 16 local, sur des tables de substitution pour `auth` et `public`,
+avec `e2e/db/staff-audit.sql` au vert, avec et sans la table de 0038. La CI
+rejoue cet audit sur la base assemblée (étape « Staff audit »).
+
+À prévoir à l'application : les quatre clés vers `auth.users` demandent
+chacune un verrou bref sur cette table, que le projet hébergé n'a pas
+toujours accordé à temps (c'est pourquoi les tables de notifications n'en
+portent pas). À poser à une heure calme ; le fichier se rejoue sans dommage
+s'il s'arrête en route.
+
+En attente de l'accord du propriétaire. Une fois appliquée, le premier
+`owner` s'inscrit à la main, une seule fois, depuis l'éditeur SQL (aucune
+fonction ne peut créer le premier membre) :
+
+    insert into gestion.staff_members (user_id, role)
+    select id, 'owner' from auth.users where lower(email) = lower('<adresse>');
+
+Les suivants s'ajoutent depuis le site, par `staff_set_member`. Tant que
+cette ligne n'existe pas, `staff_role()` répond null et les six autres
+fonctions refusent tout le monde.
