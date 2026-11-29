@@ -4,6 +4,8 @@ import { RATE, refuseOverRate } from "@/lib/gestion/rate-limit";
 import { authedClient, getSession } from "@/lib/supabase/server";
 import { updateSignupUser } from "@/lib/signup/update-user";
 import { emailConfirmed, emailGiven, profileInput, providerAccount, resumeStep, stageAfter } from "@/lib/signup/model";
+import { recordChoice } from "@/lib/marketing/consent";
+import { LOCALES, type Locale } from "@/lib/i18n/config";
 
 export async function POST(request: NextRequest) {
   const refused = refuseCrossOrigin(request);
@@ -68,6 +70,11 @@ export async function POST(request: NextRequest) {
       if (saved.error) return NextResponse.json({ error: "save_failed" }, { status: 502 });
       // Where the account goes on from here, by the one rule: the password for a new account, and
       // for an account that gave its address late, whatever it still lacks (or nothing).
+      // The box under the address, ticked: recorded as the person's own decision. Unticked, nothing is written (no row is no marketing).
+      if (body.marketing === true && prior.role === "landlord") {
+        const locale = (LOCALES as readonly string[]).includes(String(user.user_metadata?.preferred_language)) ? (user.user_metadata!.preferred_language as Locale) : "fr";
+        await recordChoice(db.schema("gestion"), { userId: user.id, choice: { email: true, sms: true }, locale, source: "web_signup" });
+      }
       const next = resumeStep({ ...user, new_email: already ? user.new_email : email, user_metadata: { ...user.user_metadata, morada_signup: signup } });
       return NextResponse.json({ ok: true, emailPending: !already, next });
     }

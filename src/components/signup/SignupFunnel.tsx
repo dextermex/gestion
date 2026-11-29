@@ -135,6 +135,8 @@ export default function SignupFunnel({ locale: initialLocale, preview = false, s
   const [phone, setPhone] = useState("");
   const [code, setCode] = useState("");
   const [emailCode, setEmailCode] = useState("");
+  // The optional box under the address: tips and offers by e-mail and SMS. Unticked until the person ticks it.
+  const [marketing, setMarketing] = useState(false);
   const confirming = useRef(false);
   const [role, setRole] = useState<SignupRole | null>(null);
   const [firstName, setFirstName] = useState("");
@@ -623,7 +625,7 @@ export default function SignupFunnel({ locale: initialLocale, preview = false, s
       } else if (step === "email") {
         const value = String(data.get("email") ?? "").trim().toLowerCase(); setEmail(value);
         if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(value)) { invalid(c.invalidEmail, "signup-email"); return; }
-        const result = await save({ action: "email", email: value });
+        const result = await save({ action: "email", email: value, ...(marketing && role === "landlord" ? { marketing: true } : {}) });
         if (!result) return;
         setEmailPending(result.emailPending === true);
         setEmailCode(""); setRetryAt(Date.now() + 60000); setRemaining(60);
@@ -872,6 +874,10 @@ export default function SignupFunnel({ locale: initialLocale, preview = false, s
                 <FloatingField id="signup-last" name="family-name" label={c.lastName} autoComplete="family-name" defaultValue={lastName} onChange={(event) => setLastName(event.target.value)} maxLength={60} required error={!!error} />
               </div>}
               {step === "email" && <FloatingField id="signup-email" name="email" label={c.email} type="email" inputMode="email" autoComplete="email" autoCapitalize="none" spellCheck={false} value={email} onChange={(event) => { setEmail(event.target.value); setEmailVerified(false); }} maxLength={160} required error={!!error} />}
+              {step === "email" && role === "landlord" && <label className="signup-optin">
+                <input type="checkbox" name="marketing" checked={marketing} onChange={(event) => setMarketing(event.target.checked)} />
+                <span><span className="signup-optin-label">{c.marketingOptIn}</span><span className="signup-optin-hint">{c.marketingOptInHint}</span></span>
+              </label>}
               {step === "properties" && <QuizChoices c={c} step={quizKey} selected={answerOf(answers, quizKey)} onSelect={(value) => { setAnswers((current) => answer(current, quizKey, value)); setError(""); }} />}
               {step === "interests" && <InterestsChips c={c} value={interests} onChange={(value) => { setInterests(value); setError(""); }} />}
             </fieldset>

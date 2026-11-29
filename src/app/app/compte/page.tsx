@@ -1,6 +1,7 @@
 import { PageHeader } from "@/components/pro/ui";
 import { Panel } from "@/components/gestion/bits";
 import AccountDeletion from "@/components/gestion/AccountDeletion";
+import MarketingChoiceForm from "@/components/gestion/MarketingChoiceForm";
 import TenantProfileForm from "@/components/gestion/TenantProfileForm";
 import { TEAM_EMAIL } from "@/lib/constants";
 import { getDemo, isSampleData } from "@/lib/demo";
@@ -32,6 +33,9 @@ export default async function ComptePage() {
     db.auth.getUser(session.accessToken),
   ]);
   const user = auth.data.user;
+  // The latest decision about Morada's tips and offers; no row (or a table not there yet) is no marketing.
+  const choice = sample ? { data: null } : await db.schema("gestion").from("marketing_consents").select("email,sms").eq("user_id", session.userId).order("decided_at", { ascending: false }).limit(1).maybeSingle();
+  const marketing = { email: choice.data?.email === true, sms: choice.data?.sms === true };
   const meta = session.metadata ?? {};
   const account = {
     firstName: String(profile.data?.first_name ?? meta.first_name ?? "").trim(),
@@ -110,6 +114,13 @@ export default async function ComptePage() {
             </div>
           ))}
         </dl>
+      </Panel>
+
+      <Panel title={a.marketingTitle}>
+        <MarketingChoiceForm
+          initial={marketing}
+          labels={{ body: a.marketingBody, email: a.marketingEmail, sms: a.marketingSms, saved: a.marketingSaved, failed: a.marketingFailed, always: a.marketingAlways }}
+        />
       </Panel>
 
       <Panel title={a.dataTitle}>

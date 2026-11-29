@@ -578,3 +578,14 @@ déployée ; elle refuse tout appel tant que son secret `STRIPE_WEBHOOK_SECRET`
 n'est pas posé. Restent à faire côté Stripe : le point de terminaison du
 webhook et son secret (voir docs/WEB-ONBOARDING.md, partie B.3).
 `0035_registres_portail.sql` attend toujours l'accord du propriétaire.
+
+## 0038 · en attente · le choix sur les messages commerciaux
+
+`0038_marketing_consent.sql` n'est pas appliquée. Elle ajoute
+`gestion.marketing_consents` (une ligne par décision, datée par la base, que
+chacun lit et écrit pour lui-même, jamais modifiée) et
+`gestion.marketing_choice` (la dernière décision d'une personne, pour les
+envois). L'application web écrit dans cette table à l'inscription (case non
+cochée sous l'adresse e-mail) et depuis « Mon compte » ; tant que la table
+n'existe pas, rien n'est enregistré et personne ne reçoit de message
+commercial. À appliquer avec l'accord du propriétaire.
