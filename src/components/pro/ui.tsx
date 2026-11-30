@@ -277,6 +277,7 @@ export function Modal({
   title,
   children,
   wide,
+  raised,
   closeLabel,
 }: {
   open: boolean;
@@ -284,6 +285,8 @@ export function Modal({
   title: string;
   children: React.ReactNode;
   wide?: boolean;
+  /** Opened from a full-screen journey (layer 60): the dialog sits above it instead of the usual layer 50. */
+  raised?: boolean;
   /** The close button's name, in the reader's language. */
   closeLabel: string;
 }) {
@@ -347,7 +350,7 @@ export function Modal({
   return createPortal(
     <AnimatePresence>
       {open && (
-        <ModalLayer key="dialog" panelRef={panelRef} title={title} wide={wide} closeLabel={closeLabel} onClose={onClose} sheet={sheet} reduced={Boolean(reduced)}>
+        <ModalLayer key="dialog" panelRef={panelRef} title={title} wide={wide} raised={raised} closeLabel={closeLabel} onClose={onClose} sheet={sheet} reduced={Boolean(reduced)}>
           {children}
         </ModalLayer>
       )}
@@ -368,6 +371,7 @@ function ModalLayer({
   panelRef,
   title,
   wide,
+  raised,
   closeLabel,
   onClose,
   sheet,
@@ -377,6 +381,7 @@ function ModalLayer({
   panelRef: React.RefObject<HTMLDivElement | null>;
   title: string;
   wide?: boolean;
+  raised?: boolean;
   closeLabel: string;
   onClose: () => void;
   sheet: boolean;
@@ -409,7 +414,7 @@ function ModalLayer({
   return (
     // `overflow-clip`, not `overflow-hidden`: what hangs below the sheet is cut off at the screen's
     // edge, and the layer never becomes a scroll box that focusing the dialog could scroll.
-    <div className="fixed inset-0 z-50 flex items-end justify-center overflow-clip sm:items-center sm:px-safe-6 sm:pt-[max(1.5rem,var(--safe-top))] sm:pb-[max(1.5rem,var(--safe-bottom))]">
+    <div className={clsx("fixed inset-0 flex items-end justify-center overflow-clip sm:items-center sm:px-safe-6 sm:pt-[max(1.5rem,var(--safe-top))] sm:pb-[max(1.5rem,var(--safe-bottom))]", raised ? "z-[70]" : "z-50")}>
       <motion.div
         aria-hidden
         className="absolute inset-0 bg-ink/40 backdrop-blur-sm"

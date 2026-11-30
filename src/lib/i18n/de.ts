@@ -1078,6 +1078,10 @@ export const de: Dict = {
     inviteAtActivation: "{names} per E-Mail in den Mieterbereich einladen",
     inviteAtActivationHint: "Jeder eingeladene Mieter erhält einen Link zu seinem Bereich: Mieten, Quittungen, Dokumente und Anfragen.",
     activatedTitle: "Die Vermietung ist aktiv.",
+    activatedLead: "So steht es um die Einladung jedes Mieters in seinen Bereich.",
+    inviteSent: "Gesendet",
+    inviteToShare: "Link weitergeben",
+    inviteNotSent: "Nicht gesendet",
     activationMissing: "Vor der Aktivierung fehlt noch:",
     activationIncomplete: "Das Dossier hat noch keinen Mieter oder keine Miete.",
     documentsNote: "Das Hochladen von Unterlagen kommt in einem späteren Produktschritt. Sie können die Vermietung jetzt aktivieren und das Dossier später vom Objekt aus ergänzen.",
@@ -3291,12 +3295,13 @@ export const de: Dict = {
     emailCode: "Per E-Mail erhaltener Code",
     emailChanged: "E-Mail-Adresse aktualisiert.",
     emailFailed: "Die Adresse konnte nicht geändert werden. Versuchen Sie es gleich noch einmal.",
-    codeInvalid: "Geben Sie den 6-stelligen Code ein.",
+    codeInvalid: "Geben Sie den erhaltenen Code vollständig ein.",
     cancel: "Abbrechen",
 
     // Die Einladung: die E-Mail, dann die Seite, die der Link öffnet
     invite: {
       mailSubject: "Ihre Wohnung wartet auf Morada auf Sie: {home}",
+      mailEyebrow: "Mieterbereich",
       mailHello: "Guten Tag {name},",
       mailBody: "{org} eröffnet Ihnen Ihren Mieterbereich für {home}. Dort finden Sie Ihren Bail, Ihre Zahlungen und Ihre Anfragen an einem Ort.",
       mailButton: "Meinen Bereich öffnen",

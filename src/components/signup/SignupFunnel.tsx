@@ -46,7 +46,17 @@ export const SETUP_MS = 3200;
 const EMAIL_CODE_MIN = 6;
 const EMAIL_CODE_MAX = 8;
 const EMAIL_CODE = new RegExp(`^\\d{${EMAIL_CODE_MIN},${EMAIL_CODE_MAX}}$`);
-const emailCodeSlots = (typed: number) => Math.min(EMAIL_CODE_MAX, Math.max(EMAIL_CODE_MIN, typed));
+/**
+ * How many digits the account system puts in an e-mail code, so the field
+ * shows that many boxes from the start: eight on the hosted project (its
+ * "Email OTP length"). NEXT_PUBLIC_EMAIL_CODE_LENGTH says otherwise (6 to 8)
+ * where that setting differs. A shorter or longer code is still accepted.
+ */
+const EMAIL_CODE_LENGTH = (() => {
+  const n = Number(process.env.NEXT_PUBLIC_EMAIL_CODE_LENGTH);
+  return Number.isInteger(n) && n >= EMAIL_CODE_MIN && n <= EMAIL_CODE_MAX ? n : EMAIL_CODE_MAX;
+})();
+const emailCodeSlots = (typed: number) => Math.min(EMAIL_CODE_MAX, Math.max(EMAIL_CODE_LENGTH, typed));
 /** The design preview's billing: payments on, a trial to offer, so every screen can be seen. */
 const PREVIEW_BILLING: BillingState = { configured: true, access: "locked", reason: "no_trial", trialOffered: true };
 const NO_INTERESTS: InterestsValue = { first: [], horizon: null, watch: [] };
@@ -642,7 +652,7 @@ export default function SignupFunnel({ locale: initialLocale, preview = false, s
         if (invited && result.emailPending === true) go("email-code"); else await continueAfterEmail(result.next);
       } else if (step === "email-code") {
         const token = String(data.get("email-code") ?? "").replace(/\s/g, "");
-        if (!EMAIL_CODE.test(token)) { invalid(c.invalidCode, "email-code"); return; }
+        if (!EMAIL_CODE.test(token)) { invalid(c.invalidEmailCode, "email-code"); return; }
         if (!preview) {
           const result = await getSupabase().auth.verifyOtp({ email, token, type: "email_change" });
           if (result.error) { invalid(errorMessage("verify", result.error, c), "email-code"); return; }

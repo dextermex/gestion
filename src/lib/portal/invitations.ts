@@ -3,7 +3,7 @@ import type { OrgContext } from "@/lib/gestion/api";
 import type { Dict } from "@/lib/i18n";
 import { fmt } from "@/lib/i18n/config";
 import { escapeHtml, mailConfigured, sendMail } from "@/lib/mail";
-import { mailButton, mailFrame, mailLead, mailNote, mailParagraph } from "@/lib/delivery/layout";
+import { mailButton, mailEyebrow, mailFrame, mailLead, mailNote, mailParagraph } from "@/lib/delivery/layout";
 
 /**
  * Inviting a tenant into their space, from the owner's side.
@@ -96,13 +96,14 @@ export function invitationMail(d: Dict, v: InvitationMailVars): { subject: strin
     "",
     t.mailSignature,
   ];
+  // The signature closes the plain text only: in the HTML the frame's own foot says who writes.
   const html = mailFrame([
+    mailEyebrow(escapeHtml(t.mailEyebrow)),
     mailLead(escapeHtml(fmt(t.mailHello, { name: v.firstName }))),
     mailParagraph(escapeHtml(fmt(t.mailBody, { org: v.orgName, home }))),
     mailButton(escapeHtml(t.mailButton), escapeHtml(v.link)),
-    mailNote(escapeHtml(v.link)),
     mailNote(escapeHtml(fmt(t.mailExpires, { date: v.expiresOn }))),
-    mailParagraph(escapeHtml(t.mailSignature)),
+    mailNote(escapeHtml(v.link)),
   ].join("\n"));
   return { subject: fmt(t.mailSubject, { home }), text: lines.join("\n"), html };
 }

@@ -1092,6 +1092,10 @@ export const fr = {
     inviteAtActivation: "Inviter {names} dans l'espace locataire, par e-mail",
     inviteAtActivationHint: "Chaque locataire invité reçoit un lien vers son espace : loyers, quittances, documents et demandes.",
     activatedTitle: "La location est active.",
+    activatedLead: "Voici où en est l'invitation de chaque locataire dans son espace.",
+    inviteSent: "Envoyée",
+    inviteToShare: "Lien à transmettre",
+    inviteNotSent: "Non envoyée",
     activationMissing: "Avant d'activer, il manque :",
     activationIncomplete: "Le dossier n'a pas encore de locataire ou de loyer.",
     documentsNote: "Le dépôt de pièces arrive dans une prochaine étape du produit. Vous pouvez activer la location dès maintenant et compléter le dossier plus tard depuis la fiche du bien.",
@@ -3305,12 +3309,13 @@ export const fr = {
     emailCode: "Code reçu par e-mail",
     emailChanged: "Adresse e-mail mise à jour.",
     emailFailed: "L'adresse n'a pas pu être modifiée. Réessayez dans un instant.",
-    codeInvalid: "Saisissez le code à 6 chiffres.",
+    codeInvalid: "Saisissez le code reçu, en entier.",
     cancel: "Annuler",
 
     // L'invitation : l'e-mail, puis la page que le lien ouvre
     invite: {
       mailSubject: "Votre logement vous attend sur Morada : {home}",
+      mailEyebrow: "Espace locataire",
       mailHello: "Bonjour {name},",
       mailBody: "{org} vous ouvre votre espace locataire pour {home}. Vous y retrouverez votre bail, vos paiements et vos demandes, au même endroit.",
       mailButton: "Ouvrir mon espace",

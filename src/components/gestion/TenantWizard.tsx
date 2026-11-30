@@ -7,6 +7,7 @@ import { useRouter } from "next/navigation";
 import { AnimatePresence, motion, useReducedMotion } from "motion/react";
 import { Button, Field, Input, Select } from "@/components/pro/ui";
 import { WizardFooter } from "@/components/gestion/WizardChrome";
+import ActivationDialog, { type InviteResult } from "@/components/gestion/ActivationDialog";
 import { Icon } from "@/components/pro/icons";
 import type { Dict } from "@/lib/i18n/fr";
 import {
@@ -50,7 +51,6 @@ import { fmt } from "@/lib/i18n/config";
 
 export type Person = { contactId: string | null; firstName: string; lastName: string; email: string; phone: string };
 /** How one tenant's invitation went at activation: mailed, a link to hand over, or not created. */
-type InviteResult = { name: string; email: string; link: string | null; mailed: boolean };
 const INVITABLE = /^[^@\s]+@[^@\s]+\.[^@\s]+$/;
 
 type LeaseStatus = "draft" | "active" | "notice" | "ended";
@@ -127,7 +127,6 @@ export default function TenantWizard({
   const [inviteOnActivate, setInviteOnActivate] = useState(true);
   // Once active, how each invitation went: the wizard stays to say it (a link to hand over when no e-mail left).
   const [activated, setActivated] = useState<InviteResult[] | null>(null);
-  const [copiedLink, setCopiedLink] = useState<string | null>(null);
   // What this rental does to the subscription, read on the last step (null: nothing to say).
   const [priceNote, setPriceNote] = useState<string | null>(null);
   // The contact ids of the people named, in order, as the last save returned them.
@@ -307,15 +306,6 @@ export default function TenantWizard({
     router.push(`/app/biens/${propertyId}?onglet=location&lot=${unitId}`);
     router.refresh();
   };
-  const copyLink = async (link: string) => {
-    try {
-      await navigator.clipboard.writeText(link);
-      setCopiedLink(link);
-    } catch {
-      /* The link stays on screen to be selected by hand. */
-    }
-  };
-
   /** The rental becomes active: the one move that changes the lot's state. */
   const activate = async () => {
     setActivating(true);
@@ -984,27 +974,8 @@ export default function TenantWizard({
                   </label>
                 )}
                 {activated && (
-                  <div role="status" data-activated className="mt-4 rounded-xl bg-emerald-50 px-4 py-4">
-                    <p className="text-sm font-semibold text-emerald-900">{d.location.activatedTitle}</p>
-                    <ul className="mt-2 space-y-3">
-                      {activated.map((r) => (
-                        <li key={r.email} className="text-sm leading-relaxed text-ink">
-                          {r.mailed ? fmt(d.baux.portalMailed, { email: r.email }) : r.link ? `${r.name} · ${d.baux.portalNotMailed}` : `${r.name} · ${d.baux.portalFailed}`}
-                          {!r.mailed && r.link && (
-                            <span className="mt-1.5 flex flex-wrap items-center gap-2">
-                              <code className="min-w-0 flex-1 break-all rounded-lg bg-white px-2 py-1.5 text-xs text-ink-soft">{r.link}</code>
-                              <button type="button" onClick={() => void copyLink(r.link!)} className="min-h-10 rounded-full bg-white px-3 text-xs font-semibold text-brand-700 hover:underline">
-                                {copiedLink === r.link ? d.baux.portalCopied : d.baux.portalCopy}
-                              </button>
-                            </span>
-                          )}
-                        </li>
-                      ))}
-                    </ul>
-                    <div className="mt-4">
-                      <Button onClick={openRental}>{d.location.openRental}</Button>
-                    </div>
-                  </div>
+                  // The result itself is in the dialog below; this line stays for anyone who looks behind it.
+                  <p role="status" className="mt-4 rounded-xl bg-emerald-50 px-4 py-3 text-sm font-semibold text-emerald-900">{d.location.activatedTitle}</p>
                 )}
 
                 {!ready && (
@@ -1054,6 +1025,24 @@ export default function TenantWizard({
         </AnimatePresence>
         </div>
       </div>
+      <ActivationDialog
+        results={activated}
+        onOpenRental={openRental}
+        labels={{
+          title: d.location.activatedTitle,
+          lead: d.location.activatedLead,
+          sent: d.location.inviteSent,
+          toShare: d.location.inviteToShare,
+          notSent: d.location.inviteNotSent,
+          mailed: d.baux.portalMailed,
+          notMailed: d.baux.portalNotMailed,
+          failed: d.baux.portalFailed,
+          copy: d.baux.portalCopy,
+          copied: d.baux.portalCopied,
+          openRental: d.location.openRental,
+          close: d.common.close,
+        }}
+      />
     </div>
   );
 
