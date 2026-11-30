@@ -189,11 +189,12 @@ The code needs the regenerated `supabase/templates/email_change.html`
 Emails, Templates, “Change email address”. Until then the email holds the
 link only, which the page still detects.
 
-The code's length is the account system's own setting (Authentication, Email,
-“Email OTP length”): eight digits on the hosted project. The field shows that
-many boxes from the start (`NEXT_PUBLIC_EMAIL_CODE_LENGTH`, 6 to 8, unset
-means 8) and accepts six to eight digits whatever it shows. To have six-digit
-codes, set the length to 6 in Supabase and the variable to 6 on the deployment.
+The code's length is the account system's own setting (Authentication, Sign In
+/ Providers, Email, “Email OTP Length”): six digits on the hosted project since
+30 Nov 2026 (it was eight before). The field shows that many boxes from the
+start (`NEXT_PUBLIC_EMAIL_CODE_LENGTH`, 6 to 8, unset means 6) and accepts six
+to eight digits whatever it shows. If the setting is ever raised, set the
+variable to the same number on the deployment.
 
 Saved account stages resume after a refresh; unsaved text is kept during
 in-page back navigation, never in browser storage. The questions' answers (keys

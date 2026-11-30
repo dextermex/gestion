@@ -90,7 +90,7 @@ function render(kind, preview = false) {
 <h1 style="margin:0 0 14px;color:#14232a;font-size:26px;line-height:1.25;font-weight:700;letter-spacing:-0.5px;">${t(c => c[kind][1])}</h1>
 <p style="margin:0 0 24px;color:#4a5b63;font-size:16px;line-height:1.65;">${t(c => c[kind][2])}</p>
 ${kind === "email_change" ? `<p style="margin:0 0 8px;color:#4a5b63;font-size:13px;font-weight:600;">${t(c => c.code)}</p>
-<table role="presentation" width="100%" cellspacing="0" cellpadding="0" border="0" style="margin:0 0 24px;"><tr><td data-code align="center" bgcolor="#f3f6f8" style="padding:18px 12px;border:1px solid #e3e9ec;border-radius:14px;color:#10505c;font-family:${MONO};font-size:30px;line-height:36px;font-weight:700;letter-spacing:6px;">${preview ? "12345678" : "{{ .Token }}"}</td></tr></table>
+<table role="presentation" width="100%" cellspacing="0" cellpadding="0" border="0" style="margin:0 0 24px;"><tr><td data-code align="center" bgcolor="#f3f6f8" style="padding:18px 12px;border:1px solid #e3e9ec;border-radius:14px;color:#10505c;font-family:${MONO};font-size:30px;line-height:36px;font-weight:700;letter-spacing:6px;">${preview ? "123456" : "{{ .Token }}"}</td></tr></table>
 ` : ""}<table role="presentation" cellspacing="0" cellpadding="0" border="0"><tr><td align="center" bgcolor="#10505c" style="border-radius:999px;mso-padding-alt:15px 28px;"><a href="${link}" style="display:inline-block;padding:15px 28px;font-size:16px;line-height:20px;font-weight:600;color:#ffffff;text-decoration:none;border-radius:999px;">${t(c => c[kind][3])}</a></td></tr></table>
 <p style="margin:26px 0 0;padding:18px 0 0;border-top:1px solid #e3e9ec;color:#6b7b83;font-size:13px;line-height:1.6;">${t(c => c.ignore)}</p>
 </td></tr>
