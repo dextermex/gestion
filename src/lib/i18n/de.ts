@@ -790,6 +790,7 @@ export const de: Dict = {
     colCharges: "Nebenkosten",
     colStart: "Beginn",
     colDeposit: "Kaution",
+    colOwed: "Rückstand",
     colStatus: "Status",
     colocationSigned: "WG (Pakt unterzeichnet)",
     backToList: "Mietverhältnisse",

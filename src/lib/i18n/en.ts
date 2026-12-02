@@ -790,6 +790,7 @@ export const en: Dict = {
     colCharges: "Charges",
     colStart: "Start",
     colDeposit: "Deposit",
+    colOwed: "Overdue",
     colStatus: "Status",
     colocationSigned: "flat-share (agreement signed)",
     backToList: "Tenancies",

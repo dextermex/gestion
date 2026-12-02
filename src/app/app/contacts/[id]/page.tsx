@@ -14,6 +14,8 @@ import {
   riskBandMeta,
 } from "@/lib/types";
 import { getI18n } from "@/lib/i18n";
+import { leaseStanding } from "@/lib/gestion/ledger";
+import { monthsInWords, standingText } from "@/lib/gestion/standing-view";
 import { fmt } from "@/lib/i18n/config";
 import ModifyMenu from "@/components/gestion/ModifyMenu";
 import BackLink from "@/components/gestion/BackLink";
@@ -26,7 +28,7 @@ import { modifyLabels } from "@/app/app/biens/[id]/sheet";
 export default async function ContactDetailPage({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
   const { locale, d } = await getI18n();
-  const { CONTACTS, FISCAL_YEARS, LEASES, TICKETS, IBAN_BINDINGS, leaseTenantNames, leaseUnitLabel } = await getDemo();
+  const { CONTACTS, FISCAL_YEARS, LEASES, LEASE_CREDITS, RENT_PERIODS, TICKETS, TODAY, IBAN_BINDINGS, leaseTenantNames, leaseUnitLabel } = await getDemo();
   const contact = CONTACTS.find((c) => c.id === id);
   if (!contact) notFound();
   const c = contact!;
@@ -112,29 +114,43 @@ export default async function ContactDetailPage({ params }: { params: Promise<{ 
           {leases.length > 0 && (
             <Panel title={d.contacts.leasesTitle}>
               <ul className="divide-y divide-sand-100">
-                {leases.map((l) => (
-                  <li key={l.id} className="flex items-center gap-3 py-2.5">
-                    <div className="min-w-0 flex-1">
-                      <Link
-                        href={`/app/baux/${l.id}`}
-                        className="block truncate text-sm font-semibold text-ink hover:text-brand-700 max-sm:leading-10"
-                      >
-                        {leaseUnitLabel(l)}
-                      </Link>
-                      <p className="text-xs text-ink-soft">
-                        {euros(l.rentCents, locale)}
-                        {d.common.perMonth} · {fmt(d.baux.since, { date: formatDate(l.startDate, locale) })}
-                        {l.colocation &&
-                          ` · ${fmt(d.contacts.colocWith, {
-                            names: leaseTenantNames(l)
-                              .filter((n) => n !== c.name)
-                              .join(", "),
-                          })}`}
-                      </p>
-                    </div>
-                    <MetaBadge meta={statusMeta[l.status]} />
-                  </li>
-                ))}
+                {leases.map((l) => {
+                  // What this tenancy owes past its due dates, every month together (the ledger's own reading).
+                  const standing = leaseStanding(l.id, RENT_PERIODS, TODAY, LEASE_CREDITS[l.id] ?? 0);
+                  const owed = standingText(standing, d, locale);
+                  return (
+                    <li key={l.id} className="flex items-center gap-3 py-2.5">
+                      <div className="min-w-0 flex-1">
+                        <Link
+                          href={`/app/baux/${l.id}`}
+                          className="block truncate text-sm font-semibold text-ink hover:text-brand-700 max-sm:leading-10"
+                        >
+                          {leaseUnitLabel(l)}
+                        </Link>
+                        <p className="text-xs text-ink-soft">
+                          {euros(l.rentCents, locale)}
+                          {d.common.perMonth} · {fmt(d.baux.since, { date: formatDate(l.startDate, locale) })}
+                          {l.colocation &&
+                            ` · ${fmt(d.contacts.colocWith, {
+                              names: leaseTenantNames(l)
+                                .filter((n) => n !== c.name)
+                                .join(", "),
+                            })}`}
+                        </p>
+                        {owed.behind && (
+                          <Link
+                            href={`/app/loyers?bien=${encodeURIComponent(l.unitId)}`}
+                            className="text-xs font-semibold text-red-700 hover:underline max-sm:inline-flex max-sm:min-h-10 max-sm:items-center"
+                            data-owed
+                          >
+                            {`${owed.badge} · ${monthsInWords(standing.overdue.map((m) => m.period), d, locale)}`}
+                          </Link>
+                        )}
+                      </div>
+                      <MetaBadge meta={statusMeta[l.status]} />
+                    </li>
+                  );
+                })}
               </ul>
             </Panel>
           )}

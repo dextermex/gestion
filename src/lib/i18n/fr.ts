@@ -804,6 +804,7 @@ export const fr = {
     colCharges: "Charges",
     colStart: "Début",
     colDeposit: "Garantie",
+    colOwed: "Retard",
     colStatus: "Statut",
     colocationSigned: "colocation (pacte signé)",
     backToList: "Baux",

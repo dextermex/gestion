@@ -370,3 +370,33 @@ describe("A property's Finances tab", () => {
     expect(hrefs(overview)).not.toContain("/app/loyers");
   });
 });
+
+describe("What a tenancy owes, where the tenancy is listed", () => {
+  /** The month before this one, unpaid and past its due date. */
+  const withArrears = (): DemoData => {
+    const [y, m] = month.split("-").map(Number);
+    const prev = m === 1 ? `${y - 1}-12` : `${y}-${String(m - 1).padStart(2, "0")}`;
+    const base = account();
+    return { ...base, RENT_PERIODS: [...base.RENT_PERIODS, { id: "rp-0", leaseId: "lease-1", period: prev, dueDate: `${prev}-01`, rentCents: 125000, chargesCents: 15000, vatCents: 0, totalCents: 140000, allocatedCents: 0, status: "late" }] };
+  };
+
+  it("Baux and the tenant's page say the amount behind, every month together, and open it in Loyers", async () => {
+    data = withArrears();
+    const { default: Baux } = await import("@/app/app/baux/page");
+    const list = text(renderToString(await Baux({ searchParams: Promise.resolve({}) })));
+    expect(list).toContain(fr.baux.colOwed);
+    expect(list.match(/data-owed/g)?.length).toBe(1);
+    expect(hrefs(list)).toContain("/app/loyers?bien=unit-1");
+    const { default: Contact } = await import("@/app/app/contacts/[id]/page");
+    const page = text(renderToString(await Contact({ params: Promise.resolve({ id: "c-tenant" }) })));
+    expect(page.match(/data-owed/g)?.length).toBe(1);
+    expect(hrefs(page)).toContain("/app/loyers?bien=unit-1");
+  });
+
+  it("says nothing when nothing is behind", async () => {
+    const { default: Baux } = await import("@/app/app/baux/page");
+    expect(text(renderToString(await Baux({ searchParams: Promise.resolve({}) })))).not.toContain("data-owed");
+    const { default: Contact } = await import("@/app/app/contacts/[id]/page");
+    expect(text(renderToString(await Contact({ params: Promise.resolve({ id: "c-tenant" }) })))).not.toContain("data-owed");
+  });
+});

@@ -795,6 +795,7 @@ export const lu: Dict = {
     colCharges: "Chargen",
     colStart: "Ufank",
     colDeposit: "Garantie",
+    colOwed: "Réckstand",
     colStatus: "Status",
     colocationSigned: "Colocatioun (Pacte ënnerschriwwen)",
     backToList: "Bailen",

@@ -6,6 +6,8 @@ import { getDemo } from "@/lib/demo";
 import type { LeaseStatus } from "@/lib/types";
 import { euros, formatDate, leaseStatusMeta, leaseTypeMeta } from "@/lib/types";
 import { getI18n } from "@/lib/i18n";
+import { leaseStanding } from "@/lib/gestion/ledger";
+import { eurosTight } from "@/lib/gestion/standing-view";
 
 const STATUS_PARAM: Record<string, LeaseStatus> = {
   actifs: "active",
@@ -20,7 +22,7 @@ export default async function BauxPage({
 }) {
   const params = await searchParams;
   const { locale, d } = await getI18n();
-  const { LEASES, UNITS, leaseTenantNames, leaseUnitLabel } = await getDemo();
+  const { LEASES, LEASE_CREDITS, RENT_PERIODS, TODAY, UNITS, leaseTenantNames, leaseUnitLabel } = await getDemo();
   const statusMeta = leaseStatusMeta(d);
   const typeMeta = leaseTypeMeta(d);
 
@@ -97,35 +99,49 @@ export default async function BauxPage({
                   <th className="px-3 py-2.5 text-right font-semibold">{d.baux.colCharges}</th>
                   <th className="px-3 py-2.5 text-right font-semibold">{d.baux.colStart}</th>
                   <th className="px-3 py-2.5 text-right font-semibold">{d.baux.colDeposit}</th>
+                  <th className="px-3 py-2.5 text-right font-semibold">{d.baux.colOwed}</th>
                   <th className="px-4 py-2.5 text-right font-semibold">{d.baux.colStatus}</th>
                 </tr>
               </thead>
               <tbody>
-                {rows.map((l) => (
-                  <tr key={l.id} className="border-b border-sand-50 last:border-0 hover:bg-sand-50/50">
-                    <td className="px-4 py-3">
-                      <Link href={`/app/baux/${l.id}`} className="font-semibold text-ink hover:text-brand-700">
-                        {leaseUnitLabel(l)}
-                      </Link>
-                      <p className="text-xs text-ink-soft">
-                        {leaseTenantNames(l).join(", ")}
-                        {l.colocation && ` · ${d.baux.colocationSigned}`}
-                      </p>
-                    </td>
-                    <td className="px-3 py-3" data-label={d.baux.colType}>
-                      <MetaBadge meta={typeMeta[l.type]} />
-                    </td>
-                    <td className="px-3 py-3 text-right tabular-nums text-ink" data-label={d.baux.colRent}>{euros(l.rentCents, locale)}</td>
-                    <td className="px-3 py-3 text-right tabular-nums text-ink-soft" data-label={d.baux.colCharges}>{euros(l.chargesCents, locale)}</td>
-                    <td className="px-3 py-3 text-right tabular-nums text-ink-soft" data-label={d.baux.colStart}>{formatDate(l.startDate, locale)}</td>
-                    <td className="px-3 py-3 text-right tabular-nums text-ink-soft" data-label={d.baux.colDeposit}>
-                      {l.depositMonths} {d.common.months}
-                    </td>
-                    <td className="px-4 py-3 text-right" data-label={d.baux.colStatus}>
-                      <MetaBadge meta={statusMeta[l.status]} />
-                    </td>
-                  </tr>
-                ))}
+                {rows.map((l) => {
+                  // Past its due dates, every month together: the same reading as Loyers and the property.
+                  const owedCents = leaseStanding(l.id, RENT_PERIODS, TODAY, LEASE_CREDITS[l.id] ?? 0).overdueCents;
+                  return (
+                    <tr key={l.id} className="border-b border-sand-50 last:border-0 hover:bg-sand-50/50">
+                      <td className="px-4 py-3">
+                        <Link href={`/app/baux/${l.id}`} className="font-semibold text-ink hover:text-brand-700">
+                          {leaseUnitLabel(l)}
+                        </Link>
+                        <p className="text-xs text-ink-soft">
+                          {leaseTenantNames(l).join(", ")}
+                          {l.colocation && ` · ${d.baux.colocationSigned}`}
+                        </p>
+                      </td>
+                      <td className="px-3 py-3" data-label={d.baux.colType}>
+                        <MetaBadge meta={typeMeta[l.type]} />
+                      </td>
+                      <td className="px-3 py-3 text-right tabular-nums text-ink" data-label={d.baux.colRent}>{euros(l.rentCents, locale)}</td>
+                      <td className="px-3 py-3 text-right tabular-nums text-ink-soft" data-label={d.baux.colCharges}>{euros(l.chargesCents, locale)}</td>
+                      <td className="px-3 py-3 text-right tabular-nums text-ink-soft" data-label={d.baux.colStart}>{formatDate(l.startDate, locale)}</td>
+                      <td className="px-3 py-3 text-right tabular-nums text-ink-soft" data-label={d.baux.colDeposit}>
+                        {l.depositMonths} {d.common.months}
+                      </td>
+                      <td className="px-3 py-3 text-right tabular-nums" data-label={d.baux.colOwed}>
+                        {owedCents > 0 ? (
+                          <Link href={`/app/loyers?bien=${encodeURIComponent(l.unitId)}`} className="font-semibold text-red-700 hover:underline" data-owed>
+                            {eurosTight(owedCents, locale)}
+                          </Link>
+                        ) : (
+                          <span className="text-ink-soft">{d.common.none}</span>
+                        )}
+                      </td>
+                      <td className="px-4 py-3 text-right" data-label={d.baux.colStatus}>
+                        <MetaBadge meta={statusMeta[l.status]} />
+                      </td>
+                    </tr>
+                  );
+                })}
               </tbody>
             </table>
           </div>
