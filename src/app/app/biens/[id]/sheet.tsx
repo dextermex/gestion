@@ -42,6 +42,7 @@ import { isTicketClosed } from "@/lib/gestion/interventions";
 import BillRow from "@/components/gestion/BillRow";
 import BillUpload from "@/components/gestion/BillUpload";
 import HeroCreate from "@/components/gestion/HeroCreate";
+import ActiveTabInView from "@/components/gestion/ActiveTabInView";
 import DocumentUpload from "@/components/gestion/DocumentUpload";
 import { documentClassLabels } from "@/lib/documents/class-labels";
 import { recognitionConfigured } from "@/lib/documents/recognition";
@@ -81,7 +82,8 @@ export function tabLabel(d: Dict, t: Tab): string {
 export function TabBar({ base, visible, tab, d }: { base: string; visible: readonly Tab[]; tab: Tab; d: Dict }) {
   const href = (t: Tab) => (t === "apercu" ? base : `${base}?onglet=${t}`);
   return (
-    <div className="scroll-x mb-5 flex gap-1 border-b border-sand-200">
+    <div className="scroll-x relative mb-5 flex gap-1 border-b border-sand-200">
+      <ActiveTabInView />
       {visible.map((t) => (
         <Link
           key={t}
