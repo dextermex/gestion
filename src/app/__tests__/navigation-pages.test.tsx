@@ -163,39 +163,47 @@ describe("Loyers", () => {
 
   it("names the view on screen and offers the way out of it", async () => {
     data = withArrears();
+    // The older address of the late view still opens it.
     const html = await render({ vue: "impayes" });
     expect(html).toContain(fr.loyers.tabsAria);
-    // The three views are links; the one on screen is marked.
-    expect(hrefs(html)).toEqual(expect.arrayContaining(["/app/loyers", "/app/loyers?vue=impayes", "/app/loyers?vue=payes"]));
-    expect(html).toMatch(/aria-current="page"[^>]*>À encaisser/);
-    // The paid rent of the month is not in this view.
-    expect(html).not.toContain(fmt(fr.loyers.groupPaid, { n: 1 }));
-    expect(html).toContain(fr.loyers.groupEarlier);
-  });
-
-  it("keeps the view when the month changes", async () => {
-    data = withArrears();
-    const html = await render({ vue: "impayes" });
-    const prevMonthLink = hrefs(html).find((h) => h.startsWith("/app/loyers?mois="));
-    expect(prevMonthLink).toContain("vue=impayes");
-  });
-
-  it("sends the late chip to the rows it counts, also from the paid view", async () => {
-    data = withArrears();
-    expect(hrefs(await render())).toContain("#a-encaisser");
+    // The four views are links; the one on screen is marked.
+    expect(hrefs(html)).toEqual(expect.arrayContaining(["/app/loyers", "/app/loyers?vue=retard", "/app/loyers?vue=avenir", "/app/loyers?vue=payes"]));
+    expect(html).toMatch(new RegExp(`aria-current="page"[^>]*>${fr.loyers.viewLate}`));
+    // The lot behind is in this view, with the month it owes.
+    expect(html).toContain(fmt(fr.loyers.rowLateOn, { months: "" }).trim());
+    // In the paid view it is not, and the screen says so with the way back to every lot.
     const paid = await render({ vue: "payes" });
-    expect(paid).not.toContain('id="a-encaisser"');
-    expect(hrefs(paid)).not.toContain("#a-encaisser");
-    expect(hrefs(paid)).toContain("/app/loyers?vue=impayes#a-encaisser");
+    expect(paid).toContain(fr.loyers.emptyView);
+    expect(hrefs(paid)).toContain("/app/loyers");
+  });
+
+  it("keeps the view and the month together in every address", async () => {
+    data = withArrears();
+    // The month behind, in the late view.
+    const late = data.RENT_PERIODS.find((rp) => rp.id === "rp-0")!.period;
+    const html = await render({ vue: "retard", mois: late });
+    // Choosing a lot keeps the view and the month; changing the view keeps the month.
+    expect(hrefs(html)).toContain(`/app/loyers?vue=retard&mois=${late}&bien=unit-1`);
+    expect(hrefs(html)).toContain(`/app/loyers?vue=payes&mois=${late}`);
+  });
+
+  it("lists a lot once with everything it owes, the months before this one included", async () => {
+    data = withArrears();
+    const html = await render();
+    // One line for the lot; behind: the month before this one (1.400 €), this month being paid.
+    expect(html.match(/data-rent-row="unit-1"/g)).toHaveLength(1);
+    expect(html).toContain(fmt(fr.loyers.sumBehindSubOne, { n: 1 }));
+    expect(html).toMatch(/1[.\u202f\u00a0]?400\s?€/);
+    // Its history is beside the list, the month behind in it, open on its reminders.
+    expect(html).toContain('id="rp-0"');
   });
 
   it("opens every month Accueil can show", async () => {
     const { monthWindow } = await import("@/lib/months");
     const oldest = monthWindow(month)[0];
     const html = await render({ mois: oldest });
-    // The oldest month of the window is shown as asked, not replaced by the current one.
-    expect(html).toContain(fmt(fr.loyers.heroLabel, { month: formatMonth(oldest, "fr") }));
-    expect(html).not.toContain(fmt(fr.loyers.groupPaid, { n: 1 }));
+    // The oldest month of the window is shown as asked, not replaced by every month.
+    expect(html).toContain(fmt(fr.loyers.sumBehindMonth, { month: formatMonth(oldest, "fr") }));
     expect(html).toContain(fr.loyers.nothingDue);
   });
 });

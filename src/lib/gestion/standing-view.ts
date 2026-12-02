@@ -41,8 +41,8 @@ export function standingText(standing: LeaseStanding | null, d: Dict, locale: Lo
   };
 }
 
-/** Where the reminders of a month are sent from: its row in Loyers, opened. */
+/** Where the reminders of a month are sent from: its lot's history in Loyers, that month open. */
 export function remindHref(periodId: string): string {
   const id = encodeURIComponent(periodId);
-  return `/app/loyers?vue=impayes&ouvrir=${id}#${id}`;
+  return `/app/loyers?vue=retard&ouvrir=${id}#${id}`;
 }

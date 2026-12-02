@@ -191,7 +191,7 @@ describe("standingText", () => {
   });
 
   it("opens the month's own row in Loyers", () => {
-    expect(remindHref("rp-l-2a-2026-07")).toBe("/app/loyers?vue=impayes&ouvrir=rp-l-2a-2026-07#rp-l-2a-2026-07");
+    expect(remindHref("rp-l-2a-2026-07")).toBe("/app/loyers?vue=retard&ouvrir=rp-l-2a-2026-07#rp-l-2a-2026-07");
   });
 });
 

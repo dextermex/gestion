@@ -81,6 +81,17 @@ What a tenancy owes is said every month together, never by the current month alo
 every `UnitLine`, `card.owed` on a property, `StandingBlock` on the property, lot and
 lease sheets, the amount behind on the Biens cards and the lot badges.
 
+Loyers is read by rental unit, not by month (`buildRentBook()`, `src/lib/gestion/rent-book.ts`):
+each lot with a tenancy in force, or a former one that still owes, appears once, worst
+first, with its amount behind, its state in a word and the months concerned. Choosing one
+(`?bien=`) shows its history beside the list from 1280px, as a screen of its own below
+(pushed, so the back gesture returns to the list): Mois, Loyer attendu, Encaissé, Statut,
+each month opening on its papers and, when behind, on its reminder ladder. What is behind
+(red, orange when money came in short) is never added to what is not yet due (neutral).
+Payment, reminders, papers, the lease, the tenant's thread and the lot sit behind one
+"Actions" menu. A month stays available as an option (`?mois=`); `?ouvrir=<period>` opens
+a month in its lot's history (the reminder links land there).
+
 Show three recommended actions before a labelled disclosure. Recent activity uses
 separate dates, event titles, context and amounts. Preserve all facts and links.
 Charts plot actual monthly values against a shared zero baseline; selected-month

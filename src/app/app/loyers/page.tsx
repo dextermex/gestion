@@ -1,349 +1,232 @@
 import Link from "next/link";
-import ArrearsActions, { type ArrearsLabels } from "@/components/gestion/ArrearsActions";
-import GenerateDocument from "@/components/gestion/GenerateDocument";
-import { LegalNote } from "@/components/gestion/bits";
 import DegradedNote from "@/components/gestion/DegradedNote";
-import { FoldRow, GroupHead, Hero, HeroAction, HeroChip, HeroRing, MonthSwitch, Money, Rows, Segments, Step, Steps } from "@/components/gestion/Hero";
+import { Segments } from "@/components/gestion/Hero";
+import RentList, { type MonthOption, type RentRow } from "@/components/gestion/RentList";
+import { fold } from "@/lib/fold";
 import { getDemo, isSampleData } from "@/lib/demo";
-import { euros, eurosWhole, formatDate, formatMonth, formatPct, initials, rentStatusMeta } from "@/lib/types";
+import { formatDate, formatMonth, formatPct, rentStatusMeta } from "@/lib/types";
 import { getI18n } from "@/lib/i18n";
-import { fmt } from "@/lib/i18n/config";
-import { assessArrears, type ArrearsStage } from "@/domain/arrears/ladder";
+import { dateInWords, fmt, plural } from "@/lib/i18n/config";
+import { addMonths } from "@/domain/dates";
 import { monthWindow } from "@/lib/months";
-import { isOverdue } from "@/lib/gestion/ledger";
-import { existingOf, generateLabels } from "@/lib/documents/labels";
+import { eurosTight } from "@/lib/gestion/standing-view";
+import {
+  bookSummary,
+  bookView,
+  buildRentBook,
+  findPeriod,
+  monthLines,
+  monthView,
+  parseView,
+  type BookView,
+  type RentMonth,
+  type UnitBook,
+} from "@/lib/gestion/rent-book";
+import RentDetail from "./detail";
 
+/**
+ * Loyers, by rental unit.
+ *
+ * Each lot appears once, worst first: what it is asked each month, what is
+ * left to pay in all and since when. Choosing one shows its history beside
+ * the list (on a phone, as a screen of its own): every month with what was
+ * expected, what came in and its state, the reminders and the papers inside
+ * each month. A month can still be chosen, as an option: the list then
+ * reads that month only.
+ *
+ * The address holds the screen: `vue` (retard, avenir, payes; the older
+ * `impayes` still works), `mois` (YYYY-MM), `bien` (a lot) and `ouvrir`
+ * (a rent period, opened in its lot's history: where a reminder link lands).
+ */
 export default async function LoyersPage({
   searchParams,
 }: {
-  searchParams: Promise<{ mois?: string; vue?: string; ouvrir?: string }>;
+  searchParams: Promise<{ mois?: string; vue?: string; ouvrir?: string; bien?: string }>;
 }) {
   const params = await searchParams;
   const { locale, d } = await getI18n();
-  const { ARREARS_ACTIONS, DEGRADED, ORG, REGISTERED_LETTERS, RENT_PERIODS, TODAY, generatedFor, leaseById, leaseTenantNames, leaseUnitLabel } = await getDemo();
+  const demo = await getDemo();
+  const { DEGRADED, RENT_PERIODS, TODAY } = demo;
   const sample = await isSampleData();
   const rentMeta = rentStatusMeta(d);
-  // The live month and its neighbours, derived from today (the demo pins its
-  // date, a real account simply follows the calendar): the same months
-  // Accueil pages through, so a month opened from there is the one shown.
   const liveMonth = TODAY.slice(0, 7);
-  const MONTHS = monthWindow(liveMonth);
-  const month = MONTHS.includes(params.mois ?? "") ? params.mois! : liveMonth;
-  // The view lives in the address: everything, what is still to collect, what is paid.
-  const view = params.vue === "impayes" || params.vue === "payes" ? params.vue : undefined;
+  const books = buildRentBook(demo);
 
-  const monthRows = RENT_PERIODS.filter((rp) => rp.period === month);
-  const expected = monthRows.reduce((a, r) => a + r.totalCents, 0);
-  const collected = monthRows.reduce((a, r) => a + r.allocatedCents, 0);
-  const open = expected - collected;
-  // Behind is what is unpaid past its due date: a month part-paid before it falls due is still to come, as the tenant reads it.
-  const isOpen = (rp: (typeof RENT_PERIODS)[number]) => isOverdue(rp, TODAY);
-  // Late first, then what is partly paid, the oldest due date leading each.
-  const byUrgency = (x: (typeof RENT_PERIODS)[number], y: (typeof RENT_PERIODS)[number]) =>
-    x.status === y.status ? x.dueDate.localeCompare(y.dueDate) : x.status === "late" ? -1 : 1;
+  // The months a rent was asked for, a year back and the next one at most, and every month
+  // Accueil pages through (a link from there opens the month it showed, rents or none); newest first.
+  const floor = addMonths(`${liveMonth}-01`, -12).slice(0, 7);
+  const ceiling = addMonths(`${liveMonth}-01`, 1).slice(0, 7);
+  const monthsAsked = [...new Set([...monthWindow(liveMonth), ...RENT_PERIODS.map((rp) => rp.period).filter((m) => m >= floor && m <= ceiling)])].sort().reverse();
+  const month = params.mois && monthsAsked.includes(params.mois) ? params.mois : null;
+  const view = parseView(params.vue);
 
-  const stageLabel: Record<Exclude<ArrearsStage, "none">, string> = {
-    friendly: d.legal.arrears.stageFriendly,
-    formal: d.legal.arrears.stageFormal,
-    mise_en_demeure: d.legal.arrears.stageMed,
-    justice_dossier: d.legal.arrears.stageJustice,
-  };
-  const stageDescription: Record<Exclude<ArrearsStage, "none">, string> = {
-    friendly: d.legal.arrears.friendly,
-    formal: d.legal.arrears.formal,
-    mise_en_demeure: d.legal.arrears.mise_en_demeure,
-    justice_dossier: d.legal.arrears.justice_dossier,
-  };
-
-  // Arrears ladder — the engine drives every relance, aligned with law. What
-  // has been done is read from the rows (the steps recorded, the registered
-  // letter and its AR date), never from a click.
-  const letterById = new Map(REGISTERED_LETTERS.map((l) => [l.id, l]));
-  const arrearsCases = RENT_PERIODS.filter((rp) => isOverdue(rp, TODAY) && rp.period <= liveMonth).map((rp) => {
-    const steps = ARREARS_ACTIONS.filter((a) => a.rentPeriodId === rp.id).sort((a, b) => a.executedOn.localeCompare(b.executedOn));
-    const executed: Partial<Record<Exclude<ArrearsStage, "none">, string>> = {};
-    for (const a of steps) executed[a.stage] = a.executedOn;
-    const medStep = steps.find((a) => a.stage === "mise_en_demeure");
-    const letter =
-      (medStep?.registeredLetterId ? letterById.get(medStep.registeredLetterId) : undefined) ??
-      REGISTERED_LETTERS.find((l) => l.templateKey === "mise_en_demeure" && l.relatedType === "rent_period" && l.relatedId === rp.id);
-    const arDate = letter?.arReceivedOn ?? null;
-    const awaitingLetter = letter && letter.status === "dispatched" && letter.dispatchedOn ? { id: letter.id, dispatchedOn: letter.dispatchedOn } : null;
-    const assessment = assessArrears(
-      {
-        invoiceId: rp.id,
-        dueDate: rp.dueDate,
-        openAmount: rp.totalCents - rp.allocatedCents,
-        paymentPlanActive: false,
-        executed,
-        miseEnDemeureArDate: arDate,
-      },
-      TODAY,
-    );
-    // Localized notes, derived from the structured assessment — never from
-    // the engine's English internals.
-    const notes: string[] = [];
-    if (assessment.paused) notes.push(d.legal.arrears.notePaused);
-    if (assessment.nextStep?.stage === "mise_en_demeure") notes.push(d.legal.arrears.noteMedManual);
-    if (assessment.nextStep === null && !assessment.paused && assessment.daysOverdue >= 45 && !arDate) {
-      notes.push(d.legal.arrears.noteNeedAr);
-    }
-    return { rp, assessment, notes, steps, letter, awaitingLetter };
-  });
-  const arrearsLabels: ArrearsLabels = {
-    record: d.loyers.arrearsRecord,
-    doneOn: d.loyers.arrearsDoneOn,
-    dispatchedOn: d.loyers.arrearsDispatchedOn,
-    confirmMed: d.loyers.arrearsConfirmMed,
-    arOn: d.loyers.arrearsArOn,
-    saveAr: d.loyers.arrearsSaveAr,
-    awaitingAr: d.loyers.arrearsAwaitingAr,
-    arReceived: d.loyers.arrearsArReceived,
-    medRecorded: d.loyers.arrearsMedRecorded,
-    justiceRecord: d.loyers.arrearsJusticeRecord,
-    justiceDone: d.loyers.arrearsJusticeDone,
-    stepDone: d.loyers.arrearsStepDone,
-    failed: d.loyers.arrearsFailed,
-    outdated: d.loyers.arrearsOutdated,
-    already: d.loyers.arrearsAlready,
-    needsAr: d.loyers.arrearsNeedsAr,
-    sampleConfirmed: d.loyers.arrearsConfirmed,
-    datePlaceholder: d.loyers.datePlaceholder,
-  };
-  const sampleNote = sample ? fmt(d.shell.sampleBanner, { cabinet: ORG.shortName }) : null;
-  // The paper of a period: its notice, and its receipt once the ledger says
-  // it is paid. Both come from the register, produced from the rows.
-  const docLabels = generateLabels(d);
-  /** The address of a month in a view; the live month and the whole list are the bare address. */
-  const hrefFor = (m: string, v: typeof view) => {
+  /** The address of the screen: the view, the month and the lot, in that order; the bare page is everything. */
+  const hrefFor = (o: { vue?: BookView; mois?: string | null; bien?: string }) => {
     const q = new URLSearchParams();
-    if (m !== liveMonth) q.set("mois", m);
-    if (v) q.set("vue", v);
+    if (o.vue) q.set("vue", o.vue);
+    if (o.mois) q.set("mois", o.mois);
+    if (o.bien) q.set("bien", o.bien);
     const qs = q.toString();
     return qs ? `/app/loyers?${qs}` : "/app/loyers";
   };
-  const backTo = `/app/loyers?mois=${month}${view ? `&vue=${view}` : ""}`;
 
-  type Period = (typeof RENT_PERIODS)[number];
-  const caseOf = new Map(arrearsCases.map((c) => [c.rp.id, c]));
-  const openNow = monthRows.filter(isOpen).sort(byUrgency);
-  const earlier = RENT_PERIODS.filter((rp) => isOpen(rp) && rp.period < month).sort((x, y) => y.period.localeCompare(x.period) || byUrgency(x, y));
-  const upcoming = monthRows.filter((rp) => rp.status === "pending" || rp.status === "upcoming" || (rp.status === "partial" && !isOverdue(rp, TODAY)));
-  const paid = monthRows.filter((rp) => rp.status === "paid");
-  const openCents = (rows: Period[]) => rows.reduce((a, rp) => a + rp.totalCents - rp.allocatedCents, 0);
-  const lateTenants = new Set([...openNow, ...earlier].map((rp) => rp.leaseId)).size;
-  const at = MONTHS.indexOf(month);
-  // Changing month keeps the view on screen.
-  const hrefOf = (m: string) => hrefFor(m, view);
-  // What the view on screen lists; when that is nothing, the screen says so.
-  const listed = (view === "payes" ? 0 : openNow.length + earlier.length) + (view === "impayes" ? 0 : upcoming.length) + (view === "impayes" ? 0 : paid.length);
+  // The lines: every lot, or with a month chosen, every lot's line of that month.
+  type Line = { book: UnitBook; month: RentMonth | null; view: BookView };
+  const lines: Line[] = month
+    ? monthLines(books, month).map((l) => ({ book: l.book, month: l.month, view: monthView(l.month) }))
+    : books.map((b) => ({ book: b, month: null, view: bookView(b) }));
+  const count = (v: BookView) => lines.filter((l) => l.view === v).length;
+  const listed = view ? lines.filter((l) => l.view === view) : lines;
 
-  /** The papers of a rent period: its notice, its receipt once paid, and the way to the lease. */
-  const papers = (rp: Period) => (
-    <div className="flex flex-wrap items-center gap-2">
-      <GenerateDocument kind="rent_notice" sourceId={rp.id} label={d.loyers.docNotice} existing={existingOf(generatedFor("rent_notice", rp.id), d, locale)} writable={!sample} sampleNote={sampleNote} labels={docLabels} backTo={backTo} compact />
-      {rp.status === "paid" && (
-        <GenerateDocument kind="rent_receipt" sourceId={rp.id} label={d.loyers.docReceipt} existing={existingOf(generatedFor("rent_receipt", rp.id), d, locale)} writable={!sample} sampleNote={sampleNote} labels={docLabels} backTo={backTo} compact />
-      )}
-      <Link href={`/app/baux/${rp.leaseId}`} className="inline-flex min-h-10 items-center rounded-full px-3 text-sm font-semibold text-brand-700 hover:underline">
-        {d.loyers.openLease}
-      </Link>
-    </div>
-  );
+  const opened = params.ouvrir ? findPeriod(books, params.ouvrir) : null;
+  const picked = params.bien ? (books.find((b) => b.key === params.bien) ?? null) : null;
+  const selected = picked ?? opened?.book ?? listed[0]?.book ?? null;
+  const explicit = Boolean(picked || opened);
+  const listHref = hrefFor({ vue: view, mois: month });
+  const backTo = hrefFor({ vue: view, mois: month, bien: selected?.key });
 
-  /** One tenant's rent of one month, still to collect: the ladder waits inside the row. */
-  const openRow = (rp: Period) => {
-    const l = leaseById(rp.leaseId);
-    const names = leaseTenantNames(l).join(", ");
-    const c = caseOf.get(rp.id);
-    const due = rp.totalCents - rp.allocatedCents;
-    const late = c ? fmt(d.legal.arrears.daysLate, { n: c.assessment.daysOverdue }) : fmt(d.loyers.dueOn, { date: formatDate(rp.dueDate, locale) });
-    const next = c && c.assessment.nextStep && c.assessment.nextStep.dueFrom <= TODAY && !c.assessment.paused ? c.assessment.nextStep.stage : null;
-    const actionable = Boolean(c && (next || c.awaitingLetter));
-    return (
-      <FoldRow
-        key={rp.id}
-        id={rp.id}
-        open={params.ouvrir === rp.id}
-        initials={initials(names)}
-        tone="late"
-        title={names || leaseUnitLabel(l)}
-        sub={rp.period === month ? `${leaseUnitLabel(l)} · ${late}` : `${leaseUnitLabel(l)} · ${formatMonth(rp.period, locale)} · ${late}`}
-        right={eurosWhole(due, locale)}
-        rightSub={rp.status === "partial" ? rentMeta.partial.label : rentMeta.late.label}
-        rightTone="late"
-        action={actionable ? d.loyers.relaunch : undefined}
-      >
-        <p className="mb-3 text-[13px] text-ink-soft">
-          {formatMonth(rp.period, locale)} · {fmt(d.legal.arrears.openAmount, { amount: euros(due, locale) })}
-          {rp.status === "partial" && ` · ${fmt(d.loyers.partialOf, { open: euros(due, locale), total: euros(rp.totalCents, locale) })}`}
-        </p>
-        {c && (
-          <Steps label={d.loyers.arrearsHistory}>
-            {c.steps.map((a) => (
-              <Step key={a.id} state="done" title={stageLabel[a.stage]} date={formatDate(a.executedOn, locale)}>
-                {a.stage === "formal" && (
-                  <div className="mt-1.5">
-                    <GenerateDocument kind="arrears_formal" sourceId={a.id} label={d.loyers.docLetter} existing={existingOf(generatedFor("arrears_formal", a.id), d, locale)} writable={!sample} sampleNote={sampleNote} labels={docLabels} backTo={backTo} compact />
-                  </div>
-                )}
-                {a.stage === "mise_en_demeure" && c.letter && (
-                  <div className="mt-1.5">
-                    <GenerateDocument kind="arrears_mise_en_demeure" sourceId={c.letter.id} label={d.loyers.docLetter} existing={existingOf(generatedFor("arrears_mise_en_demeure", c.letter.id), d, locale)} writable={!sample} sampleNote={sampleNote} labels={docLabels} backTo={backTo} compact />
-                  </div>
-                )}
-              </Step>
-            ))}
-            {c.letter?.arReceivedOn && <Step state="done" title={d.loyers.arrearsArOn} date={formatDate(c.letter.arReceivedOn, locale)} />}
-            {(c.assessment.nextStep || c.awaitingLetter) && (
-              <Step
-                state="next"
-                title={c.assessment.nextStep ? `${d.legal.arrears.nextStep} ${stageLabel[c.assessment.nextStep.stage]}` : d.loyers.arrearsArOn}
-                date={c.assessment.nextStep && c.assessment.nextStep.dueFrom > TODAY ? fmt(d.legal.arrears.fromDate, { date: formatDate(c.assessment.nextStep.dueFrom, locale) }) : undefined}
-              >
-                {c.assessment.nextStep && (
-                  <p className="mt-0.5 text-[13px] text-ink-soft">
-                    {stageDescription[c.assessment.nextStep.stage]}
-                    {c.assessment.nextStep.requiresRegisteredLetter && ` ${d.loyers.arrearsLrar}.`}
-                  </p>
-                )}
-                {c.notes.map((n) => (
-                  <p key={n} className="mt-1 text-[13px] text-ink-soft">{n}</p>
-                ))}
-                <ArrearsActions
-                  leaseId={rp.leaseId}
-                  rentPeriodId={rp.id}
-                  next={next}
-                  awaitingLetter={c.awaitingLetter}
-                  todayISO={TODAY}
-                  stageLabel={c.assessment.nextStep ? stageLabel[c.assessment.nextStep.stage] : ""}
-                  locale={locale}
-                  writable={!sample}
-                  sampleNote={null}
-                  labels={arrearsLabels}
-                />
-              </Step>
-            )}
-          </Steps>
-        )}
-        <div className="mt-4">{papers(rp)}</div>
-      </FoldRow>
-    );
-  };
+  /** "juil., août"; past three months, a count ("5 mois"). */
+  const shortMonths = (periods: readonly string[]) =>
+    periods.length > 3
+      ? plural(locale, periods.length, d.loyers.monthsOne, d.loyers.monthsMany)
+      : periods.map((p) => dateInWords(new Date(`${p}-01T00:00:00`), locale, { month: "short" })).join(", ");
 
-  /** A rent that asks for nothing: paid, or not yet due. Quiet, its papers inside. */
-  const quietRow = (rp: Period) => {
-    const l = leaseById(rp.leaseId);
-    const names = leaseTenantNames(l).join(", ");
-    return (
-      <FoldRow
-        key={rp.id}
-        id={rp.id}
-        open={params.ouvrir === rp.id}
-        initials={initials(names)}
-        tone="quiet"
-        title={names || leaseUnitLabel(l)}
-        sub={`${leaseUnitLabel(l)} · ${rp.status === "paid" ? rentMeta.paid.label : fmt(d.loyers.dueOn, { date: formatDate(rp.dueDate, locale) })}`}
-        right={eurosWhole(rp.totalCents, locale)}
-        rightTone="soft"
-      >
-        {papers(rp)}
-      </FoldRow>
-    );
-  };
+  const rows: RentRow[] = listed.map(({ book: b, month: m }) => {
+    const names = b.tenantNames.join(", ") || d.common.none;
+    const who = b.live ? names : `${names} · ${d.loyers.formerTenant}`;
+    // The badge says the state in a word; the line under it says what it concerns.
+    let amount: string | null = null;
+    let tone: RentRow["tone"] = "paid";
+    let note: string | null = null;
+    let noteTone: RentRow["noteTone"] = "soft";
+    if (m) {
+      // The month view: that month's state and what is left of it.
+      amount = m.openCents > 0 ? eurosTight(m.openCents, locale) : null;
+      tone = m.state === "late" ? "late" : m.state === "partial" ? "partial" : m.state === "upcoming" ? "upcoming" : "paid";
+      note = m.openCents > 0 ? fmt(d.loyers.dueOn, { date: formatDate(m.dueDate, locale) }) : null;
+      noteTone = m.overdue ? (tone === "partial" ? "partial" : "late") : "soft";
+    } else if (b.overdueCents > 0) {
+      // Behind: what is behind, in red when a month went wholly unpaid, in orange when money came in short.
+      amount = eurosTight(b.overdueCents, locale);
+      tone = b.state === "late" ? "late" : "partial";
+      note = fmt(d.loyers.rowLateOn, { months: shortMonths(b.lateMonths) }) + (b.dueSoonCents > 0 ? ` · ${fmt(d.loyers.rowSoonExtra, { amount: eurosTight(b.dueSoonCents, locale) })}` : "");
+      noteTone = tone;
+    } else if (b.owedCents > 0) {
+      // Open, not yet due: said apart from what is behind, never in red.
+      const next = b.tenancies.flatMap((t) => t.months).filter((x) => x.openCents > 0 && x.when !== "future").sort((x, y) => x.dueDate.localeCompare(y.dueDate))[0];
+      amount = eurosTight(b.owedCents, locale);
+      tone = b.state === "partial" ? "partial" : "upcoming";
+      note = next ? fmt(d.loyers.dueOn, { date: formatDate(next.dueDate, locale) }) : null;
+    } else if (b.startsOn) {
+      tone = "upcoming";
+      note = fmt(d.loyers.rowStarts, { date: formatDate(b.startsOn, locale) });
+    }
+    const meta = m ? rentMeta[m.state] : rentMeta[tone];
+    return {
+      key: b.key,
+      href: hrefFor({ vue: view, mois: month, bien: b.key }),
+      title: b.title,
+      sub: `${who} · ${fmt(d.loyers.rowRent, { amount: eurosTight(b.monthlyCents, locale) })}`,
+      amount,
+      tone,
+      status: meta.label,
+      statusClass: meta.color,
+      note,
+      noteTone,
+      photoUrl: b.photoUrl,
+      photoThumbUrl: b.photoThumbUrl,
+      kind: b.kind,
+      search: fold([b.title, b.property.address, ...b.tenancies.flatMap((t) => t.tenantNames)].join(" ")),
+    };
+  });
+
+  const summary = bookSummary(books, RENT_PERIODS, TODAY, month);
+  const collectedPct = summary.expectedCents > 0 ? Math.round((summary.collectedCents / summary.expectedCents) * 100) : 0;
+  const monthOptions: MonthOption[] = [
+    { value: "", label: d.loyers.monthAll, href: hrefFor({ vue: view }) },
+    ...monthsAsked.map((m) => ({ value: m, label: formatMonth(m, locale), href: hrefFor({ vue: view, mois: m }) })),
+  ];
+  const views = [
+    { href: hrefFor({ mois: month }), label: d.loyers.tabAll, count: lines.length, current: view === undefined },
+    { href: hrefFor({ vue: "retard", mois: month }), label: d.loyers.viewLate, count: count("retard"), current: view === "retard" },
+    { href: hrefFor({ vue: "avenir", mois: month }), label: d.loyers.viewSoon, count: count("avenir"), current: view === "avenir" },
+    { href: hrefFor({ vue: "payes", mois: month }), label: d.loyers.tabPaid, count: count("payes"), current: view === "payes" },
+  ];
 
   return (
-    <div className="space-y-8">
+    <div className="space-y-5">
+      <h1 className="sr-only">{d.loyers.title}</h1>
       {/* A read of this page failed (the shell says when the whole workspace could not be read). */}
       <DegradedNote tables={DEGRADED.filter((t) => t !== "hydration")} d={d} />
-      <Hero
-        title={d.loyers.title}
-        top={
-          <MonthSwitch
-            label={formatMonth(month, locale)}
-            prev={at > 0 ? hrefOf(MONTHS[at - 1]) : null}
-            next={at < MONTHS.length - 1 ? hrefOf(MONTHS[at + 1]) : null}
-            prevLabel={d.home.prevMonth}
-            nextLabel={d.home.nextMonth}
+
+      {books.length === 0 ? (
+        <section className="hero-card relative overflow-hidden rounded-[28px] px-6 py-8 text-ink sm:px-9">
+          <h2 className="text-xl font-semibold">{d.loyers.emptyNoneTitle}</h2>
+          <p className="mt-2 max-w-prose text-[15px] text-ink-soft">{d.loyers.emptyNoneBody}</p>
+          <Link href="/app/biens/nouveau" className="tactile mt-5 inline-flex min-h-11 items-center gap-2 rounded-xl bg-brand-700 px-4 text-sm font-semibold text-white transition hover:bg-brand-800 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-600">
+            {d.loyers.emptyNoneAction}
+          </Link>
+        </section>
+      ) : (
+        <>
+          {/* The page's three figures, kept apart: what is behind, what is still to come, what came in. */}
+          <section aria-label={d.loyers.summaryAria} className={`hero-card relative overflow-hidden rounded-[28px] px-5 py-4 text-ink sm:px-7 sm:py-5 ${explicit ? "max-xl:hidden" : ""}`}>
+            <dl className="grid grid-cols-1 gap-3 sm:grid-cols-3 sm:gap-6">
+              <div className="flex items-baseline justify-between gap-3 sm:block">
+                <dt className="text-[13px] font-medium text-ink-soft">{month ? fmt(d.loyers.sumBehindMonth, { month: formatMonth(month, locale) }) : d.loyers.sumBehind}</dt>
+                <dd className={`text-2xl font-semibold tabular-nums tracking-[-0.02em] sm:mt-1 sm:text-[1.75rem] ${summary.overdueCents > 0 ? "text-red-700" : "text-emerald-700"}`}>{eurosTight(summary.overdueCents, locale)}</dd>
+                <dd className="text-xs text-ink-soft max-sm:hidden">
+                  {summary.booksBehind > 0 ? plural(locale, summary.booksBehind, d.loyers.sumBehindSubOne, d.loyers.sumBehindSubMany) : d.loyers.sumBehindNone}
+                </dd>
+              </div>
+              <div className="flex items-baseline justify-between gap-3 sm:block">
+                <dt className="text-[13px] font-medium text-ink-soft">{month ? fmt(d.loyers.sumSoonMonth, { month: formatMonth(month, locale) }) : d.loyers.sumSoon}</dt>
+                <dd className="text-2xl font-semibold tabular-nums tracking-[-0.02em] text-ink sm:mt-1 sm:text-[1.75rem]">{eurosTight(summary.dueSoonCents, locale)}</dd>
+                <dd className="text-xs text-ink-soft max-sm:hidden">{d.loyers.sumSoonSub}</dd>
+              </div>
+              <div className="flex flex-wrap items-baseline justify-between gap-x-3 sm:block">
+                <dt className="text-[13px] font-medium text-ink-soft">{fmt(d.loyers.sumCollected, { month: formatMonth(summary.month, locale) })}</dt>
+                <dd className="text-2xl font-semibold tabular-nums tracking-[-0.02em] text-emerald-700 sm:mt-1 sm:text-[1.75rem]">{eurosTight(summary.collectedCents, locale)}</dd>
+                <dd className="w-full text-xs text-ink-soft">
+                  {summary.expectedCents > 0 ? fmt(d.loyers.sumCollectedSub, { expected: eurosTight(summary.expectedCents, locale), pct: formatPct(collectedPct, locale) }) : d.loyers.sumCollectedNone}
+                  {summary.expectedCents > 0 && (
+                    <span aria-hidden className="mt-1.5 block h-1.5 overflow-hidden rounded-full bg-white/80">
+                      <span className="block h-full rounded-full bg-emerald-600" style={{ width: `${Math.min(100, collectedPct)}%` }} />
+                    </span>
+                  )}
+                </dd>
+              </div>
+            </dl>
+          </section>
+
+          <RentList
+            rows={rows}
+            selected={selected?.key ?? null}
+            explicit={explicit}
+            toolbar={<Segments label={d.loyers.tabsAria} items={views} />}
+            months={monthOptions}
+            month={month ?? ""}
+            labels={{ list: d.loyers.listAria, detail: d.loyers.detailAria, month: d.loyers.monthLabel, search: d.loyers.searchLabel, noMatch: d.loyers.searchNoMatch }}
+            empty={
+              month && lines.length === 0 ? (
+                d.loyers.nothingDue
+              ) : (
+                <>
+                  {d.loyers.emptyView}{" "}
+                  <Link href={hrefFor({ mois: month })} replace scroll={false} className="font-semibold text-brand-700 hover:underline">
+                    {d.loyers.emptyViewAll}
+                  </Link>
+                </>
+              )
+            }
+            detail={
+              selected ? (
+                <RentDetail key={selected.key} book={selected} demo={demo} d={d} locale={locale} sample={sample} opened={opened?.month.id ?? null} listHref={listHref} backTo={backTo} />
+              ) : null
+            }
           />
-        }
-        label={fmt(d.loyers.heroLabel, { month: formatMonth(month, locale) })}
-        figure={<Money value={eurosWhole(open, locale)} />}
-        aside={
-          expected > 0 ? (
-            <HeroRing
-              fraction={collected / expected}
-              value={formatPct(Math.round((collected / expected) * 100), locale)}
-              label={fmt(d.loyers.chipCollected, { amount: eurosWhole(collected, locale) })}
-              sub={fmt(d.loyers.ofExpected, { expected: eurosWhole(expected, locale) })}
-            />
-          ) : undefined
-        }
-        actions={
-          <>
-            <HeroAction create="payment" icon="plus" label={d.loyers.actPayment} />
-            <HeroAction create="lease" icon="documents" label={d.loyers.actLease} />
-            <HeroAction href="/app/finance" icon="euro" label={d.loyers.actFinance} />
-          </>
-        }
-      >
-        {lateTenants > 0 && (
-          <HeroChip href={view === "payes" ? `${hrefFor(month, "impayes")}#a-encaisser` : "#a-encaisser"} icon="alert" tone="late">
-            {fmt(d.loyers.chipLate, { n: lateTenants })}
-          </HeroChip>
-        )}
-      </Hero>
-
-      <div className="mx-auto max-w-4xl">
-        {/* The view is said and can be left: a filter nobody can see is a list that looks wrong. */}
-        <div className="mb-6">
-          <Segments
-            label={d.loyers.tabsAria}
-            items={[
-              { href: hrefFor(month, undefined), label: d.loyers.tabAll, current: view === undefined },
-              { href: hrefFor(month, "impayes"), label: d.loyers.tabOpen, count: openNow.length + earlier.length, current: view === "impayes" },
-              { href: hrefFor(month, "payes"), label: d.loyers.tabPaid, count: paid.length, current: view === "payes" },
-            ]}
-          />
-        </div>
-        {monthRows.length === 0 && earlier.length === 0 ? (
-          <p className="px-1 text-sm text-ink-soft">{d.loyers.nothingDue}</p>
-        ) : monthRows.length > 0 && openNow.length === 0 && upcoming.length === 0 && view !== "payes" ? (
-          <p className="px-1 text-sm font-medium text-emerald-800">{d.loyers.allPaid}</p>
-        ) : listed === 0 ? (
-          <p className="px-1 text-sm text-ink-soft">{d.loyers.emptyBody}</p>
-        ) : null}
-
-        {view !== "payes" && openNow.length > 0 && (
-          <>
-            <GroupHead id="a-encaisser" title={formatMonth(month, locale)} total={eurosWhole(openCents(openNow), locale)} tone="late" />
-            <Rows>{openNow.map(openRow)}</Rows>
-          </>
-        )}
-        {view !== "payes" && earlier.length > 0 && (
-          <>
-            <GroupHead id={openNow.length === 0 ? "a-encaisser" : undefined} title={d.loyers.groupEarlier} total={eurosWhole(openCents(earlier), locale)} tone="late" />
-            <Rows>{earlier.map(openRow)}</Rows>
-          </>
-        )}
-        {view !== "impayes" && upcoming.length > 0 && (
-          <>
-            <GroupHead title={d.loyers.groupUpcoming} total={eurosWhole(openCents(upcoming), locale)} />
-            <Rows>{upcoming.map(quietRow)}</Rows>
-          </>
-        )}
-        {view !== "impayes" && paid.length > 0 && (
-          <details className="mt-7" open={view === "payes" || (openNow.length === 0 && earlier.length === 0)}>
-            <summary className="mb-2 flex min-h-10 cursor-pointer list-none items-center justify-between gap-3 rounded-xl px-1 text-sm font-semibold text-ink-soft hover:text-ink focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-600 [&::-webkit-details-marker]:hidden">
-              <span>{fmt(d.loyers.groupPaid, { n: paid.length })}</span>
-              <span className="tabular-nums text-emerald-700">{eurosWhole(paid.reduce((a, rp) => a + rp.allocatedCents, 0), locale)}</span>
-            </summary>
-            <Rows>{paid.map(quietRow)}</Rows>
-          </details>
-        )}
-
-        {(openNow.length > 0 || earlier.length > 0) && <LegalNote>{d.loyers.arrearsLegal}</LegalNote>}
-      </div>
+        </>
+      )}
     </div>
   );
 }

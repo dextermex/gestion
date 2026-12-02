@@ -77,7 +77,7 @@ export type PropertyCard = {
   scope: "property" | "lot";
 };
 
-function kindOf(p: DemoProperty, units: DemoUnit[]): PropertyKind {
+export function kindOf(p: DemoProperty, units: DemoUnit[]): PropertyKind {
   const dwellings = units.filter((u) => u.kind === "dwelling");
   const commercial = units.filter((u) => u.kind === "commercial" || u.kind === "office");
   if (commercial.length > 0 && dwellings.length === 0) return "commercial";
