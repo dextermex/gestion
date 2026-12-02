@@ -81,11 +81,11 @@ export default async function CompteursPage({
 
       <div className="mb-5 grid grid-cols-1 gap-4 sm:grid-cols-3">
         <Card className="p-4">
-          <p className="text-[11px] font-semibold uppercase tracking-wide text-ink-soft">{d.compteurs.kpiTracked}</p>
+          <p className="text-xs font-semibold uppercase tracking-wide text-ink-soft">{d.compteurs.kpiTracked}</p>
           <p className="mt-1 font-display text-2xl font-bold tracking-tight tabular-nums text-ink">{METERS.length}</p>
         </Card>
         <Card className="p-4">
-          <p className="text-[11px] font-semibold uppercase tracking-wide text-ink-soft">
+          <p className="text-xs font-semibold uppercase tracking-wide text-ink-soft">
             {d.compteurs.kpiPendingAck}
           </p>
           <p className="mt-1 font-display text-2xl font-bold tracking-tight tabular-nums text-amber-700">
@@ -93,7 +93,7 @@ export default async function CompteursPage({
           </p>
         </Card>
         <Card className="p-4">
-          <p className="text-[11px] font-semibold uppercase tracking-wide text-ink-soft">{d.compteurs.kpiNoReading}</p>
+          <p className="text-xs font-semibold uppercase tracking-wide text-ink-soft">{d.compteurs.kpiNoReading}</p>
           <p className="mt-1 font-display text-2xl font-bold tracking-tight tabular-nums text-red-700">
             {withoutReading.length}
           </p>
@@ -115,7 +115,7 @@ export default async function CompteursPage({
         <div className="table-scroll table-stack">
           <table className="w-full text-sm">
             <thead>
-              <tr className="border-b border-sand-100 bg-sand-50/60 text-left text-[11px] uppercase tracking-wide text-ink-soft">
+              <tr className="border-b border-sand-100 bg-sand-50/60 text-left text-xs uppercase tracking-wide text-ink-soft">
                 <th className="px-4 py-2.5 font-semibold">{d.compteurs.colMeter}</th>
                 <th className="px-3 py-2.5 font-semibold">{d.compteurs.colSupplier}</th>
                 <th className="px-3 py-2.5 text-right font-semibold">{d.compteurs.colLastReading}</th>
@@ -145,7 +145,7 @@ export default async function CompteursPage({
                           <p className="tabular-nums text-ink">
                             {formatNumber(m.lastReading.value, locale)} {METER_UNITS[m.kind]}
                           </p>
-                          <p className="text-[11px] text-ink-soft">{formatDate(m.lastReading.date, locale)}</p>
+                          <p className="text-xs text-ink-soft">{formatDate(m.lastReading.date, locale)}</p>
                         </div>
                       ) : (
                         <span className="text-xs text-ink-soft">{d.common.none}</span>

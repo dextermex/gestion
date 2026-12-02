@@ -126,7 +126,7 @@ export default function SaltEdgeConnect({
         {label}
       </Button>
       {hint && (
-        <p className="mt-1.5 max-w-72 text-[11px] leading-relaxed text-ink-soft" data-connect-hint>
+        <p className="mt-1.5 max-w-72 text-xs leading-relaxed text-ink-soft" data-connect-hint>
           {hint}
         </p>
       )}

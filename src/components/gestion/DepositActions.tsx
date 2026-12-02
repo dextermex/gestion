@@ -66,7 +66,7 @@ const BACK = "/app/garanties";
 const ACCEPT = "application/pdf,image/jpeg,image/png,image/webp,image/avif";
 const dateInput = (label: string, value: string, set: (v: string) => void, max: string, placeholder: string, min?: string, disabled?: boolean) => (
   <label className="block">
-    <span className="mb-1 block text-[11px] font-semibold uppercase tracking-wide text-ink-soft">{label}</span>
+    <span className="mb-1 block text-xs font-semibold uppercase tracking-wide text-ink-soft">{label}</span>
     <DateField value={value} min={min} max={max} onChange={set} placeholder={placeholder} className="w-44 max-sm:w-full" disabled={disabled} />
   </label>
 );
@@ -127,7 +127,7 @@ export function DepositReceive({ depositId, todayISO, locale, writable, sampleNo
         </Button>
       </div>
       <Notice note={null} error={error} />
-      {!writable && sampleNote && <p className="mt-2 text-[11px] text-amber-900/80">{sampleNote}</p>}
+      {!writable && sampleNote && <p className="mt-2 text-xs text-amber-900/80">{sampleNote}</p>}
     </div>
   );
 }
@@ -210,7 +210,7 @@ export function DepositLineActions({
       {open ? (
         <div className="flex flex-col gap-2 sm:flex-row sm:items-end sm:gap-3">
           <label className="block min-w-0 flex-1">
-            <span className="mb-1 block text-[11px] font-semibold uppercase tracking-wide text-ink-soft">{labels.actJustifyFile}</span>
+            <span className="mb-1 block text-xs font-semibold uppercase tracking-wide text-ink-soft">{labels.actJustifyFile}</span>
             <input
               type="file"
               accept={ACCEPT}
@@ -220,7 +220,7 @@ export function DepositLineActions({
             />
           </label>
           <label className="block min-w-0 flex-1">
-            <span className="mb-1 block text-[11px] font-semibold uppercase tracking-wide text-ink-soft">{labels.actJustifyRef}</span>
+            <span className="mb-1 block text-xs font-semibold uppercase tracking-wide text-ink-soft">{labels.actJustifyRef}</span>
             <Input value={ref} maxLength={160} onChange={(e) => setRef(e.target.value)} disabled={busy} />
           </label>
           {dateInput(labels.actJustifyOn, date, setDate, todayISO, labels.datePlaceholder, undefined, busy)}
@@ -326,7 +326,7 @@ export function DepositSettlementActions({
         {retention ? (
           <div className="grid grid-cols-1 gap-2 sm:grid-cols-4 sm:items-end">
             <label className="block">
-              <span className="mb-1 block text-[11px] font-semibold uppercase tracking-wide text-ink-soft">{labels.actRetentionKind}</span>
+              <span className="mb-1 block text-xs font-semibold uppercase tracking-wide text-ink-soft">{labels.actRetentionKind}</span>
               <Select value={kind} onChange={(e) => setKind(e.target.value as typeof kind)} disabled={busy}>
                 <option value="arrears">{labels.lineArrears}</option>
                 <option value="damage">{labels.lineDamage}</option>
@@ -334,11 +334,11 @@ export function DepositSettlementActions({
               </Select>
             </label>
             <label className="block">
-              <span className="mb-1 block text-[11px] font-semibold uppercase tracking-wide text-ink-soft">{labels.actRetentionLabel}</span>
+              <span className="mb-1 block text-xs font-semibold uppercase tracking-wide text-ink-soft">{labels.actRetentionLabel}</span>
               <Input value={label} maxLength={160} onChange={(e) => setLabel(e.target.value)} disabled={busy} />
             </label>
             <label className="block">
-              <span className="mb-1 block text-[11px] font-semibold uppercase tracking-wide text-ink-soft">{labels.actRetentionAmount}</span>
+              <span className="mb-1 block text-xs font-semibold uppercase tracking-wide text-ink-soft">{labels.actRetentionAmount}</span>
               <Input value={amount} inputMode="decimal" placeholder="0,00" onChange={(e) => setAmount(e.target.value)} disabled={busy} />
             </label>
             <Button size="sm" loading={busy} disabled={!label.trim() || !amount.trim()} onClick={addRetention}>
@@ -394,7 +394,7 @@ export function DepositSettlementActions({
       )}
 
       <Notice note={note} error={error} />
-      {!writable && sampleNote && <p className="text-[11px] text-amber-900/80">{sampleNote}</p>}
+      {!writable && sampleNote && <p className="text-xs text-amber-900/80">{sampleNote}</p>}
     </div>
   );
 }

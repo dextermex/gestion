@@ -320,7 +320,7 @@ export function Overview({
           {card.owed.overdueCents > 0 && (
             <div className="mt-4 border-t border-sand-100 pt-3.5" data-owed-by-lot>
               <div className="flex items-baseline justify-between gap-3">
-                <p className="text-[11px] font-semibold uppercase tracking-wide text-ink-soft">{d.bien.owedByLot}</p>
+                <p className="text-xs font-semibold uppercase tracking-wide text-ink-soft">{d.bien.owedByLot}</p>
                 <p className="font-display text-base font-bold tabular-nums text-red-800">{euros(card.owed.overdueCents, locale)}</p>
               </div>
               <ul className="mt-1 divide-y divide-sand-100">
@@ -671,7 +671,7 @@ export function Rental({
                 </p>
                 <Link
                   href={`/app/biens/depart?bail=${lease.id}`}
-                  className="tactile inline-flex min-h-9 items-center justify-center rounded-xl border border-sand-200 bg-white px-3.5 py-1.5 text-sm font-semibold text-ink shadow-sm transition hover:border-brand-300 hover:text-brand-700"
+                  className="tactile inline-flex min-h-9 items-center justify-center rounded-xl border border-sand-200 bg-white px-3.5 py-1.5 text-sm font-semibold text-ink shadow-sm transition hover:border-brand-300 hover:text-brand-700 pointer-coarse:min-h-11"
                 >
                   {lease.status === "notice" && lease.endDate ? d.bien.departureChange : lease.departure ? d.bien.departureResume : d.modify.departure}
                 </Link>
@@ -1165,7 +1165,7 @@ export function History({
                     ...(r.edls > 0 ? [{ k: d.hubs.edl, v: String(r.edls) }] : []),
                   ].map((x) => (
                     <div key={x.k}>
-                      <dt className="text-[11px] uppercase tracking-wide text-ink-soft">{x.k}</dt>
+                      <dt className="text-xs uppercase tracking-wide text-ink-soft">{x.k}</dt>
                       <dd className="text-sm font-semibold tabular-nums text-ink">{x.v}</dd>
                     </div>
                   ))}
@@ -1244,7 +1244,7 @@ export function HeroStat({
   const late = tone === "late";
   return (
     <Card className={`p-3.5 ${className}`}>
-      <p className={"flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-wide " + (late ? "text-red-700" : "text-ink-soft")}>
+      <p className={"flex items-center gap-1.5 text-xs font-semibold uppercase tracking-wide " + (late ? "text-red-700" : "text-ink-soft")}>
         <Icon name={icon} size={13} />
         {label}
       </p>

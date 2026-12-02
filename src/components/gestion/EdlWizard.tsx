@@ -498,7 +498,7 @@ export default function EdlWizard({
                                 />
                               </label>
                               {(photos[photoKey(rooms[step - 1].key, cat)]?.length ?? 0) > 0 && (
-                                <span className="text-[11px] text-ink-soft" data-photo-count={cat}>
+                                <span className="text-xs text-ink-soft" data-photo-count={cat}>
                                   {d.edlWizard.photoCount.replace("{n}", String(photos[photoKey(rooms[step - 1].key, cat)].length))}
                                 </span>
                               )}

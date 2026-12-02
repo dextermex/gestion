@@ -42,7 +42,7 @@ export function ChipLink({
       {count !== undefined && (
         <span
           className={
-            "rounded-full px-1.5 py-0.5 text-[11px] font-semibold tabular-nums " +
+            "rounded-full px-1.5 py-0.5 text-xs font-semibold tabular-nums " +
             (active ? "bg-white/20 text-white" : "bg-sand-100 text-ink-soft")
           }
         >

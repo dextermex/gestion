@@ -137,17 +137,17 @@ export default async function InterventionsPage({ searchParams }: { searchParams
 
       <div className="mb-5 grid grid-cols-1 gap-4 sm:grid-cols-3">
         <Card className="p-4">
-          <p className="text-[11px] font-semibold uppercase tracking-wide text-ink-soft">{d.interventions.kpiOpen}</p>
+          <p className="text-xs font-semibold uppercase tracking-wide text-ink-soft">{d.interventions.kpiOpen}</p>
           <p className="mt-1 font-display text-2xl font-bold tracking-tight tabular-nums text-ink">{open.length}</p>
         </Card>
         <Card className="p-4">
-          <p className="text-[11px] font-semibold uppercase tracking-wide text-ink-soft">{d.interventions.kpiUrgent}</p>
+          <p className="text-xs font-semibold uppercase tracking-wide text-ink-soft">{d.interventions.kpiUrgent}</p>
           <p className="mt-1 font-display text-2xl font-bold tracking-tight tabular-nums text-red-700">
             {urgent.length}
           </p>
         </Card>
         <Card className="p-4">
-          <p className="text-[11px] font-semibold uppercase tracking-wide text-ink-soft">
+          <p className="text-xs font-semibold uppercase tracking-wide text-ink-soft">
             {d.interventions.kpiPendingTenant}
           </p>
           <p className="mt-1 font-display text-2xl font-bold tracking-tight tabular-nums text-amber-700">
@@ -160,7 +160,7 @@ export default async function InterventionsPage({ searchParams }: { searchParams
         <div className="table-scroll table-stack">
           <table className="w-full text-sm">
             <thead>
-              <tr className="border-b border-sand-100 bg-sand-50/60 text-left text-[11px] uppercase tracking-wide text-ink-soft">
+              <tr className="border-b border-sand-100 bg-sand-50/60 text-left text-xs uppercase tracking-wide text-ink-soft">
                 <th className="px-4 py-2.5 font-semibold">{d.interventions.colTicket}</th>
                 <th className="px-3 py-2.5 font-semibold">{d.interventions.colUnit}</th>
                 <th className="px-3 py-2.5 text-right font-semibold">{d.interventions.colSeverity}</th>

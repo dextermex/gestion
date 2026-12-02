@@ -450,7 +450,7 @@ export default function DocumentUpload({
             {error}
           </p>
         )}
-        {!writable && sampleNote && <p className="mt-3 text-[11px] text-amber-900/80">{sampleNote}</p>}
+        {!writable && sampleNote && <p className="mt-3 text-xs text-amber-900/80">{sampleNote}</p>}
       </Modal>
     </>
   );

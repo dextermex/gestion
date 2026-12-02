@@ -262,7 +262,7 @@ export default async function BailDetailPage({
             {(l.status === "active" || l.status === "notice") && (
               <Link
                 href={`/app/biens/depart?bail=${l.id}`}
-                className="tactile inline-flex min-h-9 items-center rounded-xl border border-sand-200 bg-white px-3.5 py-1.5 text-sm font-semibold text-ink shadow-sm transition hover:border-brand-300 hover:text-brand-700"
+                className="tactile inline-flex min-h-9 items-center rounded-xl border border-sand-200 bg-white px-3.5 py-1.5 text-sm font-semibold text-ink shadow-sm transition hover:border-brand-300 hover:text-brand-700 pointer-coarse:min-h-11"
               >
                 {l.departure ? d.bien.departureResume : d.modify.departure}
               </Link>
@@ -274,7 +274,7 @@ export default async function BailDetailPage({
       {/* The vital signs stay put; the tabs below switch the detail. */}
       <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
         <Card className="p-4">
-          <p className="text-[11px] font-semibold uppercase tracking-wide text-ink-soft">{d.baux.kpiRent}</p>
+          <p className="text-xs font-semibold uppercase tracking-wide text-ink-soft">{d.baux.kpiRent}</p>
           <p className="mt-1 font-display text-2xl font-bold tracking-tight tabular-nums text-ink">
             {euros(l.rentCents, locale)}
           </p>
@@ -286,7 +286,7 @@ export default async function BailDetailPage({
           </p>
         </Card>
         <Card className="p-4">
-          <p className="text-[11px] font-semibold uppercase tracking-wide text-ink-soft">{d.baux.kpiVat}</p>
+          <p className="text-xs font-semibold uppercase tracking-wide text-ink-soft">{d.baux.kpiVat}</p>
           <p className="mt-1 font-display text-2xl font-bold tracking-tight tabular-nums text-ink">
             {vatLine.vatRatePct > 0 ? formatPct(vatLine.vatRatePct, locale) : d.baux.vatExempt}
           </p>
@@ -297,7 +297,7 @@ export default async function BailDetailPage({
           </p>
         </Card>
         <Card className="p-4">
-          <p className="text-[11px] font-semibold uppercase tracking-wide text-ink-soft">{d.baux.kpiDeposit}</p>
+          <p className="text-xs font-semibold uppercase tracking-wide text-ink-soft">{d.baux.kpiDeposit}</p>
           <p className="mt-1 font-display text-2xl font-bold tracking-tight tabular-nums text-ink">
             {l.depositMonths} {d.common.months}
           </p>
@@ -307,7 +307,7 @@ export default async function BailDetailPage({
           </p>
         </Card>
         <Card className="p-4">
-          <p className="text-[11px] font-semibold uppercase tracking-wide text-ink-soft">{d.baux.kpiRf}</p>
+          <p className="text-xs font-semibold uppercase tracking-wide text-ink-soft">{d.baux.kpiRf}</p>
           <p className="mt-1 break-all font-display text-lg font-bold tabular-nums text-brand-800">{l.rfReference}</p>
           <p className="mt-0.5 text-xs text-ink-soft">{d.baux.kpiRfSub}</p>
         </Card>
@@ -656,7 +656,7 @@ export default async function BailDetailPage({
                           </p>
                         )}
                         {(doc.kind || (doc.sealed && doc.sha256)) && (
-                          <p className="truncate text-[11px] tabular-nums text-ink-soft" title={doc.sha256 ?? undefined}>
+                          <p className="truncate text-xs tabular-nums text-ink-soft" title={doc.sha256 ?? undefined}>
                             {doc.kind ? kindLabels[doc.kind] ?? doc.kind : ""}
                             {doc.kind && doc.sealed && doc.sha256 ? " · " : ""}
                             {doc.sealed && doc.sha256 ? `${d.documents.fingerprint} ${shortSha(doc.sha256)}` : ""}
@@ -913,7 +913,7 @@ export default async function BailDetailPage({
                         <span className="flex items-center justify-between gap-3">
                           <span className="min-w-0 flex-1 truncate text-sm font-semibold text-ink group-hover:text-brand-700">{c.subject}</span>
                           {c.unread > 0 && (
-                            <span className="flex h-5 min-w-5 items-center justify-center rounded-full bg-accent-600 px-1.5 text-[10px] font-bold tabular-nums text-white">
+                            <span className="flex h-5 min-w-5 items-center justify-center rounded-full bg-accent-600 px-1.5 text-xs font-bold tabular-nums text-white">
                               {c.unread}
                             </span>
                           )}

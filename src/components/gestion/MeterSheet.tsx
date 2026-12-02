@@ -192,7 +192,7 @@ function MeterSheet({
                 else setSubmitted(true);
               }}
             >
-              <p className="text-[11px] font-semibold uppercase tracking-wide text-ink-soft">
+              <p className="text-xs font-semibold uppercase tracking-wide text-ink-soft">
                 {d.compteurs.sheetGeneral}
               </p>
               <div className="grid grid-cols-2 gap-3">

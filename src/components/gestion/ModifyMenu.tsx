@@ -142,7 +142,7 @@ export default function ModifyMenu({ groups, labels }: { groups: MenuGroup[]; la
         >
           {groups.map((group, gi) => (
             <div key={group.label} className={gi > 0 ? "mt-1.5 border-t border-sand-100 pt-1.5" : ""}>
-              <p className="px-2.5 py-1.5 text-[11px] font-bold uppercase tracking-wide text-ink-soft">
+              <p className="px-2.5 py-1.5 text-xs font-bold uppercase tracking-wide text-ink-soft">
                 {group.label}
               </p>
               {group.entries.map((entry) =>
@@ -454,7 +454,7 @@ function PhotosEditor({
 
   return (
     <div>
-      <p className="text-[11px] font-semibold uppercase tracking-wide text-ink-soft">{labels.photoCurrent}</p>
+      <p className="text-xs font-semibold uppercase tracking-wide text-ink-soft">{labels.photoCurrent}</p>
       <div className="mt-2 aspect-[16/10] w-full overflow-hidden rounded-xl bg-sand-100">
         {preview ?? special.currentUrl ? (
           // eslint-disable-next-line @next/next/no-img-element

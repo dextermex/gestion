@@ -68,7 +68,7 @@ export function Money({ value }: { value: string }) {
   );
 }
 
-const CHIP = "inline-flex min-h-9 items-center gap-1.5 rounded-full border px-3.5 text-sm font-semibold transition max-sm:px-3 max-sm:text-[13px] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-600 max-sm:min-h-10";
+const CHIP = "inline-flex min-h-9 items-center gap-1.5 rounded-full border px-3.5 text-sm font-semibold transition max-sm:px-3 max-sm:text-[13px] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-600 max-sm:min-h-10 pointer-coarse:min-h-11";
 
 /** A supporting fact under the figure; red only for lateness. */
 export function HeroChip({ href, icon, tone = "plain", children }: { href?: string; icon?: IconName; tone?: "plain" | "late"; children: ReactNode }) {

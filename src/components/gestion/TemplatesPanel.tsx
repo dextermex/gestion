@@ -73,7 +73,7 @@ export default function TemplatesPanel({ rows, writable, sampleNote, labels }: {
       <div className="table-scroll table-fold">
         <table className="w-full text-sm">
           <thead>
-            <tr className="border-b border-sand-100 bg-sand-50/60 text-left text-[11px] uppercase tracking-wide text-ink-soft">
+            <tr className="border-b border-sand-100 bg-sand-50/60 text-left text-xs uppercase tracking-wide text-ink-soft">
               <th className="px-3 py-2.5 font-semibold">{labels.colTemplate}</th>
               <th className="px-3 py-2.5 font-semibold max-sm:hidden">{labels.colLanguage}</th>
               <th className="px-3 py-2.5 font-semibold max-sm:hidden">{labels.colVersion}</th>
@@ -94,11 +94,11 @@ export default function TemplatesPanel({ rows, writable, sampleNote, labels }: {
                     <p className="text-xs tabular-nums text-ink-soft sm:hidden">
                       {row.languageLabel} · {row.version}
                     </p>
-                    <button type="button" className="mt-0.5 text-[11px] font-semibold text-brand-700 hover:underline max-sm:inline-flex max-sm:min-h-11 max-sm:items-center" onClick={() => setOpen(open === key ? null : key)} aria-expanded={open === key}>
+                    <button type="button" className="mt-0.5 text-xs font-semibold text-brand-700 hover:underline max-sm:inline-flex max-sm:min-h-11 max-sm:items-center" onClick={() => setOpen(open === key ? null : key)} aria-expanded={open === key}>
                       {labels.notesLabel}
                     </button>
                     {open === key && (
-                      <div className="mt-1.5 max-w-md rounded-lg bg-sand-50 px-3 py-2 text-[11px] leading-relaxed text-ink-soft">
+                      <div className="mt-1.5 max-w-md rounded-lg bg-sand-50 px-3 py-2 text-xs leading-relaxed text-ink-soft">
                         <p>{row.notes}</p>
                         {row.params.length > 0 && (
                           <p className="mt-1">
@@ -121,7 +121,7 @@ export default function TemplatesPanel({ rows, writable, sampleNote, labels }: {
                         href={`/api/documents/modeles/${encodeURIComponent(row.kind)}?lang=${row.lang}`}
                         target="_blank"
                         rel="noopener"
-                        className="inline-flex min-h-9 items-center rounded-lg border border-sand-200 bg-white px-3 text-xs font-semibold text-brand-700 hover:border-brand-300"
+                        className="inline-flex min-h-9 items-center rounded-lg border border-sand-200 bg-white px-3 text-xs font-semibold text-brand-700 hover:border-brand-300 pointer-coarse:min-h-11"
                       >
                         {labels.preview}
                       </a>

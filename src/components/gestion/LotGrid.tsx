@@ -121,7 +121,7 @@ export default function LotGrid({
               }
             >
               {labels.filters[f]}
-              <span className={"rounded-full px-1.5 text-[11px] tabular-nums " + (family === f ? "bg-brand-600 text-white" : "bg-sand-100 text-ink-soft")}>{countOf(f)}</span>
+              <span className={"rounded-full px-1.5 text-xs tabular-nums " + (family === f ? "bg-brand-600 text-white" : "bg-sand-100 text-ink-soft")}>{countOf(f)}</span>
             </button>
           ))}
         </div>
@@ -145,7 +145,7 @@ export default function LotGrid({
                 onClick={() => pick(v)}
                 aria-pressed={view === v}
                 className={
-                  "flex items-center gap-1.5 rounded-lg px-2.5 py-1 text-xs font-semibold transition max-sm:min-h-9 max-sm:px-3 " +
+                  "flex items-center gap-1.5 rounded-lg px-2.5 py-1 text-xs font-semibold transition max-sm:min-h-11 max-sm:px-3 pointer-coarse:min-h-11 " +
                   (view === v ? "bg-white text-brand-800 shadow-sm" : "text-ink-soft hover:text-ink")
                 }
               >
@@ -213,7 +213,7 @@ export default function LotGrid({
                       {l.rentLabel || labels.none}
                     </p>
                     <div className="mt-auto flex items-center justify-between pt-3">
-                      <span className="rounded-lg bg-sand-100 px-2 py-0.5 text-[11px] font-semibold text-ink-soft">{l.kindLabel}</span>
+                      <span className="rounded-lg bg-sand-100 px-2 py-0.5 text-xs font-semibold text-ink-soft">{l.kindLabel}</span>
                       <Icon name="chevron-right" size={16} className="text-ink-soft transition group-hover:translate-x-0.5 group-hover:text-brand-700" />
                     </div>
                   </div>
@@ -224,7 +224,7 @@ export default function LotGrid({
         </ul>
       ) : (
         <Card className="overflow-hidden">
-          <div className="hidden grid-cols-[minmax(0,2fr)_minmax(0,1.5fr)_minmax(0,1fr)_minmax(0,1fr)_1.5rem] gap-3 border-b border-sand-100 bg-sand-50/60 px-4 py-2.5 text-[11px] font-semibold uppercase tracking-wide text-ink-soft sm:grid">
+          <div className="hidden grid-cols-[minmax(0,2fr)_minmax(0,1.5fr)_minmax(0,1fr)_minmax(0,1fr)_1.5rem] gap-3 border-b border-sand-100 bg-sand-50/60 px-4 py-2.5 text-xs font-semibold uppercase tracking-wide text-ink-soft sm:grid">
             <span>{labels.colLot}</span>
             <span>{labels.colTenant}</span>
             <span className="text-right">{labels.colRent}</span>

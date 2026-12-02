@@ -154,7 +154,7 @@ export default function InvitationAccept({
                 {preview.expiresOn && <p className="text-xs text-ink-soft">{fmt(t.pageExpires, { date: preview.expiresOn })}</p>}
               </div>
 
-              <p className="mt-5 text-[11px] font-semibold uppercase tracking-wide text-ink-soft">{t.pageWhat}</p>
+              <p className="mt-5 text-xs font-semibold uppercase tracking-wide text-ink-soft">{t.pageWhat}</p>
               <ul className="mt-2 space-y-2">
                 {[t.pagePoint1, t.pagePoint2, t.pagePoint3].map((p) => (
                   <li key={p} className="flex items-start gap-2.5 text-sm text-ink">

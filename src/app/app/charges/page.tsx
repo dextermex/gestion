@@ -94,7 +94,7 @@ export default async function ChargesPage({ searchParams }: { searchParams: Prom
             <div className="table-scroll table-fold">
               <table className="w-full text-sm">
                 <thead>
-                  <tr className="border-b border-sand-100 bg-sand-50/60 text-left text-[11px] uppercase tracking-wide text-ink-soft">
+                  <tr className="border-b border-sand-100 bg-sand-50/60 text-left text-xs uppercase tracking-wide text-ink-soft">
                     <th className="px-3 py-2.5 font-semibold">{d.charges.colItem}</th>
                     <th className="px-3 py-2.5 text-right font-semibold max-sm:hidden">{d.charges.colBuilding}</th>
                     <th className="px-3 py-2.5 text-right font-semibold">{d.charges.colLotShare}</th>
@@ -109,7 +109,7 @@ export default async function ChargesPage({ searchParams }: { searchParams: Prom
                           {line.label}
                         </p>
                         {line.blocked && (
-                          <p className="text-[11px] text-red-700">
+                          <p className="text-xs text-red-700">
                             {blockLabel[line.category] ?? categoryLabel[line.category] ?? line.category} · {d.charges.blockNever}
                           </p>
                         )}
@@ -149,19 +149,19 @@ export default async function ChargesPage({ searchParams }: { searchParams: Prom
 
             <div className="mt-4 grid grid-cols-1 gap-3 sm:grid-cols-3">
               <div className="rounded-xl bg-sand-50 p-3">
-                <p className="text-[11px] font-semibold uppercase tracking-wide text-ink-soft">{fmt(d.charges.advances, { year: selected.year })}</p>
+                <p className="text-xs font-semibold uppercase tracking-wide text-ink-soft">{fmt(d.charges.advances, { year: selected.year })}</p>
                 <p className="mt-0.5 font-display text-lg font-bold tabular-nums text-ink">
                   {euros(selected.advancesBilledCents, locale)}
                 </p>
               </div>
               <div className="rounded-xl bg-sand-50 p-3">
-                <p className="text-[11px] font-semibold uppercase tracking-wide text-ink-soft">{d.charges.actual}</p>
+                <p className="text-xs font-semibold uppercase tracking-wide text-ink-soft">{d.charges.actual}</p>
                 <p className="mt-0.5 font-display text-lg font-bold tabular-nums text-ink">
                   {euros(selected.actualCents, locale)}
                 </p>
               </div>
               <div className={"rounded-xl p-3 " + (balance > 0 ? "bg-amber-50" : "bg-emerald-50")}>
-                <p className="text-[11px] font-semibold uppercase tracking-wide text-ink-soft">
+                <p className="text-xs font-semibold uppercase tracking-wide text-ink-soft">
                   {balance > 0 ? d.charges.balanceDue : d.charges.balanceRefund}
                 </p>
                 <p

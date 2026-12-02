@@ -1434,6 +1434,8 @@ summary {
      12px; notes, timestamps and legal bases at 13px. */
   .crm-main :is(.text-\[9px\], .text-\[10px\], .text-\[11px\]) { font-size: .75rem; }
   .crm-main .text-\[11px\]:not(.uppercase), .crm-main .text-xs { font-size: .8125rem; line-height: 1.5; }
+  /* Eyebrows (uppercase captions) stay at 12px: the laptop's labels are 12px since every 10-11px label went to text-xs. */
+  .crm-main .text-xs.uppercase { font-size: .75rem; }
   .crm-main .ui-badge { font-size: .75rem; }
   .crm-main .table-scroll th { font-size: .75rem; }
 

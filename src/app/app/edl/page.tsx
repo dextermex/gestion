@@ -39,7 +39,7 @@ export default async function EdlPage() {
         <div className="table-scroll table-stack">
           <table className="w-full text-sm">
             <thead>
-              <tr className="border-b border-sand-100 bg-sand-50/60 text-left text-[11px] uppercase tracking-wide text-ink-soft">
+              <tr className="border-b border-sand-100 bg-sand-50/60 text-left text-xs uppercase tracking-wide text-ink-soft">
                 <th className="px-4 py-2.5 font-semibold">{d.edl.colUnit}</th>
                 <th className="px-3 py-2.5 font-semibold">{d.edl.colKind}</th>
                 <th className="px-3 py-2.5 text-right font-semibold">{d.edl.colDate}</th>

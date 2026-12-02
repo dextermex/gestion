@@ -47,7 +47,7 @@ export default async function AssurancesPage() {
           <div className="table-scroll table-fold">
             <table className="w-full text-sm">
               <thead>
-                <tr className="border-b border-sand-100 bg-sand-50/60 text-left text-[11px] uppercase tracking-wide text-ink-soft">
+                <tr className="border-b border-sand-100 bg-sand-50/60 text-left text-xs uppercase tracking-wide text-ink-soft">
                   <th className="px-4 py-2.5 font-semibold">{d.assurances.colPolicy}</th>
                   <th className="px-3 py-2.5 font-semibold max-sm:hidden">{d.assurances.colScope}</th>
                   <th className="px-3 py-2.5 text-right font-semibold">{d.assurances.colPremium}</th>

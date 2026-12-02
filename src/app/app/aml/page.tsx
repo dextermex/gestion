@@ -117,15 +117,15 @@ export default async function AmlPage() {
                 </div>
               ))}
             </div>
-            <p className="mt-3 text-[11px] text-ink-soft">{fmt(d.aml.uboFoot, { pct: sciUbo.thresholdPct })}</p>
+            <p className="mt-3 text-xs text-ink-soft">{fmt(d.aml.uboFoot, { pct: sciUbo.thresholdPct })}</p>
           </div>
           <div className="mt-3 grid grid-cols-2 gap-3 text-center">
             <div className="rounded-xl bg-sand-50 p-3">
-              <p className="text-[11px] font-semibold uppercase tracking-wide text-ink-soft">{d.aml.pepTitle}</p>
+              <p className="text-xs font-semibold uppercase tracking-wide text-ink-soft">{d.aml.pepTitle}</p>
               <Badge className="mt-1.5 bg-emerald-100 text-emerald-800">{d.aml.noHit}</Badge>
             </div>
             <div className="rounded-xl bg-sand-50 p-3">
-              <p className="text-[11px] font-semibold uppercase tracking-wide text-ink-soft">
+              <p className="text-xs font-semibold uppercase tracking-wide text-ink-soft">
                 {d.aml.sanctionsTitle}
               </p>
               <Badge className="mt-1.5 bg-emerald-100 text-emerald-800">{d.aml.noHit}</Badge>
@@ -157,7 +157,7 @@ export default async function AmlPage() {
               <div className="col-start-2 flex flex-wrap items-center gap-2 sm:ml-auto">
                 {c.riskBand && <MetaBadge meta={riskMeta[c.riskBand]} />}
                 <MetaBadge meta={amlMeta[c.amlTier!]} />
-                <span className="text-[11px] tabular-nums text-ink-soft">
+                <span className="text-xs tabular-nums text-ink-soft">
                   {fmt(d.contacts.reviewMonths, {
                     n: c.riskBand === "high" ? 12 : c.riskBand === "medium" ? 24 : 36,
                   })}

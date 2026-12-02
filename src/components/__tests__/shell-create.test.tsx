@@ -96,6 +96,28 @@ describe("an intervention asked for from a property", () => {
   });
 });
 
+describe("the Créer menu", () => {
+  it("is a menu of menu items, entered with the arrow keys and left with Escape on its button", async () => {
+    await act(async () => root.render(<GestionShell locale="fr" dict={fr} shell={shell()}><p>page</p></GestionShell>));
+    const trigger = document.querySelector<HTMLButtonElement>(`button[aria-label="${fr.shell.newButton}"]`)!;
+    expect(trigger.getAttribute("aria-haspopup")).toBe("true");
+    await act(async () => { trigger.focus(); trigger.dispatchEvent(new KeyboardEvent("keydown", { key: "ArrowDown", bubbles: true })); });
+    const menu = document.querySelector('[role="menu"]')!;
+    expect(menu.getAttribute("aria-label")).toBe(fr.shell.newButton);
+    const entries = [...menu.querySelectorAll<HTMLElement>('[role="menuitem"]')];
+    expect(entries.length).toBe(5);
+    expect(document.activeElement).toBe(entries[0]);
+    await act(async () => { menu.dispatchEvent(new KeyboardEvent("keydown", { key: "ArrowDown", bubbles: true })); });
+    expect(document.activeElement).toBe(entries[1]);
+    await act(async () => { menu.dispatchEvent(new KeyboardEvent("keydown", { key: "End", bubbles: true })); });
+    expect(document.activeElement).toBe(entries[4]);
+    await act(async () => { menu.dispatchEvent(new KeyboardEvent("keydown", { key: "ArrowDown", bubbles: true })); });
+    expect(document.activeElement).toBe(entries[0]);
+    await act(async () => { menu.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true })); });
+    expect(document.activeElement).toBe(trigger);
+  });
+});
+
 describe("the rail", () => {
   const aml = () => document.querySelector('a[href="/app/aml"]');
 

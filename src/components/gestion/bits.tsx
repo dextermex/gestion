@@ -118,7 +118,7 @@ export function CollapsiblePanel({
 /** Inline legal-basis note — every enforced rule names its statute. */
 export function LegalNote({ children }: { children: React.ReactNode }) {
   return (
-    <p className="mt-2 flex items-start gap-1.5 text-[11px] leading-relaxed text-ink-soft">
+    <p className="mt-2 flex items-start gap-1.5 text-xs leading-relaxed text-ink-soft">
       <svg className="mt-0.5 h-3 w-3 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth="2" aria-hidden>
         <path strokeLinecap="round" strokeLinejoin="round" d="M12 3 4 6v5c0 5 3.4 8.4 8 10 4.6-1.6 8-5 8-10V6l-8-3Z" />
       </svg>

@@ -112,7 +112,7 @@ export default async function GarantiesPage() {
 
             <div className="mt-4 grid grid-cols-1 gap-3 sm:grid-cols-3">
               <div className="rounded-xl bg-sand-50 p-3">
-                <p className="text-[11px] font-semibold uppercase tracking-wide text-ink-soft">
+                <p className="text-xs font-semibold uppercase tracking-wide text-ink-soft">
                   {d.garanties.deposit}
                 </p>
                 <p className="mt-0.5 font-display text-lg font-bold tabular-nums text-ink">
@@ -120,7 +120,7 @@ export default async function GarantiesPage() {
                 </p>
               </div>
               <div className="rounded-xl bg-sand-50 p-3">
-                <p className="text-[11px] font-semibold uppercase tracking-wide text-ink-soft">
+                <p className="text-xs font-semibold uppercase tracking-wide text-ink-soft">
                   {d.garanties.validRetentions}
                 </p>
                 <p className="mt-0.5 font-display text-lg font-bold tabular-nums text-ink">
@@ -128,7 +128,7 @@ export default async function GarantiesPage() {
                 </p>
               </div>
               <div className="rounded-xl bg-sand-50 p-3">
-                <p className="text-[11px] font-semibold uppercase tracking-wide text-ink-soft">
+                <p className="text-xs font-semibold uppercase tracking-wide text-ink-soft">
                   {d.garanties.dueToTenant}
                 </p>
                 <p className="mt-0.5 font-display text-lg font-bold tabular-nums text-emerald-700">

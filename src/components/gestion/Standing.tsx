@@ -48,7 +48,7 @@ export default function StandingBlock({
           <Icon name={text.behind ? "alert" : "check"} size={22} />
         </span>
         <div className="min-w-0 flex-1">
-          <p className="text-[11px] font-semibold uppercase tracking-wide text-ink-soft">{d.bien.owed}</p>
+          <p className="text-xs font-semibold uppercase tracking-wide text-ink-soft">{d.bien.owed}</p>
           <p
             className={`font-display text-2xl font-bold leading-tight tracking-tight tabular-nums ${text.behind ? "text-red-800" : "text-emerald-900"}`}
             data-standing-amount

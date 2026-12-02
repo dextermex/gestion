@@ -69,7 +69,7 @@ function Books({ statement, demo, d, locale }: { statement: NonNullable<ReturnTy
             <div className="table-scroll">
               <table className="w-full text-sm">
                 <thead>
-                  <tr className="border-b border-sand-100 bg-sand-50/60 text-left text-[11px] uppercase tracking-wide text-ink-soft">
+                  <tr className="border-b border-sand-100 bg-sand-50/60 text-left text-xs uppercase tracking-wide text-ink-soft">
                     <th className="px-3 py-2.5 font-semibold">{d.finance.colEntry}</th>
                     <th className="px-3 py-2.5 text-right font-semibold">{d.finance.colAmount}</th>
                   </tr>
@@ -118,7 +118,7 @@ function Books({ statement, demo, d, locale }: { statement: NonNullable<ReturnTy
 
             <div className="mt-4 grid grid-cols-1 gap-3 sm:grid-cols-2">
               <div className="rounded-xl border border-sand-200 p-3.5">
-                <p className="text-[11px] font-semibold uppercase tracking-wide text-ink-soft">
+                <p className="text-xs font-semibold uppercase tracking-wide text-ink-soft">
                   {d.finance.sciSplit}
                 </p>
                 <ul className="mt-2 space-y-1.5 text-sm">
@@ -131,10 +131,10 @@ function Books({ statement, demo, d, locale }: { statement: NonNullable<ReturnTy
                     <span className="font-semibold tabular-nums text-ink">{euros(statement.pierreShare, locale)}</span>
                   </li>
                 </ul>
-                <p className="mt-2 text-[11px] text-ink-soft">{d.finance.sciSplitNote}</p>
+                <p className="mt-2 text-xs text-ink-soft">{d.finance.sciSplitNote}</p>
               </div>
               <div className="rounded-xl border border-sand-200 p-3.5">
-                <p className="text-[11px] font-semibold uppercase tracking-wide text-ink-soft">{d.finance.payout}</p>
+                <p className="text-xs font-semibold uppercase tracking-wide text-ink-soft">{d.finance.payout}</p>
                 <p className="mt-2 text-sm text-ink">{d.finance.payoutBody}</p>
                 <Badge className="mt-2 bg-emerald-100 text-emerald-800">{d.finance.payoutDone}</Badge>
               </div>

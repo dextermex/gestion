@@ -60,7 +60,7 @@ export function WizardFooter({
           label={d.common.back}
           backLabel={d.common.back}
           icon={false}
-          className="tactile inline-flex min-h-9 items-center justify-center rounded-xl px-3 py-1.5 text-sm font-semibold text-ink-soft hover:text-ink"
+          className="tactile inline-flex min-h-9 items-center justify-center rounded-xl px-3 py-1.5 text-sm font-semibold text-ink-soft hover:text-ink pointer-coarse:min-h-11"
         >
           {d.common.back}
         </BackLink>

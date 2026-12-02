@@ -406,7 +406,7 @@ export default function GestionShell({
             {/* The badge marks sample data, so it must not sit next to a real
                 workspace name. */}
             {shell.sampleCabinet && (
-              <span className="rounded-full bg-amber-100 px-2.5 py-1 text-[11px] font-bold uppercase tracking-wide text-amber-800">
+              <span className="rounded-full bg-amber-100 px-2.5 py-1 text-xs font-bold uppercase tracking-wide text-amber-800">
                 {d.common.demo}
               </span>
             )}
@@ -448,7 +448,7 @@ export default function GestionShell({
                 <path strokeLinecap="round" d="m20 20-3.5-3.5" />
               </svg>
               {d.common.search}
-              <kbd className="rounded-md border border-sand-200 bg-sand-50 px-1.5 py-0.5 text-[10px] font-semibold text-ink-soft">
+              <kbd className="rounded-md border border-sand-200 bg-sand-50 px-1.5 py-0.5 text-xs font-semibold text-ink-soft">
                 ⌘K
               </kbd>
             </button>
@@ -668,15 +668,25 @@ function Dropdown({
   open,
   children,
   widthClass = "w-48",
+  role,
+  label,
+  onKeyDown,
 }: {
   open: boolean;
   children: React.ReactNode;
   widthClass?: string;
+  /** "menu" for a list of actions: its entries are then menu items. */
+  role?: "menu";
+  label?: string;
+  onKeyDown?: (e: React.KeyboardEvent<HTMLDivElement>) => void;
 }) {
   return (
     <AnimatePresence>
       {open && (
         <motion.div
+          role={role}
+          aria-label={label}
+          onKeyDown={onKeyDown}
           className={`crm-dropdown absolute right-0 top-11 z-40 origin-top-right rounded-2xl border border-sand-200 bg-white p-1.5 shadow-lg ${widthClass}`}
           initial={{ opacity: 0, scale: 0.96, y: -4 }}
           animate={{ opacity: 1, scale: 1, y: 0 }}
@@ -755,10 +765,43 @@ function QuickAddMenu({
 }) {
   const [open, setOpen] = useState(false);
   const ref = useDismiss<HTMLDivElement>(open, () => setOpen(false));
+  const trigger = useRef<HTMLButtonElement>(null);
+  // Opened from the keyboard, the first entry takes the focus; the arrows, Home and End move it, Escape closes on the button.
+  const [focusFirst, setFocusFirst] = useState(false);
+  useEffect(() => {
+    if (!open || !focusFirst) return;
+    ref.current?.querySelector<HTMLElement>('[role="menuitem"]')?.focus();
+    setFocusFirst(false);
+  }, [open, focusFirst, ref]);
+  const onMenuKey = (e: React.KeyboardEvent<HTMLDivElement>) => {
+    const entries = [...(ref.current?.querySelectorAll<HTMLElement>('[role="menuitem"]') ?? [])];
+    const at = entries.indexOf(document.activeElement as HTMLElement);
+    const go = (i: number) => {
+      e.preventDefault();
+      entries[(i + entries.length) % entries.length]?.focus();
+    };
+    if (e.key === "ArrowDown") go(at + 1);
+    else if (e.key === "ArrowUp") go(at - 1);
+    else if (e.key === "Home") go(0);
+    else if (e.key === "End") go(entries.length - 1);
+    else if (e.key === "Escape") {
+      e.preventDefault();
+      setOpen(false);
+      trigger.current?.focus();
+    } else if (e.key === "Tab") setOpen(false);
+  };
   return (
     <div className="relative" ref={ref}>
       <button
+        ref={trigger}
         onClick={() => setOpen((v) => !v)}
+        onKeyDown={(e) => {
+          if (e.key === "ArrowDown" || ((e.key === "Enter" || e.key === " ") && !open)) {
+            e.preventDefault();
+            setOpen(true);
+            setFocusFirst(true);
+          }
+        }}
         className="tactile flex min-h-9 items-center gap-1.5 rounded-full bg-brand-700 px-3.5 py-1.5 text-sm font-semibold text-white transition hover:bg-brand-800 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-600 max-sm:min-h-11"
         aria-haspopup="true"
         aria-expanded={open}
@@ -769,15 +812,18 @@ function QuickAddMenu({
         </svg>
         <span className="hidden sm:inline">{label}</span>
       </button>
-      <Dropdown open={open}>
+      <Dropdown open={open} role="menu" label={label} onKeyDown={onMenuKey}>
         {items.map((i) => (
           <button
             key={i.kind}
+            type="button"
+            role="menuitem"
+            tabIndex={-1}
             onClick={() => {
               setOpen(false);
               onPick(i.kind);
             }}
-            className="quick-add-item flex min-h-12 w-full items-center gap-3 rounded-xl px-3 py-2 text-left text-sm font-medium text-ink hover:bg-sand-50"
+            className="quick-add-item flex min-h-12 w-full items-center gap-3 rounded-xl px-3 py-2 text-left text-sm font-medium text-ink hover:bg-sand-50 focus-visible:bg-sand-50 focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-brand-600"
           >
             <Icon name={i.kind === "property" ? "properties" : i.kind === "lease" ? "contract" : i.kind === "contact" ? "contacts" : i.kind === "payment" ? "euro" : "tasks"} size={21}/>{i.label}
           </button>
@@ -1035,7 +1081,7 @@ function CommandPalette({
         <div id="palette-list" role="listbox" ref={listRef} className="max-h-[50dvh] overflow-y-auto overscroll-contain p-2">
           {hits.length > 0 && (
             <>
-              <p className="px-2 pb-1 pt-2 text-[11px] font-semibold uppercase tracking-wide text-ink-soft">
+              <p className="px-2 pb-1 pt-2 text-xs font-semibold uppercase tracking-wide text-ink-soft">
                 {d.shell.results}
               </p>
               {hits.map((h) => {
@@ -1051,7 +1097,7 @@ function CommandPalette({
                     onMouseMove={() => setActive(idx)}
                     className={rowClass(idx === clampedActive)}
                   >
-                    <span className="rounded-md bg-brand-50 px-1.5 py-0.5 text-[10px] font-bold uppercase text-brand-700">
+                    <span className="rounded-md bg-brand-50 px-1.5 py-0.5 text-xs font-bold uppercase text-brand-700">
                       {TYPE_LABEL[h.type]}
                     </span>
                     <span className="min-w-0 flex-1">
@@ -1065,7 +1111,7 @@ function CommandPalette({
           )}
           {createMatches.length > 0 && (
             <>
-              <p className="px-2 pb-1 pt-2 text-[11px] font-semibold uppercase tracking-wide text-ink-soft">
+              <p className="px-2 pb-1 pt-2 text-xs font-semibold uppercase tracking-wide text-ink-soft">
                 {d.shell.actions}
               </p>
               {createMatches.map((c) => {
@@ -1087,7 +1133,7 @@ function CommandPalette({
               })}
             </>
           )}
-          <p className="px-2 pb-1 pt-2 text-[11px] font-semibold uppercase tracking-wide text-ink-soft">
+          <p className="px-2 pb-1 pt-2 text-xs font-semibold uppercase tracking-wide text-ink-soft">
             {d.shell.navigation}
           </p>
           {navMatches.map((i) => {

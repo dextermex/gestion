@@ -538,3 +538,16 @@ describe("Échéances légales by property", () => {
     expect(hrefs(technique)).toContain("/app/conformite?bien=prop-1");
   });
 });
+
+describe("Rapports", () => {
+  it("lists the true reports and exports first, then the shortcuts", async () => {
+    const { default: Page } = await import("@/app/app/rapports/page");
+    const html = text(renderToString(await Page({ searchParams: Promise.resolve({}) })));
+    const exportsAt = html.indexOf(fr.reports.gExports);
+    expect(exportsAt).toBeGreaterThan(-1);
+    expect(exportsAt).toBeLessThan(html.indexOf(fr.reports.gFin));
+    // The tax pack and the year's result open the reports group; the cash flow is a shortcut after it.
+    expect(html.indexOf(fr.reports.items.taxPack.title)).toBeLessThan(html.indexOf(fr.reports.items.cashflow.title));
+    expect(html.indexOf(fr.reports.items.yearResult.title)).toBeLessThan(html.indexOf(fr.reports.items.cashflow.title));
+  });
+});

@@ -128,7 +128,7 @@ export default async function BauxPage({
           <div className="table-scroll table-stack">
             <table className="w-full text-sm">
               <thead>
-                <tr className="border-b border-sand-100 bg-sand-50/60 text-left text-[11px] uppercase tracking-wide text-ink-soft">
+                <tr className="border-b border-sand-100 bg-sand-50/60 text-left text-xs uppercase tracking-wide text-ink-soft">
                   <th className="px-4 py-2.5 font-semibold">{d.baux.colUnit}</th>
                   <th className="px-3 py-2.5 font-semibold">{d.baux.colType}</th>
                   <th className="px-3 py-2.5 text-right font-semibold">{d.baux.colRent}</th>
@@ -181,7 +181,7 @@ export default async function BauxPage({
                           // The end opens the lease (its departure is there); an indexation opens the lease's own section.
                           const href = a.kind === "ends" ? `/app/baux/${l.id}` : `/app/baux/${l.id}?onglet=indexation`;
                           return (
-                            <Link href={href} className={"text-xs font-semibold hover:underline " + (a.kind === "indexation_now" ? "text-amber-800" : "text-ink")} data-ahead={a.kind}>
+                            <Link href={href} className={"text-xs font-semibold hover:underline sm:whitespace-nowrap " + (a.kind === "indexation_now" ? "text-amber-800" : "text-ink")} data-ahead={a.kind}>
                               {aheadWords(a)}
                             </Link>
                           );

@@ -678,7 +678,7 @@ export default function MessagesCenter({
           <button type="button" role="tab" id="messages-tab-requests" aria-selected={tab === "requests"} aria-controls="messages-panel-requests" onClick={() => showTab("requests")} className={tabClass(tab === "requests")}>
             {labels.tabRequests}
             {openCount > 0 && (
-              <span className={"ml-1.5 rounded-full px-1.5 text-[11px] tabular-nums " + (tab === "requests" ? "bg-white/20" : "bg-amber-100 text-amber-800")}>{openCount}</span>
+              <span className={"ml-1.5 rounded-full px-1.5 text-xs tabular-nums " + (tab === "requests" ? "bg-white/20" : "bg-amber-100 text-amber-800")}>{openCount}</span>
             )}
           </button>
         </div>
@@ -858,7 +858,7 @@ function NoticeLine({ notice }: { notice: Notice }) {
 
 function DayMark({ label }: { label: string }) {
   return (
-    <p className="text-center text-[11px] font-semibold uppercase tracking-wide text-ink-soft" aria-hidden>
+    <p className="text-center text-xs font-semibold uppercase tracking-wide text-ink-soft" aria-hidden>
       {label}
     </p>
   );
@@ -895,7 +895,7 @@ function ThreadRow({
         <span className="min-w-0 flex-1">
           <span className="flex items-center justify-between gap-2">
             <span className={"min-w-0 truncate text-sm text-ink " + (unread > 0 ? "font-bold" : "font-semibold")}>{thread.participantName}</span>
-            <span className="shrink-0 text-[11px] tabular-nums text-ink-soft">{thread.lastLabel}</span>
+            <span className="shrink-0 text-xs tabular-nums text-ink-soft">{thread.lastLabel}</span>
           </span>
           <span className="mt-0.5 block truncate text-xs text-ink-soft">{thread.isTenancy ? thread.scopeLabel : thread.subject}</span>
           <span className="mt-0.5 flex items-center gap-1.5">
@@ -926,7 +926,7 @@ function MessageBubble({ message, you }: { message: MessageView; you: string }) 
   return (
     <div className={"flex gap-2.5 " + (mine ? "flex-row-reverse" : "")}>
       {!mine && (
-        <span className={"mt-auto flex h-7 w-7 shrink-0 items-center justify-center rounded-full text-[10px] font-bold " + SENDER_COLORS[message.kind]} title={message.from}>
+        <span className={"mt-auto flex h-7 w-7 shrink-0 items-center justify-center rounded-full text-xs font-bold " + SENDER_COLORS[message.kind]} title={message.from}>
           {initials(message.from) || "·"}
         </span>
       )}
@@ -934,7 +934,7 @@ function MessageBubble({ message, you }: { message: MessageView; you: string }) 
         <div className={"inline-block whitespace-pre-line rounded-2xl px-3.5 py-2.5 text-left text-sm leading-relaxed " + (mine ? "rounded-br-md bg-brand-600 text-white" : "rounded-bl-md bg-sand-100 text-ink")}>
           {message.body}
         </div>
-        <p className="mt-1 text-[11px] text-ink-soft">
+        <p className="mt-1 text-xs text-ink-soft">
           {mine ? you : message.from} · <span className="tabular-nums">{message.timeLabel}</span>
         </p>
       </div>
@@ -966,7 +966,7 @@ function RequestCard({
 }) {
   return (
     <div className="flex gap-2.5" data-request={request.id}>
-      <span className="mt-auto flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-sky-100 text-[10px] font-bold text-sky-800" title={from}>
+      <span className="mt-auto flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-sky-100 text-xs font-bold text-sky-800" title={from}>
         {initials(from) || "·"}
       </span>
       <div className="min-w-0 max-w-[85%] flex-1 sm:min-w-[16rem] sm:flex-none">
@@ -980,17 +980,17 @@ function RequestCard({
           {request.attachments.length > 0 && (
             <div className="mt-3">
               <AttachmentGrid attachments={request.attachments} />
-              {request.attachmentsLabel && <p className="mt-1 text-[11px] text-ink-soft">{request.attachmentsLabel}</p>}
+              {request.attachmentsLabel && <p className="mt-1 text-xs text-ink-soft">{request.attachmentsLabel}</p>}
             </div>
           )}
           <div className="mt-3 flex flex-wrap items-center justify-between gap-2 border-t border-sand-100 pt-3">
-            <span className="text-[11px] tabular-nums text-ink-soft">{request.ref}</span>
+            <span className="text-xs tabular-nums text-ink-soft">{request.ref}</span>
             <Button type="button" variant="secondary" size="sm" onClick={onView}>
               {view}
             </Button>
           </div>
         </div>
-        <p className="mt-1 text-[11px] text-ink-soft">
+        <p className="mt-1 text-xs text-ink-soft">
           {from} · <span className="tabular-nums">{timeLabel}</span>
         </p>
       </div>
@@ -1147,7 +1147,7 @@ function RequestsPanel({
         <div className="table-scroll">
           <table className="w-full text-sm">
             <thead>
-              <tr className="border-b border-sand-100 bg-sand-50/60 text-left text-[11px] uppercase tracking-wide text-ink-soft">
+              <tr className="border-b border-sand-100 bg-sand-50/60 text-left text-xs uppercase tracking-wide text-ink-soft">
                 <th className="px-4 py-2.5 font-semibold">{labels.colSubject}</th>
                 <th className="px-3 py-2.5 font-semibold">{labels.colTenant}</th>
                 <th className="px-3 py-2.5 font-semibold">{labels.colProperty}</th>
@@ -1216,12 +1216,12 @@ function RequestRow({
         <span className="min-w-0 flex-1">
           <span className="flex items-center justify-between gap-2">
             <span className={"min-w-0 truncate text-sm text-ink " + (isRequestOpen(status) ? "font-bold" : "font-semibold")}>{request.title}</span>
-            <span className="shrink-0 text-[11px] tabular-nums text-ink-soft">{request.activityLabel}</span>
+            <span className="shrink-0 text-xs tabular-nums text-ink-soft">{request.activityLabel}</span>
           </span>
           <span className="mt-0.5 block truncate text-xs text-ink-soft">{[request.tenantName, request.placeLabel].filter(Boolean).join(" · ")}</span>
           <span className="mt-1.5 flex items-center justify-between gap-2">
             <Badge className={statusMeta[status].color}>{statusMeta[status].label}</Badge>
-            <span className="text-[11px] tabular-nums text-ink-soft">{request.ref}</span>
+            <span className="text-xs tabular-nums text-ink-soft">{request.ref}</span>
           </span>
         </span>
       </button>

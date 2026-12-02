@@ -47,7 +47,7 @@ function kindLabel(d: Dict, kind: PropertyKind): string {
 
 function Chip({ children }: { children: React.ReactNode }) {
   return (
-    <span className="rounded-lg bg-sand-100 px-2 py-0.5 text-[11px] font-semibold text-ink-soft">{children}</span>
+    <span className="rounded-lg bg-sand-100 px-2 py-0.5 text-xs font-semibold text-ink-soft">{children}</span>
   );
 }
 
@@ -164,7 +164,7 @@ function BuildingTenancy({ card, demo, d, locale }: { card: PropertyCard; demo: 
       ))}
       {total > 0 ? (
         <>
-          <p className="mt-2.5 text-[11px] font-semibold uppercase tracking-wide text-ink-soft">
+          <p className="mt-2.5 text-xs font-semibold uppercase tracking-wide text-ink-soft">
             {fmt(d.biens.rentsOf, { month: formatMonth(monthOf(card), locale) })}
           </p>
           <div className="mt-1.5 flex h-1.5 overflow-hidden rounded-full bg-sand-200" aria-hidden>
