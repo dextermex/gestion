@@ -104,7 +104,11 @@ same components over the same engines: the rent history is `RentDetail`, `embedd
 the lot's Location tab and full in Loyers, so a payment or a reminder recorded on either
 is read identically by both. A property links to its section already filtered to it
 (`/app/loyers?propriete=<id>`, "Voir dans Loyers"); the section links back to the
-property. Nothing is shown twice on one screen.
+property. Nothing is shown twice on one screen. The same pairs hold for Finances
+(`/app/finance?bien=`), Interventions (`?bien=`, "Nouvelle intervention" on the property's
+lots), Baux (`?bien=`, the "À venir" view from `leaseAhead()`), Échéances légales
+(`?bien=`) and the lease: a property's Location tab summarises the tenancy and each summary
+opens its section of the lease in Baux ("Voir dans Baux"), which leads back to the property.
 
 Everything about a property is reachable from its page; not everything is on its overview.
 The head carries the facts and the four figures (tenant, monthly rent, what is owed, next

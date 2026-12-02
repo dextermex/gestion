@@ -2,33 +2,54 @@ import Link from "next/link";
 import { Card, EmptyState, PageHeader } from "@/components/pro/ui";
 import { MetaBadge } from "@/components/gestion/bits";
 import { ChipLink } from "@/components/gestion/filters";
+import QuerySelect from "@/components/gestion/QuerySelect";
 import { getDemo } from "@/lib/demo";
 import type { LeaseStatus } from "@/lib/types";
 import { euros, formatDate, leaseStatusMeta, leaseTypeMeta } from "@/lib/types";
 import { getI18n } from "@/lib/i18n";
 import { leaseStanding } from "@/lib/gestion/ledger";
 import { eurosTight } from "@/lib/gestion/standing-view";
+import { leaseAhead, type LeaseAhead } from "@/lib/gestion/lease-ahead";
+import { fmt } from "@/lib/i18n/config";
 
 const STATUS_PARAM: Record<string, LeaseStatus> = {
   actifs: "active",
   preavis: "notice",
   brouillons: "draft",
 };
+/** The view of what comes next: the tenancies with an end or an indexation inside the window, nearest first. */
+const AHEAD_PARAM = "avenir";
 
 export default async function BauxPage({
   searchParams,
 }: {
-  searchParams: Promise<{ statut?: string }>;
+  searchParams: Promise<{ statut?: string; bien?: string }>;
 }) {
   const params = await searchParams;
   const { locale, d } = await getI18n();
-  const { LEASES, LEASE_CREDITS, RENT_PERIODS, TODAY, UNITS, leaseTenantNames, leaseUnitLabel } = await getDemo();
+  const { LEASES, LEASE_CREDITS, PROPERTIES, RENT_PERIODS, TODAY, UNITS, leaseTenantNames, leaseUnitLabel } = await getDemo();
   const statusMeta = leaseStatusMeta(d);
   const typeMeta = leaseTypeMeta(d);
 
-  const all = LEASES.filter((l) => l.status !== "ended");
+  // The portfolio's leases, or one property's (`?bien=`), which its own page links to.
+  const property = PROPERTIES.find((p) => p.id === params.bien) ?? null;
+  const unitsOf = property ? new Set(UNITS.filter((u) => u.propertyId === property.id).map((u) => u.id)) : null;
+  const all = LEASES.filter((l) => l.status !== "ended" && (unitsOf === null || unitsOf.has(l.unitId)));
+  const aheadOf = new Map<string, LeaseAhead | null>(all.map((l) => [l.id, leaseAhead(l, TODAY)]));
+  const withAhead = all.filter((l) => aheadOf.get(l.id)).sort((a, b) => aheadOf.get(a.id)!.date.localeCompare(aheadOf.get(b.id)!.date));
+  const ahead = params.statut === AHEAD_PARAM;
   const statusFilter = STATUS_PARAM[params.statut ?? ""];
-  const rows = statusFilter ? all.filter((l) => l.status === statusFilter) : all;
+  const rows = ahead ? withAhead : statusFilter ? all.filter((l) => l.status === statusFilter) : all;
+  /** A view's address, the property kept. */
+  const hrefFor = (statut: string | null, bien: string | null = property?.id ?? null) => {
+    const q = new URLSearchParams();
+    if (statut) q.set("statut", statut);
+    if (bien) q.set("bien", bien);
+    const qs = q.toString();
+    return qs ? `/app/baux?${qs}` : "/app/baux";
+  };
+  const aheadWords = (a: LeaseAhead): string =>
+    a.kind === "ends" ? fmt(a.notice ? d.baux.aheadNotice : d.baux.aheadEnds, { date: formatDate(a.date, locale) }) : a.kind === "indexation_now" ? d.baux.aheadIndexNow : fmt(d.baux.aheadIndexFrom, { date: formatDate(a.date, locale) });
 
   const occupied = new Set(
     LEASES.filter((l) => l.status === "active" || l.status === "notice").map((l) => l.unitId),
@@ -40,6 +61,7 @@ export default async function BauxPage({
     { slug: "actifs", label: d.baux.cardActive, value: all.filter((l) => l.status === "active").length },
     { slug: "preavis", label: d.baux.cardNotice, value: all.filter((l) => l.status === "notice").length },
     { slug: "brouillons", label: d.baux.cardDraft, value: all.filter((l) => l.status === "draft").length },
+    { slug: AHEAD_PARAM, label: d.baux.cardAhead, value: withAhead.length },
   ];
 
   return (
@@ -52,7 +74,7 @@ export default async function BauxPage({
         {cards.map((c) => (
           <ChipLink
             key={c.label}
-            href={c.slug ? `/app/baux?statut=${c.slug}` : "/app/baux"}
+            href={hrefFor(c.slug ?? null)}
             active={(params.statut ?? "") === (c.slug ?? "")}
             count={c.value}
           >
@@ -64,6 +86,20 @@ export default async function BauxPage({
           {d.baux.cardVacant}
         </ChipLink>
       </div>
+      {(PROPERTIES.length > 1 || property) && (
+        <div className="mb-5 flex flex-wrap items-center gap-3">
+          <QuerySelect
+            label={d.finance.propertyAria}
+            value={property?.id ?? ""}
+            options={[{ value: "", label: d.finance.allProperties, href: hrefFor(params.statut ?? null, null) }, ...PROPERTIES.map((p) => ({ value: p.id, label: p.name, href: hrefFor(params.statut ?? null, p.id) }))]}
+          />
+          {property && (
+            <Link href={`/app/biens/${encodeURIComponent(property.id)}?onglet=location`} className="inline-flex min-h-10 items-center rounded-xl px-2 text-sm font-semibold text-brand-700 hover:underline max-sm:min-h-11">
+              {d.loyers.actUnit}
+            </Link>
+          )}
+        </div>
+      )}
 
       {all.length === 0 ? (
         // No lease at all: say so, and where one starts. The reset link below is for a filter that matched nothing.
@@ -96,10 +132,10 @@ export default async function BauxPage({
                   <th className="px-4 py-2.5 font-semibold">{d.baux.colUnit}</th>
                   <th className="px-3 py-2.5 font-semibold">{d.baux.colType}</th>
                   <th className="px-3 py-2.5 text-right font-semibold">{d.baux.colRent}</th>
-                  <th className="px-3 py-2.5 text-right font-semibold">{d.baux.colCharges}</th>
                   <th className="px-3 py-2.5 text-right font-semibold">{d.baux.colStart}</th>
                   <th className="px-3 py-2.5 text-right font-semibold">{d.baux.colDeposit}</th>
                   <th className="px-3 py-2.5 text-right font-semibold">{d.baux.colOwed}</th>
+                  <th className="px-3 py-2.5 text-right font-semibold">{d.baux.colAhead}</th>
                   <th className="px-4 py-2.5 text-right font-semibold">{d.baux.colStatus}</th>
                 </tr>
               </thead>
@@ -121,8 +157,10 @@ export default async function BauxPage({
                       <td className="px-3 py-3" data-label={d.baux.colType}>
                         <MetaBadge meta={typeMeta[l.type]} />
                       </td>
-                      <td className="px-3 py-3 text-right tabular-nums text-ink" data-label={d.baux.colRent}>{euros(l.rentCents, locale)}</td>
-                      <td className="px-3 py-3 text-right tabular-nums text-ink-soft" data-label={d.baux.colCharges}>{euros(l.chargesCents, locale)}</td>
+                      <td className="px-3 py-3 text-right tabular-nums text-ink" data-label={d.baux.colRent}>
+                        {euros(l.rentCents, locale)}
+                        {l.chargesCents > 0 && <span className="block text-xs text-ink-soft">{fmt(d.baux.withCharges, { amount: euros(l.chargesCents, locale) })}</span>}
+                      </td>
                       <td className="px-3 py-3 text-right tabular-nums text-ink-soft" data-label={d.baux.colStart}>{formatDate(l.startDate, locale)}</td>
                       <td className="px-3 py-3 text-right tabular-nums text-ink-soft" data-label={d.baux.colDeposit}>
                         {l.depositMonths} {d.common.months}
@@ -135,6 +173,19 @@ export default async function BauxPage({
                         ) : (
                           <span className="text-ink-soft">{d.common.none}</span>
                         )}
+                      </td>
+                      <td className="px-3 py-3 text-right" data-label={d.baux.colAhead}>
+                        {(() => {
+                          const a = aheadOf.get(l.id);
+                          if (!a) return <span className="text-ink-soft">{d.common.none}</span>;
+                          // The end opens the lease (its departure is there); an indexation opens the lease's own section.
+                          const href = a.kind === "ends" ? `/app/baux/${l.id}` : `/app/baux/${l.id}?onglet=indexation`;
+                          return (
+                            <Link href={href} className={"text-xs font-semibold hover:underline " + (a.kind === "indexation_now" ? "text-amber-800" : "text-ink")} data-ahead={a.kind}>
+                              {aheadWords(a)}
+                            </Link>
+                          );
+                        })()}
                       </td>
                       <td className="px-4 py-3 text-right" data-label={d.baux.colStatus}>
                         <MetaBadge meta={statusMeta[l.status]} />

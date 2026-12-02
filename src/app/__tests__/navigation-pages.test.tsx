@@ -6,7 +6,7 @@ import { fmt } from "@/lib/i18n/config";
 import { buildEmptyData, orgFromWorkspace } from "@/lib/demo/data-empty";
 import type { DemoData } from "@/lib/demo";
 import { todayISO } from "@/lib/clock";
-import { euros, formatMonth } from "@/lib/types";
+import { euros, formatDate, formatMonth } from "@/lib/types";
 import * as cabinet from "@/lib/demo/data";
 
 /**
@@ -461,5 +461,80 @@ describe("Interventions at both levels", () => {
     expect(html).not.toContain("Plus d'eau chaude");
     expect(html).toContain(fr.interventions.add);
     expect(hrefs(html)).toContain("/app/interventions?bien=prop-1");
+  });
+});
+
+describe("Baux across the portfolio", () => {
+  /** Two properties: the house's lease may be indexed now; the studio's ends on a notice in two months. */
+  const twoLeases = (): DemoData => {
+    const base = account();
+    const [y, m] = month.split("-").map(Number);
+    const end = `${m + 2 > 12 ? y + 1 : y}-${String(((m + 1) % 12) + 1).padStart(2, "0")}-15`;
+    const house = { ...lease, capitalComponents: [{ year: 2019, amount: 100_000_000, kind: "construction" as const }] };
+    const studio = { ...lease, id: "lease-2", seq: 2, unitId: "unit-2", status: "notice" as const, endDate: end };
+    return {
+      ...base,
+      PROPERTIES: [...base.PROPERTIES, { ...property, id: "prop-2", name: "Studio Gare" }],
+      UNITS: [...base.UNITS, { id: "unit-2", propertyId: "prop-2", label: "Studio", kind: "dwelling", floor: "", areaSqm: 30, rooms: 1, furnished: false, photoUrl: null }],
+      LEASES: [house, studio],
+      leaseById: (id: string) => [house, studio].find((l) => l.id === id)!,
+      leaseUnitLabel: (l: { id: string }) => (l.id === "lease-2" ? "Studio · Studio Gare" : "Maison · Maison Schmit"),
+    };
+  };
+  const render = async (params: Record<string, string> = {}) => {
+    const { default: Page } = await import("@/app/app/baux/page");
+    return text(renderToString(await Page({ searchParams: Promise.resolve(params) })));
+  };
+
+  it("says what comes next on each lease, and lists them nearest first in its own view", async () => {
+    data = twoLeases();
+    const html = await render();
+    expect(html).toContain(fr.baux.aheadIndexNow);
+    expect(html).toContain('data-ahead="ends"');
+    expect(hrefs(html)).toContain("/app/baux/lease-1?onglet=indexation");
+    const view = await render({ statut: "avenir" });
+    expect(view.indexOf('data-ahead="indexation_now"')).toBeLessThan(view.indexOf('data-ahead="ends"'));
+  });
+
+  it("narrows to one property, keeps the view, and leads back to the property", async () => {
+    data = twoLeases();
+    const html = await render({ bien: "prop-2", statut: "avenir" });
+    expect(html).toContain('data-ahead="ends"');
+    expect(html).not.toContain('data-ahead="indexation_now"');
+    expect(hrefs(html)).toContain("/app/biens/prop-2?onglet=location");
+    // The status chips keep the property.
+    expect(hrefs(html)).toContain("/app/baux?statut=actifs&bien=prop-2");
+  });
+});
+
+describe("A tenancy at both levels", () => {
+  it("the property's Location tab opens each of the lease's sections in Baux", async () => {
+    const { default: Sheet } = await import("@/app/app/biens/[id]/page");
+    const html = text(renderToString(await Sheet({ params: Promise.resolve({ id: "prop-1" }), searchParams: Promise.resolve({ onglet: "location" }) })));
+    expect(hrefs(html)).toContain("/app/baux/lease-1");
+    expect(hrefs(html)).toContain("/app/baux/lease-1?onglet=garantie");
+    expect(hrefs(html)).toContain("/app/baux/lease-1?onglet=edl");
+    expect(html).toContain(fr.bien.openRental);
+  });
+});
+
+describe("Échéances légales by property", () => {
+  it("narrows the calendar to one property, and the property's Technique tab leads there", async () => {
+    const base = account();
+    data = { ...base, PROPERTIES: [{ ...property, cpeIssuedOn: "2020-03-01" }, { ...property, id: "prop-2", name: "Studio Gare", cpeIssuedOn: "2021-05-01" }] };
+    const { default: Page } = await import("@/app/app/conformite/page");
+    const all = text(renderToString(await Page({ searchParams: Promise.resolve({}) })));
+    const one = text(renderToString(await Page({ searchParams: Promise.resolve({ bien: "prop-2" }) })));
+    // Each certificate expires ten years on (the validity is a legal parameter): two dates on the whole calendar, one on the narrowed one.
+    const studio = formatDate("2031-05-01", "fr");
+    const house = formatDate("2030-03-01", "fr");
+    expect(all).toContain(studio);
+    expect(all).toContain(house);
+    expect(one).toContain(studio);
+    expect(one).not.toContain(house);
+    expect(hrefs(one)).toContain("/app/biens/prop-2?onglet=technique");
+    const { default: Sheet } = await import("@/app/app/biens/[id]/page");
+    const technique = text(renderToString(await Sheet({ params: Promise.resolve({ id: "prop-1" }), searchParams: Promise.resolve({ onglet: "technique" }) })));
+    expect(hrefs(technique)).toContain("/app/conformite?bien=prop-1");
   });
 });

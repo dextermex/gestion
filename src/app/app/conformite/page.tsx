@@ -1,4 +1,6 @@
+import Link from "next/link";
 import { Badge, PageHeader, EmptyState } from "@/components/pro/ui";
+import QuerySelect from "@/components/gestion/QuerySelect";
 import { MetaBadge, Panel } from "@/components/gestion/bits";
 import { getDemo } from "@/lib/demo";
 import { deadlineStatusMeta, formatDate, formatNumber } from "@/lib/types";
@@ -58,7 +60,8 @@ function deadlineBasis(d: Dict, dl: Deadline, today: string): string {
   return basis;
 }
 
-export default async function ConformitePage() {
+export default async function ConformitePage({ searchParams }: { searchParams: Promise<{ bien?: string }> }) {
+  const params = await searchParams;
   const { locale, d } = await getI18n();
   const demo = await getDemo();
 
@@ -74,7 +77,8 @@ export default async function ConformitePage() {
   const statusMeta = deadlineStatusMeta(d);
 
   // The calendar is GENERATED from data — every deadline is an engine output.
-  const deadlines: Array<{ dl: Deadline; what?: string; done?: string | null }> = [
+  // Each deadline knows its property (none for the workspace's own licences), so the list narrows to one (`?bien=`).
+  const deadlines: Array<{ dl: Deadline; what?: string; done?: string | null; propertyId?: string | null }> = [
     ...(ORG.piInsuranceExpiry
       ? [
           {
@@ -91,12 +95,14 @@ export default async function ConformitePage() {
           },
         ]
       : []),
-    ...PROPERTIES.filter((p) => p.cpeIssuedOn).map((p) => ({ dl: cpeExpiryDeadline(p.name, p.cpeIssuedOn) })),
+    ...PROPERTIES.filter((p) => p.cpeIssuedOn).map((p) => ({ dl: cpeExpiryDeadline(p.name, p.cpeIssuedOn), propertyId: p.id })),
     ...PROPERTIES.filter((p) => p.syndicMandateStart).map((p) => ({
       dl: syndicMandateDeadline(`${p.name} · ${p.syndicName}`, p.syndicMandateStart!),
+      propertyId: p.id,
     })),
     ...PROPERTIES.filter((p) => p.nextAgDate).map((p) => ({
       dl: agConvocationDeadline(p.name, p.nextAgDate!, false),
+      propertyId: p.id,
     })),
     // Two sample events (a tenant arrival, a defect window) exist only in
     // the demonstration cabinets; a real account generates these from its
@@ -108,19 +114,22 @@ export default async function ConformitePage() {
               `${demo.contactById("c-weber").name} (${demo.unitById("u-b-2a").label})`,
               "2026-08-18",
             ),
+            propertyId: demo.unitById("u-b-2a").propertyId,
           },
         ]
       : []),
     ...(demo.PROPERTIES.some((p) => p.id === "p-bertrange")
-      ? [{ dl: defectWindowEnd(demo.propertyById("p-bertrange").name, "2026-12-01") }]
+      ? [{ dl: defectWindowEnd(demo.propertyById("p-bertrange").name, "2026-12-01"), propertyId: "p-bertrange" }]
       : []),
   ];
 
+  const property = PROPERTIES.find((p) => p.id === params.bien) ?? null;
   const sorted = deadlines
+    .filter((x) => property === null || x.propertyId === property.id)
     .map((x) => ({ ...x, status: deadlineStatus(x.dl, TODAY, x.done) }))
     .sort((a, b) => (a.dl.dueAt < b.dl.dueAt ? -1 : 1));
 
-  const vacantUnits = UNITS.filter((u) => u.vacantSince).map((u) => ({
+  const vacantUnits = UNITS.filter((u) => u.vacantSince && (property === null || u.propertyId === property.id)).map((u) => ({
     unit: u,
     clock: vacancyClock(u.label, u.vacantSince!, TODAY),
   }));
@@ -132,6 +141,21 @@ export default async function ConformitePage() {
       <PageHeader title={d.conformite.title} subtitle={d.conformite.subtitle} />
 
       <div className="mx-auto max-w-3xl">
+          {(PROPERTIES.length > 1 || property) && (
+            <div className="mb-5 flex flex-wrap items-center gap-3">
+              <QuerySelect
+                label={d.finance.propertyAria}
+                value={property?.id ?? ""}
+                options={[{ value: "", label: d.finance.allProperties, href: "/app/conformite" }, ...PROPERTIES.map((p) => ({ value: p.id, label: p.name, href: `/app/conformite?bien=${encodeURIComponent(p.id)}` }))]}
+              />
+              {/* Narrowed to one property: the way back to it, where its certificate, its syndic and its insurance are. */}
+              {property && (
+                <Link href={`/app/biens/${encodeURIComponent(property.id)}?onglet=technique`} className="inline-flex min-h-10 items-center rounded-xl px-2 text-sm font-semibold text-brand-700 hover:underline max-sm:min-h-11">
+                  {d.loyers.actUnit}
+                </Link>
+              )}
+            </div>
+          )}
           <Panel title={d.conformite.calendarTitle}>
             {sorted.length === 0 && <p className="text-sm text-ink-soft">{d.conformite.calendarEmpty}</p>}
             <ul className="divide-y divide-sand-100">

@@ -545,6 +545,17 @@ export function PropertyFinances({ card, demo, d, locale, real, base }: { card: 
   );
 }
 
+/** A summary's way to its full section of the lease, in Baux. */
+function SectionLink({ href, label }: { href: string; label: string }) {
+  return (
+    <p className="mt-3 text-sm">
+      <Link href={href} className="font-semibold text-brand-700 hover:underline max-sm:inline-flex max-sm:min-h-10 max-sm:items-center">
+        {label}
+      </Link>
+    </p>
+  );
+}
+
 export function Rental({
   card,
   demo,
@@ -703,6 +714,7 @@ export function Rental({
                 ) : (
                   <p className="text-sm text-ink-soft">{d.bien.noDeposit}</p>
                 )}
+                <SectionLink href={`/app/baux/${lease.id}?onglet=garantie`} label={d.bien.openRental} />
               </CollapsiblePanel>
 
               <CollapsiblePanel title={d.hubs.indexation}>
@@ -719,7 +731,7 @@ export function Rental({
                         })}
                       </p>
                       <Link
-                        href="/app/indexation"
+                        href={`/app/baux/${lease.id}?onglet=indexation`}
                         className="mt-2 inline-block text-sm font-semibold text-brand-700 hover:underline"
                       >
                         {d.bien.indexationReview}
@@ -737,6 +749,7 @@ export function Rental({
                 ) : (
                   <p className="text-sm text-ink-soft">{d.bien.indexationNone}</p>
                 )}
+                {!proposal?.allowed && <SectionLink href={`/app/baux/${lease.id}?onglet=indexation`} label={d.bien.openRental} />}
               </CollapsiblePanel>
 
               <CollapsiblePanel title={d.hubs.edl}>
@@ -758,6 +771,7 @@ export function Rental({
                     ))}
                   </ul>
                 )}
+                <SectionLink href={`/app/baux/${lease.id}?onglet=edl`} label={d.bien.openRental} />
               </CollapsiblePanel>
 
               {policies.length > 0 && (
@@ -812,7 +826,15 @@ export function Technical({
 
   return (
     <div className="grid grid-cols-1 gap-5 lg:grid-cols-2">
-      <Panel title={d.bien.energyTitle}>
+      <Panel
+        title={d.bien.energyTitle}
+        action={
+          // Every legal date of this property (certificate, syndic, assemblies, declarations) in one calendar, narrowed to it.
+          <Link href={`/app/conformite?bien=${encodeURIComponent(p.id)}`} className="text-sm font-semibold text-brand-700 hover:underline max-sm:inline-flex max-sm:min-h-10 max-sm:items-center">
+            {d.bien.seeDeadlines}
+          </Link>
+        }
+      >
         <Rows
           items={[
             {

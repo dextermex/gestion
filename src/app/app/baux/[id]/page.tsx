@@ -250,6 +250,13 @@ export default async function BailDetailPage({
         }`}
         actions={
           <div className="flex flex-wrap items-center gap-2">
+            {/* The property's own Location tab: the tenancy in its simple form, beside everything else of the property. */}
+            <Link
+              href={`/app/biens/${encodeURIComponent(property.id)}?onglet=location&lot=${encodeURIComponent(unit.id)}`}
+              className="inline-flex min-h-9 items-center rounded-xl px-2 text-sm font-semibold text-brand-700 hover:underline max-sm:min-h-11"
+            >
+              {d.loyers.actUnit}
+            </Link>
             <MetaBadge meta={leaseTypeMeta(d)[l.type]} />
             <MetaBadge meta={leaseStatusMeta(d)[l.status]} />
             {(l.status === "active" || l.status === "notice") && (
