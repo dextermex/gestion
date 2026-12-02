@@ -95,13 +95,14 @@ export default async function BienDetailPage({
 
       {/* The hero: the photograph, the name, and the four facts that decide
           whether this property needs attention today. */}
-      {/* On a phone the cover leads as a wide strip (the photograph, or the drawn house when
-          there is none), then the name, the address, one full-width Modifier and the four
-          figures (e2e/tests/property-phone.spec.ts). The title row dissolves into the column
+      {/* On a phone the facts come first: name, address, one full-width Modifier, then the
+          four figures, what is owed leading them; the photograph follows as a wide strip, and
+          the drawn house of a property without one is not shown there at all
+          (e2e/tests/property-phone.spec.ts). The title row dissolves into the column
           (`contents`) so its two children can take their places; above `sm` the layout is
           the one declared. */}
       <div className="mb-5 grid grid-cols-1 gap-5 lg:grid-cols-[minmax(0,22rem)_1fr]">
-        <div className="aspect-[4/3] w-full overflow-hidden rounded-2xl max-sm:aspect-[16/9]" data-cover>
+        <div className={`aspect-[4/3] w-full overflow-hidden rounded-2xl max-sm:order-last max-sm:aspect-[16/9] ${p.photoUrl ? "" : "max-sm:hidden"}`} data-cover>
           <PropertyPhoto
             url={p.photoUrl}
             kind={card.kind}

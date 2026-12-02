@@ -1152,6 +1152,7 @@ export function HeroStat({
   value,
   sub,
   tone = "plain",
+  className = "",
 }: {
   icon: "user" | "euro" | "calendar" | "clock" | "alert";
   label: string;
@@ -1159,10 +1160,11 @@ export function HeroStat({
   sub?: string;
   /** `late` for money behind: the label and the figure take the warning tone, the tile stays a tile. */
   tone?: "plain" | "late";
+  className?: string;
 }) {
   const late = tone === "late";
   return (
-    <Card className="p-3.5">
+    <Card className={`p-3.5 ${className}`}>
       <p className={"flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-wide " + (late ? "text-red-700" : "text-ink-soft")}>
         <Icon name={icon} size={13} />
         {label}
@@ -1181,13 +1183,15 @@ export function HeroStat({
  */
 export function OwedStat({ line, d, locale }: { line: UnitLine; d: Dict; locale: Locale }) {
   const text = standingText(line.standing, d, locale);
-  if (text.behind) return <HeroStat icon="alert" label={d.bien.owed} value={text.amount} sub={text.short} tone="late" />;
+  // On a phone what is owed is the first figure, above the fold (the others follow in their order).
+  if (text.behind) return <HeroStat icon="alert" label={d.bien.owed} value={text.amount} sub={text.short} tone="late" className="max-sm:order-first" />;
   return (
     <HeroStat
       icon="calendar"
       label={d.bien.thisMonth}
       value={line.status ? rentStatusMeta(d)[line.status].label : d.common.none}
       sub={line.standing ? text.short : undefined}
+      className="max-sm:order-first"
     />
   );
 }

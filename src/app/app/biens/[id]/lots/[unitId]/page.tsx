@@ -98,9 +98,9 @@ export default async function LotPage({
         <span className="text-ink">{unit.label}</span>
       </div>
 
-      {/* On a phone: the cover first as a wide strip (the photograph, or the drawn house), then the facts, one full-width Modifier and the figures (e2e/tests/property-phone.spec.ts). */}
+      {/* On a phone: the facts first, one full-width Modifier, the figures with what is owed leading, then the photograph as a wide strip when there is one (e2e/tests/property-phone.spec.ts). */}
       <div className="mb-5 grid grid-cols-1 gap-5 lg:grid-cols-[minmax(0,22rem)_1fr]">
-        <div className="aspect-[4/3] w-full overflow-hidden rounded-2xl max-sm:aspect-[16/9]" data-cover>
+        <div className={`aspect-[4/3] w-full overflow-hidden rounded-2xl max-sm:order-last max-sm:aspect-[16/9] ${(unit.photoUrl ?? p.photoUrl) ? "" : "max-sm:hidden"}`} data-cover>
           <PropertyPhoto
             url={unit.photoUrl ?? p.photoUrl}
             kind={unit.kind === "commercial" || unit.kind === "office" ? "commercial" : "apartment"}

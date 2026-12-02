@@ -78,9 +78,9 @@ export function lotViews(card: PropertyCard, demo: DemoData, d: Dict, locale: Lo
   });
 }
 
-function KpiTile({ icon, value, label, tone = "brand" }: { icon: React.ReactNode; value: string; label: string; tone?: "brand" | "bad" }) {
+function KpiTile({ icon, value, label, tone = "brand", className = "" }: { icon: React.ReactNode; value: string; label: string; tone?: "brand" | "bad"; className?: string }) {
   return (
-    <Card className="flex items-center gap-3 p-3.5">
+    <Card className={`flex items-center gap-3 p-3.5 ${className}`}>
       <span className={"flex h-9 w-9 shrink-0 items-center justify-center rounded-xl " + (tone === "bad" ? "bg-red-100 text-red-700" : "bg-brand-50 text-brand-700")}>{icon}</span>
       <div className="min-w-0">
         <p className="truncate font-display text-lg font-bold tabular-nums leading-tight text-ink">{value}</p>
@@ -123,9 +123,9 @@ export default function BuildingSheet({
         <BackLink href="/app/biens" label={d.biens.backToList} backLabel={d.common.back} />
       </div>
 
-      {/* On a phone: the cover first as a wide strip (the photograph, or the drawn house), then the facts, one full-width Modifier and the figures (e2e/tests/property-phone.spec.ts). */}
+      {/* On a phone: the facts first, one full-width Modifier, the figures with what is owed leading, then the photograph as a wide strip when there is one (e2e/tests/property-phone.spec.ts). */}
       <div className="mb-5 grid grid-cols-1 gap-5 lg:grid-cols-[minmax(0,22rem)_1fr]">
-        <div className="relative aspect-[4/3] w-full overflow-hidden rounded-2xl max-sm:aspect-[16/9]" data-cover>
+        <div className={`relative aspect-[4/3] w-full overflow-hidden rounded-2xl max-sm:order-last max-sm:aspect-[16/9] ${p.photoUrl ? "" : "max-sm:hidden"}`} data-cover>
           <PropertyPhoto url={p.photoUrl} kind="building" alt={fmt(d.biens.photoAlt, { property: p.name })} rounded="rounded-2xl" />
           {p.photoUrl && <PhotoViewer url={p.photoUrl} title={p.name} label={d.bien.viewPhotos} closeLabel={d.common.close} />}
         </div>
@@ -161,9 +161,10 @@ export default function BuildingSheet({
                 value={eurosTight(card.owed.overdueCents, locale)}
                 label={plural(locale, card.owed.tenanciesBehind, d.bien.kpiOwedOne, d.bien.kpiOwedMany)}
                 tone="bad"
+                className="max-sm:order-first"
               />
             ) : (
-              <KpiTile icon={<Icon name="alert" size={18} />} value={String(stats.late)} label={plural(locale, stats.late, d.bien.kpiLateOne, d.bien.kpiLateMany)} tone={stats.late > 0 ? "bad" : "brand"} />
+              <KpiTile icon={<Icon name="alert" size={18} />} value={String(stats.late)} label={plural(locale, stats.late, d.bien.kpiLateOne, d.bien.kpiLateMany)} tone={stats.late > 0 ? "bad" : "brand"} className="max-sm:order-first" />
             )}
           </div>
         </div>
