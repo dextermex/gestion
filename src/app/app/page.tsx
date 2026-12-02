@@ -34,7 +34,8 @@ export default async function DashboardPage({ searchParams }: { searchParams: Pr
   // showcase record that no longer exists.
   if (demo.UNITS.length === 0)
     return <div>
-      <PageHeader title={d.nav.home} subtitle={d.biens.subtitle} />
+      {/* The greeting of the full Accueil, not the Biens page's description. */}
+      <PageHeader title={d.nav.home} subtitle={fmt(d.dash.greeting, { name: (identity?.displayName ?? demo.ORG.managerName ?? "").split(" ")[0] || demo.ORG.shortName })} />
       <div className="crm-welcome"><GlassHouse /><EmptyState icon="properties" title={d.biens.emptyFirstTitle} body={d.biens.emptyFirstBody}
         action={<Link href="/app/biens/nouveau" className="ui-button inline-flex items-center gap-2 rounded-full bg-brand-700 px-5 py-3 text-sm font-semibold text-white hover:bg-brand-800"><Icon name="plus" size={16} />{d.biens.addProperty}</Link>} /></div>
     </div>;

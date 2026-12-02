@@ -67,7 +67,7 @@ export default async function ConformitePage() {
   if (demo.PROPERTIES.length === 0)
     return (
       <div>
-        <EmptyState title={fmt(d.common.emptyTitle, { section: d.nav.compliance })} body={d.common.emptyBody} />
+        <EmptyState title={fmt(d.common.emptyTitle, { section: d.conformite.title })} body={d.common.emptyBody} />
       </div>
     );
   const { ORG, PROPERTIES, TODAY, UNITS } = demo;

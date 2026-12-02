@@ -368,6 +368,9 @@ describe("A property's Finances tab", () => {
     expect(hrefs(overview)).toContain("/app/biens/prop-1?onglet=finances");
     // The payments on the overview lead to the property's own Location tab, not to the portfolio's list.
     expect(hrefs(overview)).not.toContain("/app/loyers");
+    // The tenants are written to from their block: the tenancy's conversation, started on the first word.
+    expect(hrefs(overview)).toContain(`/app/messages?fil=${encodeURIComponent("lease:lease-1")}`);
+    expect(overview).toContain(fr.loyers.actWrite);
   });
 });
 
@@ -398,5 +401,65 @@ describe("What a tenancy owes, where the tenancy is listed", () => {
     expect(text(renderToString(await Baux({ searchParams: Promise.resolve({}) })))).not.toContain("data-owed");
     const { default: Contact } = await import("@/app/app/contacts/[id]/page");
     expect(text(renderToString(await Contact({ params: Promise.resolve({ id: "c-tenant" }) })))).not.toContain("data-owed");
+  });
+});
+
+describe("Interventions at both levels", () => {
+  type Ticket = DemoData["TICKETS"][number];
+  const ticket = (over: Partial<Ticket>): Ticket => ({
+    id: "t-x", ref: "INT-X", unitId: "unit-1", unitLabel: "Maison · Maison Schmit", leaseId: "lease-1", source: "manager", category: "heating", severity: "routine", status: "new",
+    title: "Chaudière", description: null, createdAt: `${today}T08:00:00.000Z`, updatedAt: `${today}T08:00:00.000Z`, closedAt: null, slaDueAt: null, conversationId: null, interventionId: null, attachments: [], workOrder: null,
+    ...over,
+  });
+  /** Two properties: a house with a routine job, a tenant's request and a closed job; a studio with an urgent one that has a cost. */
+  const withTickets = (): DemoData => {
+    const base = account();
+    return {
+      ...base,
+      PROPERTIES: [...base.PROPERTIES, { ...property, id: "prop-2", name: "Studio Gare" }],
+      UNITS: [...base.UNITS, { id: "unit-2", propertyId: "prop-2", label: "Studio", kind: "dwelling", floor: "", areaSqm: 30, rooms: 1, furnished: false, photoUrl: null }],
+      TICKETS: [
+        ticket({ id: "t-routine", title: "Joint de douche" }),
+        ticket({ id: "t-closed", title: "Volet réparé", status: "closed", closedAt: `${today}T09:00:00.000Z` }),
+        ticket({ id: "t-request", title: "Fuite sous l'évier", source: "tenant" }),
+        ticket({ id: "t-urgent", unitId: "unit-2", unitLabel: "Studio · Studio Gare", title: "Plus d'eau chaude", severity: "urgent", workOrder: { id: "wo-1", status: "scheduled", artisanContactId: null, scheduledAt: null, amountCents: 48000, vatCents: 0 } }),
+      ] as DemoData["TICKETS"],
+    };
+  };
+  const section = async (params: Record<string, string> = {}) => {
+    const { default: Page } = await import("@/app/app/interventions/page");
+    return text(renderToString(await Page({ searchParams: Promise.resolve(params) })));
+  };
+
+  it("lists the most pressing first, with its cost, the requests to decide above, and a way to add one", async () => {
+    data = withTickets();
+    const html = await section();
+    expect(html).toContain(fr.interventions.add);
+    expect(html.indexOf("Plus d'eau chaude")).toBeLessThan(html.indexOf("Joint de douche"));
+    expect(html.indexOf("Joint de douche")).toBeLessThan(html.indexOf("Volet réparé"));
+    expect(html).toContain(euros(48000, "fr"));
+    // The tenant's request waits for a decision: it opens in its conversation, and is not a row of the table.
+    expect(html).toContain(fr.interventions.requestsTitle);
+    expect(hrefs(html)).toContain("/app/messages?demande=t-request");
+    expect(html).not.toContain('data-intervention-open="t-request"');
+  });
+
+  it("narrows to one property and leads back to it", async () => {
+    data = withTickets();
+    const html = await section({ bien: "prop-2" });
+    expect(html).toContain("Plus d'eau chaude");
+    expect(html).not.toContain("Joint de douche");
+    expect(html).not.toContain("Fuite sous l'évier");
+    expect(hrefs(html)).toContain("/app/biens/prop-2?onglet=interventions");
+  });
+
+  it("on a property's tab: its own interventions, a way to add one there, and the section narrowed to it", async () => {
+    data = withTickets();
+    const { default: Page } = await import("@/app/app/biens/[id]/page");
+    const html = text(renderToString(await Page({ params: Promise.resolve({ id: "prop-1" }), searchParams: Promise.resolve({ onglet: "interventions" }) })));
+    expect(html).toContain("Joint de douche");
+    expect(html).not.toContain("Plus d'eau chaude");
+    expect(html).toContain(fr.interventions.add);
+    expect(hrefs(html)).toContain("/app/interventions?bien=prop-1");
   });
 });

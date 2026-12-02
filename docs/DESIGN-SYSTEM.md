@@ -63,9 +63,13 @@ Dialogs trap focus among visible enabled controls and restore focus on dismissal
 
 ## Navigation and data
 
-The 248px floating manager sidebar opens Portfolio, Relations and Finances by
-default; every section header toggles its entire group. On a phone use the existing
-keyboard-contained drawer. Tenant desktop navigation has icons and labels; mobile
+The 248px floating manager sidebar is read by frequency (`destinations()` in
+`Shell.tsx`): Accueil; "Au quotidien" (Loyers, Messages, Interventions, Banque);
+"Patrimoine" (Biens, Baux, Contacts, Documents); "Plus" (Finances, Obligations légales,
+Investir, Paramètres, each folding its pages). Every page of the space has an entry
+(`src/components/__tests__/menu.test.ts`), and each entry opens a page titled as the
+menu names it. A section heading is text, never a control; a group's row toggles the
+whole group. On a phone use the existing keyboard-contained drawer. Tenant desktop navigation has icons and labels; mobile
 uses a floating bottom bar with 12px side gutters and 8px/safe-area bottom clearance.
 
 "Back" returns to the page the person came from. The space keeps the trail of pages

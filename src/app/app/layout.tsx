@@ -188,6 +188,8 @@ export default async function AppLayout({ children }: { children: React.ReactNod
     unitOptions: demo.UNITS.map((u) => ({
       id: u.id,
       label: `${u.label} \u00b7 ${demo.propertyById(u.propertyId).name}`,
+      // A sheet opened from a property lists that property's lots only.
+      propertyId: u.propertyId,
     })),
     // Where a payment is recorded: the tenancies in force, and those that
     // ended still owing (a former tenant pays late). Never a dossier in

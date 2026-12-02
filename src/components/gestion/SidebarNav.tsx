@@ -1,6 +1,6 @@
 "use client";
 
-import { useId } from "react";
+import { Fragment, useId } from "react";
 import Link from "next/link";
 import { Icon, type IconName } from "@/components/pro/icons";
 
@@ -9,11 +9,13 @@ type Item = {
   label: string;
   icon: IconName;
   badge?: number;
+  /** A heading for the run of items this one opens: text, never a control. */
+  section?: string;
   children?: Array<{ href: string; label: string; badge?: number }>;
   also?: string[];
 };
 
-/** A group is a disclosure button. Only destinations are links. */
+/** A group is a disclosure button. Only destinations are links; a section's heading is text. */
 export default function SidebarNav({ items, pathname, expanded, onToggle, onNavigate }: {
   items: Item[];
   pathname: string;
@@ -36,7 +38,9 @@ export default function SidebarNav({ items, pathname, expanded, onToggle, onNavi
         {!!item.badge && !open && <span className="crm-nav-count">{item.badge}</span>}
         {item.children && <Icon name="chevron-down" size={14} className={`crm-disclosure ${open ? "" : "-rotate-90"}`} />}
       </>;
-      return <li key={item.href} className="crm-nav-group">
+      return <Fragment key={item.href}>
+      {item.section && <li role="presentation" className="crm-nav-section">{item.section}</li>}
+      <li className="crm-nav-group">
         {item.children ? <>
           <button type="button" className={`crm-nav-parent ${active ? "is-active-group" : ""}`}
             aria-expanded={open} aria-controls={`${id}-${index}`} onClick={() => onToggle(item.href)}>
@@ -51,7 +55,8 @@ export default function SidebarNav({ items, pathname, expanded, onToggle, onNavi
             </li>)}
           </ul>
         </> : <Link href={item.href} className="crm-nav-parent" aria-current={active ? "page" : undefined} onClick={() => onNavigate?.(item.href)}>{content}</Link>}
-      </li>;
+      </li>
+      </Fragment>;
     })}
   </ul>;
 }

@@ -144,9 +144,16 @@ describe("operations screens on a real account", () => {
     expect(technique).toContain(">2015<");
     expect(technique).toContain(fr.biens.type);
   });
+  it("A property's Documents tab lists its pieces and adds one there", async () => {
+    const { default: Page } = await import("@/app/app/biens/[id]/page");
+    const html = text(renderToString(await Page({ params: Promise.resolve({ id: "prop-1" }), searchParams: Promise.resolve({ onglet: "documents" }) })));
+    expect(html).toContain("Acte Maison Schmit.pdf");
+    expect(html).toContain(fr.documents.add);
+    expect(html).toContain('href="/app/documents"');
+  });
   it("Interventions opens the ticket's sheet", async () => {
     const { default: Page } = await import("@/app/app/interventions/page");
-    const html = text(renderToString(await Page()));
+    const html = text(renderToString(await Page({ searchParams: Promise.resolve({}) })));
     expect(html).toContain("Chaudière en panne");
     expect(html).toContain('data-intervention-open="t-1"');
   });

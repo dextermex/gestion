@@ -41,6 +41,10 @@ import { billDay, unpaidBills, yearResult } from "@/domain/finance/overview";
 import { isTicketClosed } from "@/lib/gestion/interventions";
 import BillRow from "@/components/gestion/BillRow";
 import BillUpload from "@/components/gestion/BillUpload";
+import HeroCreate from "@/components/gestion/HeroCreate";
+import DocumentUpload from "@/components/gestion/DocumentUpload";
+import { documentClassLabels } from "@/lib/documents/class-labels";
+import { recognitionConfigured } from "@/lib/documents/recognition";
 import { Rows as FlatRows, Section } from "@/components/gestion/Hero";
 
 /**
@@ -253,6 +257,14 @@ export function Overview({
   const tenants = single?.lease
     ? single.lease.tenantContactIds.map((id) => demo.contactById(id)).filter((c) => c !== undefined)
     : [];
+  // The tenancy's conversation: the thread when one was started, else a first word to it while the tenancy runs.
+  const lease = single?.lease;
+  const thread = lease ? demo.CONVERSATIONS.find((c) => c.scopeType === "lease" && c.scopeId === lease.id) : undefined;
+  const writeHref = thread
+    ? `/app/messages?fil=${encodeURIComponent(thread.id)}`
+    : lease && (lease.status === "active" || lease.status === "notice")
+      ? `/app/messages?fil=${encodeURIComponent(`lease:${lease.id}`)}`
+      : null;
   // What is still open on the property; the closed ones are in its Interventions tab.
   const open = ticketsFor(demo, card).filter((t) => !isTicketClosed(t.status));
   const tMeta = ticketStatusMeta(d);
@@ -351,12 +363,10 @@ export function Overview({
         <Panel
           title={tenants.length > 1 ? d.bien.currentTenants : d.bien.currentTenant}
           action={
-            tenants.length === 1 ? (
-              <Link
-                href={`/app/contacts/${tenants[0].id}`}
-                className="text-sm font-semibold text-brand-700 hover:underline max-sm:inline-flex max-sm:min-h-10 max-sm:items-center"
-              >
-                {d.bien.seeProfile}
+            // Their conversation, one tap away (the names open their profiles).
+            writeHref ? (
+              <Link href={writeHref} className="text-sm font-semibold text-brand-700 hover:underline max-sm:inline-flex max-sm:min-h-10 max-sm:items-center">
+                {tenants.length > 1 ? d.bien.writeTenants : d.loyers.actWrite}
               </Link>
             ) : undefined
           }
@@ -919,17 +929,33 @@ export function Interventions({
   const tickets = ticketsFor(demo, card);
   const sMeta = ticketStatusMeta(d);
   const vMeta = ticketSeverityMeta(d);
+  // Asked for here, an intervention is this property's: on this lot, or on one of the building's.
+  const lot = card.single?.unit.id;
+  const add = (
+    <HeroCreate
+      kind="ticket"
+      unitId={lot}
+      propertyId={card.property.id}
+      className="ui-button inline-flex min-h-11 items-center gap-2 rounded-full bg-brand-700 px-4 py-2 text-sm font-semibold text-white hover:bg-brand-800"
+    >
+      <Icon name="plus" size={16} />
+      {d.interventions.add}
+    </HeroCreate>
+  );
   if (tickets.length === 0) {
-    return <EmptyState icon="tasks" title={d.bien.noInterventionsTitle} body={d.bien.noInterventionsBody} />;
+    return <EmptyState icon="tasks" title={d.bien.noInterventionsTitle} body={d.bien.noInterventionsBody} action={add} />;
   }
   return (
     <Panel
       title={d.hubs.interventions}
       action={
-        // The list here is already this property's own: the link says it leaves for the whole workspace's.
-        <Link href="/app/interventions" className="text-sm font-semibold text-brand-700 hover:underline max-sm:inline-flex max-sm:min-h-10 max-sm:items-center">
-          {d.bien.allInterventions}
-        </Link>
+        <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
+          {/* The section, narrowed to this property: priorities, costs and deadlines across its lots. */}
+          <Link href={`/app/interventions?bien=${encodeURIComponent(card.property.id)}`} className="text-sm font-semibold text-brand-700 hover:underline max-sm:inline-flex max-sm:min-h-10 max-sm:items-center">
+            {d.bien.allInterventions}
+          </Link>
+          {add}
+        </div>
       }
     >
       <ul className="divide-y divide-sand-100">
@@ -955,18 +981,47 @@ export function Documents({
   demo,
   d,
   locale,
+  real = false,
 }: {
   card: PropertyCard;
   demo: DemoData;
   d: Dict;
   locale: Locale;
+  real?: boolean;
 }) {
   const docs = documentsFor(demo, card);
+  // Added here, a piece is this property's: a lot's goes on its tenancy in force (its tenants may then read it), the rest on the property.
+  const lease = card.scope === "lot" ? card.single?.lease : undefined;
+  const cls = documentClassLabels(d);
+  const add = (
+    <DocumentUpload
+      classes={Object.keys(cls).map((value) => ({ value, label: cls[value] }))}
+      properties={demo.PROPERTIES.map((p) => ({ id: p.id, label: p.name }))}
+      leases={demo.LEASES.filter((l) => l.status !== "draft").map((l) => ({ id: l.id, label: [demo.leaseUnitLabel(l), demo.leaseTenantNames(l).filter(Boolean).join(", ")].filter(Boolean).join(" · ") }))}
+      writable={real}
+      sampleNote={real ? null : fmt(d.shell.sampleBanner, { cabinet: demo.ORG.shortName })}
+      labels={{ ...d.documents, close: d.common.close }}
+      recognition={recognitionConfigured()}
+      locale={locale}
+      defaultRelated={lease ? `lease:${lease.id}` : `property:${card.property.id}`}
+    />
+  );
   if (docs.length === 0) {
-    return <EmptyState icon="documents" title={d.bien.noDocumentsTitle} body={d.bien.noDocumentsBody} />;
+    return <EmptyState icon="documents" title={d.bien.noDocumentsTitle} body={d.bien.noDocumentsBody} action={add} />;
   }
   return (
-    <Panel title={d.hubs.library}>
+    <Panel
+      title={d.hubs.library}
+      action={
+        <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
+          {/* The register: every piece of the workspace, searched and filed by class. */}
+          <Link href="/app/documents" className="text-sm font-semibold text-brand-700 hover:underline max-sm:inline-flex max-sm:min-h-10 max-sm:items-center">
+            {d.bien.allDocuments}
+          </Link>
+          {add}
+        </div>
+      }
+    >
       <ul className="divide-y divide-sand-100">
         {docs.map((doc) => (
           <li key={doc.id} className="flex flex-wrap items-center gap-x-3 gap-y-1.5 py-3 first:pt-0 last:pb-0">

@@ -48,7 +48,7 @@ export interface ShellData {
   userName: string;
   userEmail: string;
   badges: { review: number; unread: number };
-  unitOptions: Array<{ id: string; label: string }>;
+  unitOptions: Array<{ id: string; label: string; propertyId?: string }>;
   leaseOptions: Array<{ id: string; label: string }>;
   /** The quick "Bail" sheet: lots that can be let and have no lease in force, contacts recorded as tenants. */
   vacantUnitOptions: Array<{ id: string; label: string }>;
@@ -66,8 +66,8 @@ export interface ShellData {
    The sidebar names the main sections; each one folds its sub-sections
    directly underneath. The whole group row toggles disclosure; everyday
    sections are open on arrival, and the rail stays identical on every
-   screen. A section lights up for every path inside it, so /app/banque
-   highlights Finances and /app/baux/b-12 highlights Patrimoine. */
+   screen. A section lights up for every path inside it, so /app/baux/b-12
+   highlights Baux and /app/financement/simulateur highlights Investir. */
 
 type NavChild = { href: string; label: string; badge?: number };
 type NavItem = {
@@ -75,6 +75,8 @@ type NavItem = {
   label: string;
   icon: IconName;
   badge?: number;
+  /** The heading of the run of items this one opens ("Au quotidien", "Patrimoine", "Plus"). */
+  section?: string;
   children?: NavChild[];
   /** Paths that belong to this section without being listed in it. The
    *  rental dossier, the meter sheet and the deposit ledger now open from
@@ -83,45 +85,24 @@ type NavItem = {
   also?: string[];
 };
 
-function destinations(d: Dict, badges: { review: number; unread: number }, workspaceKind: string, sample: boolean): NavItem[] {
+export function destinations(d: Dict, badges: { review: number; unread: number }, workspaceKind: string, sample: boolean): NavItem[] {
   // AML/KYC is a cabinet obligation: on an owner-kind workspace the entry
   // simply does not exist. The screen has no backend on an account's own
   // data yet, so the rail lists it on a sample cabinet only: nobody is led
   // to a screen with nothing behind it.
   const cabinet = workspaceKind !== "owner" && sample;
-  // One flat list, as a landlord names things: the places of every day
-  // first, each a single line; only what really has several rooms (the
-  // books, the documents, the settings) opens on sub-entries. A bail, a
-  // compteur, une garantie, un EDL, une assurance and l'indexation belong
-  // to a property and open from it: the routes stay, the rail does not
-  // list them.
+  // By how often a landlord needs it: the work of every day first, then the
+  // portfolio (each property, its leases, its people, its papers), then the
+  // rest, folded. Every page has its place; a property's page holds what is
+  // that property's, and each section here holds the same across them all.
   return [
     { href: "/app", label: d.nav.home, icon: "dashboard" },
-    {
-      href: "/app/biens",
-      label: d.hubs.portfolio,
-      icon: "properties",
-      also: ["/app/baux", "/app/compteurs", "/app/indexation", "/app/garanties", "/app/edl", "/app/assurances", "/app/workflows"],
-    },
-    { href: "/app/loyers", label: d.nav.rents, icon: "key" },
-    {
-      href: "/app/finance",
-      label: d.nav.finances,
-      also: ["/app/financement"],
-      icon: "euro",
-      badge: badges.review || undefined,
-      children: [
-        { href: "/app/finance", label: d.nav.cash },
-        { href: "/app/banque", label: d.hubs.banking, badge: badges.review || undefined },
-        { href: "/app/charges", label: d.hubs.statements },
-        { href: "/app/rapports", label: d.nav.reportsNav },
-        { href: "/app/fiscalite", label: d.hubs.reports },
-        { href: "/app/emprunts", label: d.nav.mortgages },
-        { href: "/app/acquisitions", label: d.nav.acquisitions },
-      ],
-    },
-    { href: "/app/interventions", label: d.hubs.interventions, icon: "tasks" },
+    { section: d.nav.groupDaily, href: "/app/loyers", label: d.nav.rents, icon: "key" },
     { href: "/app/messages", label: d.hubs.messages, icon: "messages", badge: badges.unread || undefined },
+    { href: "/app/interventions", label: d.hubs.interventions, icon: "tasks" },
+    { href: "/app/banque", label: d.hubs.banking, icon: "bank", badge: badges.review || undefined },
+    { section: d.nav.groupAssets, href: "/app/biens", label: d.hubs.portfolio, icon: "properties" },
+    { href: "/app/baux", label: d.hubs.leases, icon: "contract" },
     { href: "/app/contacts", label: d.hubs.people, icon: "contacts" },
     {
       href: "/app/documents",
@@ -132,18 +113,45 @@ function destinations(d: Dict, badges: { review: number; unread: number }, works
         { href: "/app/contrats", label: d.hubs.contracts },
       ],
     },
-    { href: "/app/calculateurs", label: d.nav.calculatorsNav, icon: "percent" },
-    cabinet
-      ? {
-          href: "/app/conformite",
-          label: d.dash.vigilanceTitle,
-          icon: "shield-check",
-          children: [
-            { href: "/app/conformite", label: d.hubs.compliance },
-            { href: "/app/aml", label: d.hubs.aml },
-          ],
-        }
-      : { href: "/app/conformite", label: d.dash.vigilanceTitle, icon: "shield-check" },
+    {
+      section: d.nav.groupMore,
+      href: "/app/finance",
+      label: d.nav.finances,
+      icon: "euro",
+      children: [
+        { href: "/app/finance", label: d.nav.financeOverview },
+        { href: "/app/charges", label: d.hubs.statements },
+        { href: "/app/fiscalite", label: d.hubs.reports },
+        { href: "/app/rapports", label: d.nav.reportsNav },
+      ],
+    },
+    {
+      href: "/app/conformite",
+      label: d.nav.obligations,
+      icon: "shield-check",
+      children: [
+        { href: "/app/conformite", label: d.nav.deadlines },
+        { href: "/app/garanties", label: d.hubs.deposits },
+        { href: "/app/indexation", label: d.hubs.indexation },
+        { href: "/app/edl", label: d.hubs.edl },
+        { href: "/app/assurances", label: d.hubs.assurances },
+        { href: "/app/compteurs", label: d.hubs.meters },
+        { href: "/app/workflows", label: d.nav.workflows },
+        ...(cabinet ? [{ href: "/app/aml", label: d.hubs.aml }] : []),
+      ],
+    },
+    {
+      href: "/app/emprunts",
+      label: d.nav.invest,
+      icon: "trending-up",
+      // The purchase simulator opens from the loans, the purchase projects and the calculators.
+      also: ["/app/financement"],
+      children: [
+        { href: "/app/emprunts", label: d.nav.mortgages },
+        { href: "/app/acquisitions", label: d.nav.acquisitions },
+        { href: "/app/calculateurs", label: d.nav.calculatorsNav },
+      ],
+    },
     {
       href: "/app/reglages",
       label: d.nav.settings,
@@ -169,10 +177,9 @@ function within(pathname: string, i: NavItem): boolean {
   return inSection(pathname, matchesOf(i));
 }
 
-/** Everything ⌘K can route to: home, every sub-section, Workflows, and the
- *  registers that moved into the property context. Simplifying the rail took
- *  nothing off the map — these still answer to their name in the palette. */
-function navigable(nav: NavItem[], d: Dict): Array<{ href: string; label: string }> {
+/** Everything ⌘K can route to: every destination of the rail, which gives
+ *  every page its place, each answering to its name in the palette. */
+function navigable(nav: NavItem[]): Array<{ href: string; label: string }> {
   const seen = new Set<string>();
   const out: Array<{ href: string; label: string }> = [];
   const add = (href: string, label: string) => {
@@ -183,13 +190,6 @@ function navigable(nav: NavItem[], d: Dict): Array<{ href: string; label: string
   for (const i of nav) {
     for (const entry of i.children ?? [{ href: i.href, label: i.label }]) add(entry.href, entry.label);
   }
-  add("/app/workflows", d.nav.workflows);
-  add("/app/baux", d.hubs.leases);
-  add("/app/compteurs", d.hubs.meters);
-  add("/app/indexation", d.hubs.indexation);
-  add("/app/garanties", d.hubs.deposits);
-  add("/app/edl", d.hubs.edl);
-  add("/app/assurances", d.hubs.assurances);
   return out;
 }
 
@@ -261,6 +261,8 @@ export default function GestionShell({
   const [createKind, setCreateKind] = useState<CreateKind | null>(null);
   // The tenancy a screen named when it opened the payment sheet (a property's sheet, a lease's): the sheet starts on it.
   const [createLease, setCreateLease] = useState<string | null>(null);
+  // The lot or the property a screen named when it opened the intervention sheet: the sheet starts there.
+  const [createPlace, setCreatePlace] = useState<{ unitId: string | null; propertyId: string | null }>({ unitId: null, propertyId: null });
   // A screen's own action row (Hero.tsx) opens the same creation sheets as "+ Nouveau".
   useEffect(() => {
     const open = (e: Event) => {
@@ -269,6 +271,7 @@ export default function GestionShell({
       if (kind === "property") router.push("/app/biens/nouveau");
       else if (QUICK_KINDS.has(kind)) {
         setCreateLease(typeof detail === "string" ? null : (detail.leaseId ?? null));
+        setCreatePlace(typeof detail === "string" ? { unitId: null, propertyId: null } : { unitId: detail.unitId ?? null, propertyId: detail.propertyId ?? null });
         setCreateKind(kind);
       }
     };
@@ -281,7 +284,7 @@ export default function GestionShell({
     () => destinations(d, shell.badges, shell.workspaceKind, shell.sampleCabinet !== null),
     [d, shell.badges, shell.workspaceKind, shell.sampleCabinet],
   );
-  const NAVIGABLE = useMemo(() => navigable(NAV, d), [NAV, d]);
+  const NAVIGABLE = useMemo(() => navigable(NAV), [NAV]);
 
   // The rail opens flat; a group shows its rooms once the person is in it or
   // opens it. Explicit choices last for this visit.
@@ -524,9 +527,12 @@ export default function GestionShell({
           onClose={() => {
             setCreateKind(null);
             setCreateLease(null);
+            setCreatePlace({ unitId: null, propertyId: null });
           }}
           onCreate={setCreateKind}
           presetLeaseId={createLease}
+          presetUnitId={createPlace.unitId}
+          presetPropertyId={createPlace.propertyId}
           d={d}
           real={real}
           unitOptions={shell.unitOptions}
@@ -1141,6 +1147,8 @@ export function CreateDialog({
   vacantUnitOptions,
   tenantOptions,
   presetLeaseId = null,
+  presetUnitId = null,
+  presetPropertyId = null,
 }: {
   kind: CreateKind | null;
   onClose: () => void;
@@ -1148,9 +1156,13 @@ export function CreateDialog({
   onCreate: (kind: CreateKind) => void;
   /** The tenancy the payment sheet opens on, when the screen behind it is about one. */
   presetLeaseId?: string | null;
+  /** The lot the intervention sheet opens on, when the screen behind it is one. */
+  presetUnitId?: string | null;
+  /** The property whose lots the intervention sheet offers, when the screen behind it is one. */
+  presetPropertyId?: string | null;
   d: Dict;
   real: boolean;
-  unitOptions: Array<{ id: string; label: string }>;
+  unitOptions: Array<{ id: string; label: string; propertyId?: string }>;
   leaseOptions: Array<{ id: string; label: string }>;
   /** Lots that can be let and have no lease in force: all the "Bail" sheet offers. */
   vacantUnitOptions: Array<{ id: string; label: string }>;
@@ -1278,6 +1290,10 @@ export function CreateDialog({
     payment: d.shell.quickAddPayment,
     ticket: d.shell.quickAddTicket,
   };
+
+  // An intervention asked for from a property is one of its lots; from anywhere else, any lot.
+  const ofProperty = presetPropertyId ? unitOptions.filter((u) => u.propertyId === presetPropertyId) : [];
+  const ticketUnits = ofProperty.length > 0 ? ofProperty : unitOptions;
 
   // The record a sheet needs before it can be filled in, if it is not there yet.
   const missing: "property" | "contact" | "lease" | null =
@@ -1463,8 +1479,8 @@ export function CreateDialog({
           {kind === "ticket" && (
             <>
               <Field label={d.shell.fieldUnit}>
-                <Select name="unitId" required defaultValue={unitOptions[0]?.id}>
-                  {unitOptions.map((u) => (
+                <Select name="unitId" required defaultValue={ticketUnits.some((u) => u.id === presetUnitId) ? presetUnitId! : ticketUnits[0]?.id}>
+                  {ticketUnits.map((u) => (
                     <option key={u.id} value={u.id}>
                       {u.label}
                     </option>

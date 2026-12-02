@@ -72,6 +72,30 @@ describe("a creation sheet whose required list is empty", () => {
   });
 });
 
+describe("an intervention asked for from a property", () => {
+  const lots = {
+    unitOptions: [
+      { id: "u-1", label: "Maison · Maison Schmit", propertyId: "p-1" },
+      { id: "u-2a", label: "Apt 2A · Résidence Beaulieu", propertyId: "p-2" },
+      { id: "u-2b", label: "Apt 2B · Résidence Beaulieu", propertyId: "p-2" },
+    ],
+  };
+  const choices = () => [...document.querySelectorAll<HTMLOptionElement>('form.crm-create-form select[name="unitId"] option')].map((o) => o.value);
+  const chosen = () => document.querySelector<HTMLSelectElement>('form.crm-create-form select[name="unitId"]')!.value;
+  const ask = (detail: object) => act(async () => { window.dispatchEvent(new CustomEvent(CREATE_EVENT, { detail })); });
+
+  it("offers that property's lots, starting on the lot the screen is about; from anywhere else, every lot", async () => {
+    await act(async () => root.render(<GestionShell locale="fr" dict={fr} shell={shell(lots)}><p>page</p></GestionShell>));
+    await ask({ kind: "ticket", propertyId: "p-2", unitId: "u-2b" });
+    expect(choices()).toEqual(["u-2a", "u-2b"]);
+    expect(chosen()).toBe("u-2b");
+    await act(async () => document.querySelector<HTMLButtonElement>(`button[aria-label="${fr.common.close}"]`)?.click());
+    await open("ticket");
+    expect(choices()).toEqual(["u-1", "u-2a", "u-2b"]);
+    expect(chosen()).toBe("u-1");
+  });
+});
+
 describe("the rail", () => {
   const aml = () => document.querySelector('a[href="/app/aml"]');
 

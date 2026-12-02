@@ -11,30 +11,12 @@ import { DOCUMENT_GROUPS, DOCUMENT_GROUP_KEYS, isDocumentGroup, type DocumentGro
 import { filterDocuments, searchWords } from "@/lib/documents/summary";
 import { recognitionConfigured } from "@/lib/documents/recognition";
 import { shortSha, sizeLabel } from "@/lib/documents/labels";
+import { documentClassLabels } from "@/lib/documents/class-labels";
 import { formatDate } from "@/lib/types";
 import { getI18n } from "@/lib/i18n";
 import { fmt, plural } from "@/lib/i18n/config";
 import type { Dict } from "@/lib/i18n/fr";
 
-function classLabels(d: Dict): Record<string, string> {
-  return {
-    lease: d.documents.clsLease,
-    edl: d.documents.clsEdl,
-    invoice: d.documents.clsInvoice,
-    deed: d.documents.clsDeed,
-    tax: d.documents.clsTax,
-    registered_letter: d.documents.clsLetter,
-    id_document: d.documents.clsKyc,
-    decompte: d.documents.clsDecompte,
-    receipt: d.documents.clsReceipt,
-    insurance: d.documents.clsInsurance,
-    loan: d.documents.clsLoan,
-    subsidy: d.documents.clsSubsidy,
-    bank_statement: d.documents.clsBank,
-    photo: d.documents.clsPhoto,
-    other: d.documents.clsOther,
-  };
-}
 
 function retentionLabels(d: Dict): Record<string, string> {
   return {
@@ -82,7 +64,7 @@ export default async function DocumentsPage({ searchParams }: { searchParams: Pr
   const { ORG, PROPERTIES, LEASES, ENDED_LEASES, TODAY, DOCUMENT_SUMMARY: summary, leaseUnitLabel, leaseTenantNames } = data;
   const documents = sample ? filterDocuments(data.DOCUMENTS, filter, TODAY) : data.DOCUMENTS;
   const paging = sample ? { page: 1, pages: 1, total: documents.length } : data.PAGING.documents;
-  const cls = classLabels(d);
+  const cls = documentClassLabels(d);
   const ret = retentionLabels(d);
   const grp = groupLabels(d);
   const kindLabels = d.documents.kindLabels as Record<string, string>;
