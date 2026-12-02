@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useRef } from "react";
+import { onNavigationStart } from "@/lib/navigation-signal";
 
 /**
  * A sheet, a dialog or a drawer laid over a page is a step of the browser's
@@ -24,6 +25,11 @@ import { useEffect, useRef } from "react";
  *   layer's entry: "back" from that page returns to the page under the layer.
  * - While an entry is being taken off, what the router writes waits for the
  *   browser to be back on the page's entry, then follows in order.
+ * - While the router is opening a page (a link in a sheet, a search result,
+ *   "Ouvrir le bail" once a lease is recorded), no entry is taken off: a step
+ *   back then would lose the page being opened. The page takes the closed
+ *   layer's entry when it arrives; if it never changes the address, the entry
+ *   goes once the router is done (`src/lib/navigation-signal.ts`).
  * - An entry no open layer stands on (left by a reload, or by a page that went
  *   back before its layer was closed) is stepped over.
  *
@@ -60,6 +66,11 @@ let lastIndex: number | null = null;
 let settling = false;
 let timer: ReturnType<typeof setTimeout> | null = null;
 let uninstall: (() => void) | null = null;
+/** The page the router is opening, while it is on its way. */
+let opening: { target: string; timer: ReturnType<typeof setTimeout> } | null = null;
+
+/** How long a page the router opens may take before a closed layer's entry is taken off anyway. */
+const NAVIGATION_TIMEOUT_MS = 8000;
 
 /** How long a "back" of ours may take before what waits on it goes ahead anyway. */
 const POP_TIMEOUT_MS = 1500;
@@ -125,9 +136,34 @@ function pushLayer(layer: Layer): void {
   noteWhere();
 }
 
+const pathAndQuery = (href: string): string => {
+  const u = new URL(href, window.location.href);
+  return u.pathname + u.search;
+};
+
+function navigationStarted(href: string, kind: string): void {
+  // The browser's own back and forward are not a page being opened.
+  if (kind === "traverse") return;
+  if (opening) clearTimeout(opening.timer);
+  opening = { target: pathAndQuery(href), timer: setTimeout(navigationEnded, NAVIGATION_TIMEOUT_MS) };
+}
+
+function navigationEnded(): void {
+  if (!opening) return;
+  clearTimeout(opening.timer);
+  opening = null;
+  settle();
+}
+
+/** The router wrote the page it was opening: it has arrived. */
+function noteArrival(): void {
+  if (opening && pathAndQuery(window.location.href) === opening.target) navigationEnded();
+}
+
 /** The closed layers at the top of the stack lose their entries, in one move. */
 function settle(): void {
-  if (pendingPops > 0) return;
+  // Not while a step back is under way, nor while the router is opening a page.
+  if (pendingPops > 0 || opening) return;
   let n = 0;
   let topToken: string | null = null;
   while (stack.length > 0 && stack[stack.length - 1].closed) {
@@ -188,6 +224,7 @@ function onPush(data: unknown, unused: string, url?: string | URL | null): void 
     push(clean, unused, url);
   }
   noteWhere();
+  noteArrival();
 }
 
 function onReplace(data: unknown, unused: string, url?: string | URL | null): void {
@@ -199,6 +236,7 @@ function onReplace(data: unknown, unused: string, url?: string | URL | null): vo
   // The router rewrites its entry after a refresh without what it did not write: the mark stays on an open layer's entry.
   replace(layer ? withMarker(data, layer.token) : withoutMarker(data), unused, url);
   noteWhere();
+  noteArrival();
 }
 
 function onPop(e: PopStateEvent): void {
@@ -276,10 +314,14 @@ export function installOverlayHistory(): void {
   };
   // Before the router's own listener, so that a step of ours never reaches it.
   window.addEventListener("popstate", listener, { capture: true });
+  const stopListening = onNavigationStart((href, kind) => {
+    if (mine === generation) navigationStarted(href, kind);
+  });
   const patchedPush = h.pushState;
   const patchedReplace = h.replaceState;
   uninstall = () => {
     window.removeEventListener("popstate", listener, { capture: true });
+    stopListening();
     if (h.pushState === patchedPush) h.pushState = nativePush as History["pushState"];
     if (h.replaceState === patchedReplace) h.replaceState = nativeReplace as History["replaceState"];
   };
@@ -354,4 +396,6 @@ export function resetOverlayHistoryForTests(): void {
   timer = null;
   lastHref = "";
   lastIndex = null;
+  if (opening) clearTimeout(opening.timer);
+  opening = null;
 }

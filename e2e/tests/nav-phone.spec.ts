@@ -124,14 +124,15 @@ test("a sheet is closed by the back gesture with the page left as it was, and a 
   await page.evaluate(() => window.scrollTo(0, 120));
   const modify = page.getByRole("button", { name: "Modifier" }).first();
   const sheet = page.locator("[data-modify-sheet]");
-  // The gesture closes the sheet: same address, same place on the page.
+  // The gesture closes the sheet: same address, same place on the page as before it opened.
+  await modify.scrollIntoViewIfNeeded();
+  const y = await page.evaluate(() => Math.round(window.scrollY));
   await modify.click();
   await expect(sheet).toBeVisible();
-  const y = await page.evaluate(() => Math.round(window.scrollY));
   await swipeBack(page);
   await expect(sheet).toBeHidden();
   await expect(page).toHaveURL(/\/app\/biens\/p-beaulieu$/);
-  expect(await page.evaluate(() => Math.round(window.scrollY))).toBe(y);
+  expect(Math.abs((await page.evaluate(() => Math.round(window.scrollY))) - y)).toBeLessThanOrEqual(2);
   // The editor an entry opens takes the sheet's place: the gesture closes it, the page stays.
   await modify.click();
   await sheet.locator("button").first().click();

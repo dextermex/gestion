@@ -3,6 +3,7 @@ import { act, createElement, useState } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { installOverlayHistory, overlayState, resetOverlayHistoryForTests, useOverlayHistory } from "@/lib/overlay-history";
+import { noteNavigationStart } from "@/lib/navigation-signal";
 
 /**
  * A sheet, a dialog or a drawer is a step of the browser's history: "back"
@@ -183,6 +184,46 @@ describe("a layer as a step of the history", () => {
     await settle();
     // No dead step: one back returns to the page the search was opened on.
     expect(window.location.pathname).toBe("/app/biens/p-1");
+    expect(marker()).toBeNull();
+  });
+
+  it("takes no step back while the router opens a page from a closing sheet: the page takes the sheet's entry", async () => {
+    await act(async () => api.open("a", true));
+    const length = window.history.length;
+    const go = vi.spyOn(window.history, "go");
+    // A link in the sheet: the sheet closes on the tap, the router starts opening the page.
+    await act(async () => {
+      noteNavigationStart("/app/contacts", "push");
+      api.open("a", false);
+    });
+    await settle();
+    expect(go).not.toHaveBeenCalled();
+    // The page arrives: it takes the sheet's entry, nothing is lost and no step is left behind.
+    await act(async () => window.history.pushState({ page: 4 }, "", "/app/contacts"));
+    await settle();
+    expect(go).not.toHaveBeenCalled();
+    expect(window.location.pathname).toBe("/app/contacts");
+    expect(window.history.length).toBe(length);
+    expect(overlayState()).toEqual({ layers: 0, pendingPops: 0, waiting: 0 });
+    vi.restoreAllMocks();
+    await act(async () => window.history.back());
+    await settle();
+    expect(window.location.pathname).toBe("/app/biens/p-1");
+  });
+
+  it("takes the step off once the router is done, when the page it opened is the one on the screen", async () => {
+    await act(async () => api.open("a", true));
+    const go = vi.spyOn(window.history, "go");
+    await act(async () => {
+      noteNavigationStart("/app/biens/p-1", "push");
+      api.open("a", false);
+    });
+    await settle();
+    expect(go).not.toHaveBeenCalled();
+    // The router writes the same address in place: it has arrived, and the closed sheet's entry goes.
+    await act(async () => window.history.replaceState({ page: 1, again: true }, "", "/app/biens/p-1"));
+    await settle();
+    expect(go).toHaveBeenCalledWith(-1);
     expect(marker()).toBeNull();
   });
 
