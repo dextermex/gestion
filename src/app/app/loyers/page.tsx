@@ -276,6 +276,13 @@ export default async function LoyersPage({
             explicit={explicit}
             toolbar={<Segments label={d.loyers.tabsAria} items={views} />}
             selects={selects}
+            after={
+              propriete ? (
+                <Link href={`/app/biens/${encodeURIComponent(propriete)}?onglet=location`} className="inline-flex min-h-10 items-center rounded-xl px-2 text-sm font-semibold text-brand-700 hover:underline max-sm:min-h-11" data-property-back>
+                  {d.loyers.actUnit}
+                </Link>
+              ) : null
+            }
             labels={{ list: d.loyers.listAria, detail: d.loyers.detailAria, search: d.loyers.searchLabel, noMatch: d.loyers.searchNoMatch }}
             empty={
               month && lines.length === 0 ? (

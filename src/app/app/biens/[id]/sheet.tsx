@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { decompteBalance } from "@/lib/gestion/charges";
 import { documentsOf } from "@/lib/documents/of-property";
 import { Badge, Card, EmptyState } from "@/components/pro/ui";
 import { Icon } from "@/components/pro/icons";
@@ -26,6 +27,8 @@ import {
   formatMonth,
   formatNumber,
   rentStatusMeta,
+  chargePeriodStatusMeta,
+  deadlineStatusMeta,
   ticketSeverityMeta,
   ticketStatusMeta,
   inviteStateMeta,
@@ -34,6 +37,7 @@ import { fmt, ordinalDay, plural } from "@/lib/i18n/config";
 import {
   cpeExpiryDeadline,
   deadlineStatus,
+  licenceExpiryDeadline,
   syndicMandateDeadline,
   vacancyClock,
 } from "@/domain/compliance/deadlines";
@@ -47,7 +51,7 @@ import ActiveTabInView from "@/components/gestion/ActiveTabInView";
 import DocumentUpload from "@/components/gestion/DocumentUpload";
 import { documentClassLabels } from "@/lib/documents/class-labels";
 import { recognitionConfigured } from "@/lib/documents/recognition";
-import { Rows as FlatRows, Section } from "@/components/gestion/Hero";
+import { Row, Rows as FlatRows, Section } from "@/components/gestion/Hero";
 
 /**
  * The lenses of a property sheet, shared by three pages: a home (one lot),
@@ -463,7 +467,15 @@ export function PropertyFinances({ card, demo, d, locale, real, base }: { card: 
   const suppliers = demo.CONTACTS.filter((c) => c.roles.some((role) => role === "artisan" || role === "supplier" || role === "syndic")).map((c) => ({ id: c.id, name: c.name }));
   const unitOptions = demo.UNITS.filter((u) => u.propertyId === card.property.id).map((u) => ({ id: u.id, label: u.label }));
   const sampleNote = real ? null : fmt(d.shell.sampleBanner, { cabinet: demo.ORG.shortName });
-  const nothing = r.rentCents === 0 && r.otherIncomeCents === 0 && r.expenseCents === 0 && toPay.length === 0 && settled.length === 0;
+  // The service-charge statements of its lots' tenancies (ended ones too), the newest year first: what Charges locatives lists for it.
+  const endedOnLots = new Set(demo.ENDED_LEASES.filter((l) => l.unitId !== undefined && units.has(l.unitId)).map((l) => l.id));
+  const statements = demo.CHARGE_PERIODS.filter((cp) => leaseIds.has(cp.leaseId) || endedOnLots.has(cp.leaseId)).sort((a, b) => b.year - a.year);
+  const statementMeta = chargePeriodStatusMeta(d);
+  const statementUnit = (leaseId: string) => {
+    const live = demo.LEASES.find((l) => l.id === leaseId);
+    return live ? (demo.UNITS.find((u) => u.id === live.unitId)?.label ?? "") : (demo.ENDED_LEASES.find((l) => l.id === leaseId)?.label ?? "");
+  };
+  const nothing = r.rentCents === 0 && r.otherIncomeCents === 0 && r.expenseCents === 0 && toPay.length === 0 && settled.length === 0 && statements.length === 0;
   const add = (
     <BillUpload
       d={d}
@@ -523,6 +535,34 @@ export function PropertyFinances({ card, demo, d, locale, real, base }: { card: 
           </FlatRows>
         )}
       </Section>
+
+      {statements.length > 0 && (
+        <Section
+          title={d.hubs.statements}
+          action={
+            <Link href={`/app/charges?bien=${encodeURIComponent(card.property.id)}`} className="text-sm font-semibold text-brand-700 hover:underline max-sm:inline-flex max-sm:min-h-10 max-sm:items-center">
+              {d.bien.seeStatements}
+            </Link>
+          }
+        >
+          <FlatRows>
+            {statements.map((cp) => {
+              const due = decompteBalance(cp.actualCents, cp.advancesBilledCents);
+              return (
+                <Row
+                  key={cp.id}
+                  href={`/app/charges?periode=${encodeURIComponent(cp.id)}&bien=${encodeURIComponent(card.property.id)}`}
+                  icon="documents"
+                  title={fmt(d.charges.decompteTitle, { year: cp.year, unit: statementUnit(cp.leaseId) })}
+                  sub={statementMeta[cp.status].label}
+                  right={`${due > 0 ? "+" : due < 0 ? "−" : ""} ${euros(Math.abs(due), locale)}`.trim()}
+                  rightTone={due > 0 ? "late" : due < 0 ? "in" : "plain"}
+                />
+              );
+            })}
+          </FlatRows>
+        </Section>
+      )}
 
       {settled.length > 0 && (
         <Section
@@ -824,6 +864,15 @@ export function Technical({
   const syndic = p.syndicMandateStart ? syndicMandateDeadline(p.syndicName ?? "", p.syndicMandateStart) : null;
   const unitLabel = (id: string | null) =>
     id ? demo.UNITS.find((u) => u.id === id)?.label ?? d.biens.metersCommon : d.biens.metersCommon;
+  // A policy's expiry in words, by the rule Assurances reads it with.
+  const expiryMeta = deadlineStatusMeta(d);
+  // Who owns it, each a way to their contact sheet.
+  const owners = p.ownerContactIds.map((id) => demo.CONTACTS.find((c) => c.id === id)).filter((c): c is NonNullable<typeof c> => Boolean(c));
+  const sectionLink = (href: string, label: string) => (
+    <Link href={href} className="text-sm font-semibold text-brand-700 hover:underline max-sm:inline-flex max-sm:min-h-10 max-sm:items-center">
+      {label}
+    </Link>
+  );
 
   return (
     <div className="grid grid-cols-1 gap-5 lg:grid-cols-2">
@@ -870,7 +919,7 @@ export function Technical({
         />
       </Panel>
 
-      <Panel title={d.biens.metersTitle}>
+      <Panel title={d.biens.metersTitle} action={sectionLink(`/app/compteurs?bien=${encodeURIComponent(p.id)}`, d.bien.seeMeters)}>
         {meters.length === 0 ? (
           <p className="text-sm text-ink-soft">{d.biens.metersNone}</p>
         ) : (
@@ -897,7 +946,7 @@ export function Technical({
         )}
       </Panel>
 
-      <Panel title={d.hubs.assurances}>
+      <Panel title={d.hubs.assurances} action={sectionLink(`/app/assurances?bien=${encodeURIComponent(p.id)}`, d.bien.seeInsurance)}>
         {policies.length === 0 ? (
           <p className="text-sm text-ink-soft">{d.bien.noInsurance}</p>
         ) : (
@@ -913,7 +962,12 @@ export function Technical({
                 </span>
                 <span className="shrink-0 text-right text-sm tabular-nums text-ink-soft">
                   {i.premiumCents > 0 ? euros(i.premiumCents, locale) : ""}
-                  {i.expiresOn && <span className="block text-xs">{formatDate(i.expiresOn, locale)}</span>}
+                  {i.expiresOn && (
+                    <span className="mt-0.5 flex items-center justify-end gap-1.5 text-xs">
+                      {formatDate(i.expiresOn, locale)}
+                      <MetaBadge meta={expiryMeta[deadlineStatus(licenceExpiryDeadline(i.provider, i.expiresOn, i.policyNumber), demo.TODAY)]} />
+                    </span>
+                  )}
                 </span>
               </li>
             ))}
@@ -925,6 +979,20 @@ export function Technical({
         <Rows
           items={[
             { k: d.biens.type, v: p.type || d.common.none },
+            {
+              k: d.bien.owners,
+              v:
+                owners.length === 0
+                  ? d.common.none
+                  : owners.map((c, i) => (
+                      <span key={c.id}>
+                        {i > 0 && ", "}
+                        <Link href={`/app/contacts/${encodeURIComponent(c.id)}`} className="text-brand-700 hover:underline">
+                          {c.name}
+                        </Link>
+                      </span>
+                    )),
+            },
             { k: d.bien.cadastral, v: p.cadastralRef || d.common.none },
             { k: d.bien.commune, v: p.commune || d.common.none },
             { k: d.biens.copro, v: p.isCopropriete ? d.common.yes : d.common.none },

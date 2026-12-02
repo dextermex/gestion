@@ -1,4 +1,5 @@
 import Link from "next/link";
+import PropertyFilter, { lotsOf, withProperty } from "@/components/gestion/PropertyFilter";
 import { Badge, Card, EmptyState, PageHeader } from "@/components/pro/ui";
 import { MetaBadge } from "@/components/gestion/bits";
 import { getDemo } from "@/lib/demo";
@@ -13,11 +14,18 @@ import { fmt } from "@/lib/i18n/config";
  * session whose lease has no sheet to open (a tenancy the workspace no
  * longer reads) is named without a link rather than linked to nothing.
  */
-export default async function EdlPage() {
+export default async function EdlPage({ searchParams }: { searchParams: Promise<{ bien?: string }> }) {
+  const params = await searchParams;
   const { locale, d } = await getI18n();
-  const { EDLS, LEASES, generatedFor } = await getDemo();
+  const { EDLS: everyEdl, LEASES, ENDED_LEASES, PROPERTIES, UNITS, generatedFor } = await getDemo();
+  // Narrowed to a property (`?bien=`): the inventories of its lots' tenancies.
+  const property = PROPERTIES.find((p) => p.id === params.bien) ?? null;
+  const lots = lotsOf(UNITS, property?.id ?? null);
+  const unitOfLease = (leaseId: string) => LEASES.find((l) => l.id === leaseId)?.unitId ?? ENDED_LEASES.find((l) => l.id === leaseId)?.unitId ?? null;
+  const EDLS = lots ? everyEdl.filter((e) => lots.has(unitOfLease(e.leaseId) ?? "")) : everyEdl;
+  const filter = <PropertyFilter d={d} properties={PROPERTIES} current={property?.id ?? null} hrefFor={(id) => withProperty("/app/edl", {}, id)} propertyTab="location" />;
 
-  if (EDLS.length === 0)
+  if (everyEdl.length === 0)
     return <EmptyState title={fmt(d.common.emptyTitle, { section: d.hubs.edl })} body={d.common.emptyBody} />;
 
   const statusMeta = edlStatusMeta(d);
@@ -34,6 +42,7 @@ export default async function EdlPage() {
   return (
     <div>
       <PageHeader title={d.edl.title} subtitle={d.edl.subtitle} />
+      {filter}
 
       <Card className="overflow-hidden">
         <div className="table-scroll table-stack">

@@ -354,7 +354,7 @@ export default async function FinancePage({ searchParams }: { searchParams: Prom
             )}
             {/* Narrowed to one property: the way back to that property's own page, where its money sits beside everything else. */}
             {property && (
-              <Link href={`/app/biens/${encodeURIComponent(property.id)}`} className="inline-flex min-h-10 items-center rounded-xl px-2 text-sm font-semibold text-brand-700 hover:underline max-sm:min-h-11">
+              <Link href={`/app/biens/${encodeURIComponent(property.id)}?onglet=finances`} className="inline-flex min-h-10 items-center rounded-xl px-2 text-sm font-semibold text-brand-700 hover:underline max-sm:min-h-11">
                 {d.loyers.actUnit}
               </Link>
             )}

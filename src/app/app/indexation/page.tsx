@@ -1,4 +1,5 @@
 import Link from "next/link";
+import PropertyFilter, { lotsOf, withProperty } from "@/components/gestion/PropertyFilter";
 import { Badge, PageHeader, EmptyState } from "@/components/pro/ui";
 import { AdjustmentSteps, CapitalEditor, LagReminder, type LetterStep } from "@/components/gestion/IndexationActions";
 import GenerateDocument from "@/components/gestion/GenerateDocument";
@@ -15,9 +16,15 @@ import {
   proposeResidentialAdjustment,
 } from "@/domain/indexation/engine";
 
-export default async function IndexationPage() {
+export default async function IndexationPage({ searchParams }: { searchParams: Promise<{ bien?: string }> }) {
+  const params = await searchParams;
   const { locale, d } = await getI18n();
-  const { LEASES, ORG, REGISTERED_LETTERS, RENT_PERIODS, TODAY, generatedFor, leaseTenantNames, leaseUnitLabel } = await getDemo();
+  const { LEASES: everyLease, ORG, PROPERTIES, UNITS, REGISTERED_LETTERS, RENT_PERIODS, TODAY, generatedFor, leaseTenantNames, leaseUnitLabel } = await getDemo();
+  // Narrowed to a property (`?bien=`): its lots' tenancies, the rest of the page unchanged.
+  const property = PROPERTIES.find((p) => p.id === params.bien) ?? null;
+  const lots = lotsOf(UNITS, property?.id ?? null);
+  const LEASES = lots ? everyLease.filter((l) => lots.has(l.unitId)) : everyLease;
+  const filter = <PropertyFilter d={d} properties={PROPERTIES} current={property?.id ?? null} hrefFor={(id) => withProperty("/app/indexation", {}, id)} propertyTab="location" />;
   const sample = await isSampleData();
   const writable = !sample;
   const sampleNote = sample ? fmt(d.shell.sampleBanner, { cabinet: ORG.shortName }) : null;
@@ -26,7 +33,7 @@ export default async function IndexationPage() {
 
   // A real account with nothing in it: say so rather than reach for a
   // showcase record that no longer exists.
-  if (LEASES.length === 0)
+  if (everyLease.length === 0)
     return (
       <div>
         <EmptyState title={fmt(d.common.emptyTitle, { section: d.hubs.indexation })} body={d.common.emptyBody} />
@@ -101,6 +108,7 @@ export default async function IndexationPage() {
   return (
     <div>
       <PageHeader title={d.indexation.title} subtitle={d.indexation.subtitle} />
+      {filter}
 
       <Panel title={d.indexation.residentialTitle}>
         <div className="table-scroll table-stack">

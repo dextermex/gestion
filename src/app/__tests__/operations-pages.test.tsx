@@ -87,7 +87,7 @@ vi.mock("next/navigation", () => ({ useRouter: () => ({ refresh: () => {} }), us
 describe("operations screens on a real account", () => {
   it("Indexation lists the live residential tenancy and asks for its capital investi", async () => {
     const { default: Page } = await import("@/app/app/indexation/page");
-    const html = text(renderToString(await Page()));
+    const html = text(renderToString(await Page({ searchParams: Promise.resolve({}) })));
     expect(html).toContain('data-indexation-lease="lease-1"');
     expect(html).toContain(fr.indexation.capitalNone);
     expect(html).toContain(fr.indexation.capitalDeclare);
@@ -100,7 +100,7 @@ describe("operations screens on a real account", () => {
   });
   it("Garanties lists the pending guarantee with its receipt action", async () => {
     const { default: Page } = await import("@/app/app/garanties/page");
-    const html = text(renderToString(await Page()));
+    const html = text(renderToString(await Page({ searchParams: Promise.resolve({}) })));
     expect(html).toContain('data-deposit="dep-1"');
     expect(html).toContain(fr.garanties.actReceive);
   });

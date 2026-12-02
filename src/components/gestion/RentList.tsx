@@ -81,6 +81,7 @@ export default function RentList({
   selected,
   explicit,
   toolbar,
+  after,
   selects,
   labels,
   empty,
@@ -93,6 +94,8 @@ export default function RentList({
   explicit: boolean;
   /** The views (segments), drawn on the server. */
   toolbar: ReactNode;
+  /** Beside the selects: the way back to the property the list is narrowed to. */
+  after?: ReactNode;
   /** The month and the property, as menus; a menu with one choice is not drawn. */
   selects: ListSelect[];
   labels: RentListLabels;
@@ -151,6 +154,7 @@ export default function RentList({
                 <Icon name="chevron-down" size={15} className="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 text-ink-soft" />
               </label>
             ))}
+          {after}
         </div>
         {rows.length > SEARCH_FROM && (
           <label className="relative mb-3 block">

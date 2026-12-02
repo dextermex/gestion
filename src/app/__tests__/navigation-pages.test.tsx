@@ -256,7 +256,7 @@ describe("États des lieux", () => {
     data = cabinet;
     sample = true;
     const { default: Page } = await import("@/app/app/edl/page");
-    const html = text(renderToString(await Page()));
+    const html = text(renderToString(await Page({ searchParams: Promise.resolve({}) })));
     const sheets = new Set(cabinet.LEASES.map((l) => l.id));
     const orphan = cabinet.EDLS.find((e) => !sheets.has(e.leaseId))!;
     expect(orphan, "the sample has such a session").toBeDefined();
@@ -287,9 +287,9 @@ describe("Finance", () => {
     for (const h of views) expect(h, h).toContain("bien=prop-1");
   });
 
-  it("narrowed to a property, leads back to that property's own page", async () => {
+  it("narrowed to a property, leads back to that property's own page, on its Finances tab", async () => {
     data = twoProperties();
-    expect(hrefs(await render({ bien: "prop-1" }))).toContain("/app/biens/prop-1");
+    expect(hrefs(await render({ bien: "prop-1" }))).toContain("/app/biens/prop-1?onglet=finances");
   });
 
   it("reads Revenus for the month on screen even when the address still names a stretch", async () => {

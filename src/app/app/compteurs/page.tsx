@@ -1,4 +1,5 @@
 import Link from "next/link";
+import PropertyFilter, { withProperty } from "@/components/gestion/PropertyFilter";
 import { Badge, Card, EmptyState, PageHeader } from "@/components/pro/ui";
 import { LegalNote, Panel } from "@/components/gestion/bits";
 import { ChipLink } from "@/components/gestion/filters";
@@ -19,15 +20,20 @@ const KIND_SLUGS: Array<{ slug: string; kind: MeterKind }> = [
 export default async function CompteursPage({
   searchParams,
 }: {
-  searchParams: Promise<{ type?: string }>;
+  searchParams: Promise<{ type?: string; bien?: string }>;
 }) {
   const params = await searchParams;
   const { locale, d } = await getI18n();
-  const [{ METERS, PROPERTIES, UNITS, propertyById, unitById }, datasetId] = await Promise.all([
+  const [{ METERS: everyMeter, PROPERTIES, UNITS, propertyById, unitById }, datasetId] = await Promise.all([
     getDemo(),
     getDatasetId(),
   ]);
   const real = datasetId === "real";
+  // Narrowed to a property (`?bien=`): its meters, the lots' and the common areas'.
+  const scope = PROPERTIES.find((p) => p.id === params.bien) ?? null;
+  const METERS = scope ? everyMeter.filter((m) => m.propertyId === scope.id) : everyMeter;
+  const here = (extra: Record<string, string | undefined>) => withProperty("/app/compteurs", extra, scope?.id ?? null);
+  const filter = <PropertyFilter d={d} properties={PROPERTIES} current={scope?.id ?? null} hrefFor={(id) => withProperty("/app/compteurs", { type: params.type }, id)} propertyTab="technique" />;
   const withoutReading = METERS.filter((m) => !m.lastReading);
   const pendingAck = METERS.filter(
     (m) => m.lastReading && (!m.lastReading.tenantAck || !m.lastReading.managerAck),
@@ -62,6 +68,7 @@ export default async function CompteursPage({
         subtitle={d.compteurs.subtitle}
         actions={sheetOptions.length > 0 ? <MeterCreate d={d} options={sheetOptions} real={real} /> : undefined}
       />
+      {filter}
 
       {METERS.length === 0 ? (
         <EmptyState title={fmt(d.common.emptyTitle, { section: d.hubs.meters })} body={d.common.emptyBody} />
@@ -69,11 +76,11 @@ export default async function CompteursPage({
       <>
 
       <div className="scroll-x mb-4 flex gap-2">
-        <ChipLink href="/app/compteurs" active={!kindFilter}>
+        <ChipLink href={here({})} active={!kindFilter}>
           {d.compteurs.filterAll}
         </ChipLink>
         {KIND_SLUGS.map((k) => (
-          <ChipLink key={k.slug} href={`/app/compteurs?type=${k.slug}`} active={params.type === k.slug}>
+          <ChipLink key={k.slug} href={here({ type: k.slug })} active={params.type === k.slug}>
             {d.status.meter[k.kind]}
           </ChipLink>
         ))}
@@ -135,7 +142,10 @@ export default async function CompteursPage({
                       </p>
                       <p className="text-xs text-ink-soft">
                         {unit ? `${unit.label} · ` : `${d.biens.metersCommon} · `}
-                        {property.name}
+                        {/* The way to the property, where its meters sit with its other facts. */}
+                        <Link href={`/app/biens/${encodeURIComponent(property.id)}?onglet=technique`} className="hover:text-brand-700 hover:underline">
+                          {property.name}
+                        </Link>
                       </p>
                     </td>
                     <td className="px-3 py-3 text-xs text-ink-soft" data-label={d.compteurs.colSupplier}>{m.supplier}</td>

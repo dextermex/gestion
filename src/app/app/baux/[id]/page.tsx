@@ -345,7 +345,7 @@ export default async function BailDetailPage({
           <Panel
             title={d.baux.periodsTitle}
             action={
-              <Link href="/app/loyers" className="text-sm font-semibold text-brand-700 hover:underline max-sm:inline-flex max-sm:min-h-10 max-sm:items-center">
+              <Link href={`/app/loyers?propriete=${encodeURIComponent(unit.propertyId)}&bien=${encodeURIComponent(l.unitId)}`} className="text-sm font-semibold text-brand-700 hover:underline max-sm:inline-flex max-sm:min-h-10 max-sm:items-center">
                 {d.hubs.collections}
               </Link>
             }
@@ -612,7 +612,7 @@ export default async function BailDetailPage({
             <Panel
               title={d.baux.docsTitle}
               action={
-                <Link href="/app/documents" className="text-sm font-semibold text-brand-700 hover:underline max-sm:inline-flex max-sm:min-h-10 max-sm:items-center">
+                <Link href={`/app/documents?bien=${encodeURIComponent(unit.propertyId)}`} className="text-sm font-semibold text-brand-700 hover:underline max-sm:inline-flex max-sm:min-h-10 max-sm:items-center">
                   {d.hubs.library}
                 </Link>
               }
@@ -804,7 +804,7 @@ export default async function BailDetailPage({
           </Panel>
           <Panel title={d.hubs.indexation}>
             <Link
-              href="/app/indexation"
+              href={`/app/indexation?bien=${encodeURIComponent(unit.propertyId)}`}
               className="tactile block rounded-xl border border-sand-200 p-4 transition duration-150 ease-[cubic-bezier(0.22,1,0.36,1)] hover:border-brand-200 hover:bg-sand-50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-600"
             >
               <p className="text-sm font-semibold text-brand-700">{d.baux.indexAllLink}</p>
