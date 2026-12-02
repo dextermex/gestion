@@ -45,4 +45,22 @@ describe("the menu", () => {
     expect(nav.find((i) => i.href === "/app/finance")?.label).toBe(en.finance.title);
     expect(fr.charges.title).not.toBe(fr.finance.tabCosts);
   });
+
+  it("never names two entries alike, in any language", async () => {
+    const { de } = await import("@/lib/i18n/de");
+    const { lu } = await import("@/lib/i18n/lu");
+    for (const dict of [fr, en, de, lu]) {
+      const nav = destinations(dict, { review: 0, unread: 0 }, "manager", true);
+      const labels = nav.flatMap((i) => (i.children ? [i.label, ...i.children.filter((c) => c.href !== i.href || c.label !== i.label).map((c) => c.label)] : [i.label]));
+      // A group may open on a page of its own name (Documents); two different places never share one.
+      const byLabel = new Map<string, Set<string>>();
+      for (const i of nav) {
+        byLabel.set(i.label, new Set([...(byLabel.get(i.label) ?? []), i.href]));
+        for (const c of i.children ?? []) byLabel.set(c.label, new Set([...(byLabel.get(c.label) ?? []), c.href]));
+      }
+      const clashes = [...byLabel.entries()].filter(([, hrefs]) => hrefs.size > 1).map(([label]) => label);
+      expect(clashes, `${dict.nav.home}`).toEqual([]);
+      expect(labels.length).toBeGreaterThan(10);
+    }
+  });
 });

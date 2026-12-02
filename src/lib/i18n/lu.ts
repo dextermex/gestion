@@ -149,7 +149,7 @@ export const lu: Dict = {
     groupDaily: "Am Alldag",
     groupAssets: "Patrimoine",
     groupMore: "Méi",
-    financeOverview: "Iwwersiicht",
+    financeOverview: "Finanziwwersiicht",
     obligations: "Gesetzlech Flichten",
     deadlines: "Fristen",
     invest: "Investéieren",

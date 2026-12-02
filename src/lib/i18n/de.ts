@@ -144,7 +144,7 @@ export const de: Dict = {
     groupDaily: "Im Alltag",
     groupAssets: "Portfolio",
     groupMore: "Mehr",
-    financeOverview: "Übersicht",
+    financeOverview: "Finanzübersicht",
     obligations: "Gesetzliche Pflichten",
     deadlines: "Fristen",
     invest: "Investieren",
