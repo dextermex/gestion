@@ -5,6 +5,7 @@ import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { AnimatePresence, MotionConfig, motion, useReducedMotion } from "motion/react";
 import { useDismiss } from "@/lib/useDismiss";
+import { useOverlayHistory } from "@/lib/overlay-history";
 import { Button, Field, InlineError, Input, Modal, Select } from "@/components/pro/ui";
 import { Icon, type IconName } from "@/components/pro/icons";
 import NavigationProgress from "@/components/NavigationProgress";
@@ -943,6 +944,8 @@ function CommandPalette({
   const [q, setQ] = useState("");
   const [active, setActive] = useState(0);
   const inputRef = useRef<HTMLInputElement>(null);
+  // "Back" closes the search, as Escape does.
+  useOverlayHistory(open, onClose);
   const listRef = useRef<HTMLDivElement>(null);
 
   // The field takes the caret as the palette appears, in the same breath as

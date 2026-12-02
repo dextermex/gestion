@@ -6,6 +6,7 @@ import { useDismiss } from "@/lib/useDismiss";
 import { SCRIM_SETTLE, useDragToDismiss } from "@/lib/gesture";
 import { springSheet } from "@/lib/motion";
 import { useLatest } from "@/components/pro/ui";
+import { useOverlayHistory } from "@/lib/overlay-history";
 
 export default function MobileDrawer({ open, onClose, label, closeLabel, children }: {
   open: boolean;
@@ -16,6 +17,8 @@ export default function MobileDrawer({ open, onClose, label, closeLabel, childre
 }) {
   const ref = useDismiss<HTMLElement>(open, onClose);
   const close = useLatest(onClose);
+  // "Back" closes the menu, as its button does.
+  useOverlayHistory(open, onClose);
   const reduced = useReducedMotion();
   // It came in from the left, so a pull to the left takes it back out: it
   // follows the finger, the scrim lightening with it, and a flick or a pull

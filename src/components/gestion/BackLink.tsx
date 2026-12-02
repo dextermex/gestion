@@ -5,6 +5,7 @@ import { usePathname } from "next/navigation";
 import { useEffect, useSyncExternalStore, type MouseEvent, type ReactNode } from "react";
 import { Icon } from "@/components/pro/icons";
 import { goBack, installTrail, notePageTitle, subscribeTrail, wayBack, type WayBack } from "@/lib/trail";
+import { installOverlayHistory } from "@/lib/overlay-history";
 
 /**
  * Keeps the trail of the pages this tab goes through (src/lib/trail.ts), and
@@ -15,6 +16,8 @@ export function TrailKeeper() {
   const pathname = usePathname();
   useEffect(() => {
     installTrail();
+    // After the trail, so that its keeper hears every move first; a step left by a reload is stepped over from the start.
+    installOverlayHistory();
   }, []);
   // After each change of page, once it is on screen: its own heading, never the one it replaced.
   useEffect(() => {

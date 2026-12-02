@@ -188,11 +188,12 @@ export function installTrail(): void {
     }
     changed();
   };
-  window.addEventListener("popstate", onPop);
+  // In the capture phase, so that the trail hears every move, the steps a closing sheet takes as well (src/lib/overlay-history.ts).
+  window.addEventListener("popstate", onPop, { capture: true });
   const patchedPush = h.pushState;
   const patchedReplace = h.replaceState;
   uninstall = () => {
-    window.removeEventListener("popstate", onPop);
+    window.removeEventListener("popstate", onPop, { capture: true });
     // Put back what was there only if nothing wrapped these since.
     if (h.pushState === patchedPush) h.pushState = push as History["pushState"];
     if (h.replaceState === patchedReplace) h.replaceState = replace as History["replaceState"];

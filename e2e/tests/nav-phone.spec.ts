@@ -116,6 +116,46 @@ test("the search takes the caret as it opens, locks the page, reads its corpus o
   await page.keyboard.press("Escape");
 });
 
+test("a sheet is closed by the back gesture with the page left as it was, and a sheet closed by its button leaves no step behind", async ({ page, context }) => {
+  await enter(page, context, owner, false);
+  await page.goto("/app/biens");
+  await page.locator('a[href="/app/biens/p-beaulieu"]').first().click();
+  await expect(page).toHaveURL(/\/app\/biens\/p-beaulieu$/);
+  await page.evaluate(() => window.scrollTo(0, 120));
+  const modify = page.getByRole("button", { name: "Modifier" }).first();
+  const sheet = page.locator("[data-modify-sheet]");
+  // The gesture closes the sheet: same address, same place on the page.
+  await modify.click();
+  await expect(sheet).toBeVisible();
+  const y = await page.evaluate(() => Math.round(window.scrollY));
+  await swipeBack(page);
+  await expect(sheet).toBeHidden();
+  await expect(page).toHaveURL(/\/app\/biens\/p-beaulieu$/);
+  expect(await page.evaluate(() => Math.round(window.scrollY))).toBe(y);
+  // The editor an entry opens takes the sheet's place: the gesture closes it, the page stays.
+  await modify.click();
+  await sheet.locator("button").first().click();
+  await expect(page.getByRole("dialog")).toHaveCount(1);
+  await expect(sheet).toBeHidden();
+  await swipeBack(page);
+  await expect(page.getByRole("dialog")).toHaveCount(0);
+  await expect(page).toHaveURL(/\/app\/biens\/p-beaulieu$/);
+  // Closed by its own button, the sheet leaves nothing behind: one gesture returns to Biens.
+  await modify.click();
+  await expect(sheet).toBeVisible();
+  await page.getByRole("dialog").getByRole("button", { name: "Fermer" }).click();
+  await expect(sheet).toBeHidden();
+  await swipeBack(page);
+  await expect(page).toHaveURL(/\/app\/biens$/);
+  // The drawer as well: the gesture closes it on the page it was opened on.
+  await page.getByRole("button", { name: "Ouvrir le menu" }).click();
+  const drawer = page.getByRole("dialog");
+  await expect(drawer).toBeVisible();
+  await swipeBack(page);
+  await expect(drawer).toBeHidden();
+  await expect(page).toHaveURL(/\/app\/biens$/);
+});
+
 test("a conversation opened on the phone is closed by the back gesture, reopened by the forward one, and by its own button", async ({ page, context }) => {
   await enter(page, context, owner, false);
   await page.goto("/app/messages");

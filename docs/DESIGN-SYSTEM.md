@@ -78,7 +78,13 @@ top of a sheet and a wizard's first-step "Retour" are `BackLink`: it pops the hi
 entry (the page comes back where it was scrolled) and names that page, and on a direct
 visit it is the link to the list, as before. Tabs, views (`Segments`), month arrows
 and filter chips change the address with `replace`: the browser's back button leaves
-the screen in one press instead of walking back through every tab looked at.
+the screen in one press instead of walking back through every tab looked at. A sheet, a
+dialog, the search and the phone's drawer are a step of the history while they show
+(`useOverlayHistory`, `src/lib/overlay-history.ts`, used by `Modal`): the back gesture
+closes them and leaves the page as it was (same address, same scroll, nothing fetched);
+closed by their own button they take their step off again, so the next "back" leaves the
+page at once; a page opened from one takes its step, so "back" from that page returns to
+the page under the sheet.
 
 What a tenancy owes is said every month together, never by the current month alone:
 `leaseStanding()` (`src/lib/gestion/ledger.ts`, the ledger's own `isOverdue` line) on

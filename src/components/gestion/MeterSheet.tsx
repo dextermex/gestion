@@ -6,6 +6,7 @@ import { useRouter } from "next/navigation";
 import { AnimatePresence, animate, motion, useMotionValue, useReducedMotion } from "motion/react";
 import { Button, Field, Input, Select, Textarea, useLatest } from "@/components/pro/ui";
 import { SCRIM_SETTLE, useDragToDismiss } from "@/lib/gesture";
+import { useOverlayHistory } from "@/lib/overlay-history";
 import { useMounted } from "@/lib/hooks";
 import { METER_UNITS } from "@/lib/types";
 import type { MeterKind } from "@/lib/types";
@@ -61,6 +62,8 @@ function MeterSheet({
 }) {
   const reduced = useReducedMotion();
   const router = useRouter();
+  // "Back" closes the sheet, as its button does.
+  useOverlayHistory(open, onClose);
   const [kind, setKind] = useState<MeterKind>("electricity");
   const [secondary, setSecondary] = useState(false);
   const [submitted, setSubmitted] = useState(false);

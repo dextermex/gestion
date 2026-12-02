@@ -7,6 +7,7 @@ import { createPortal } from "react-dom";
 import { SCRIM_SETTLE, useDragToDismiss } from "@/lib/gesture";
 import { PHONE_SHEET_QUERY, useMediaQuery } from "@/lib/hooks";
 import { springSheet } from "@/lib/motion";
+import { useOverlayHistory } from "@/lib/overlay-history";
 import { Icon } from "./icons";
 
 /* ---------------------------------- Button --------------------------------- */
@@ -298,6 +299,8 @@ export function Modal({
   // needs the document, so it opens after mount; nothing renders on the server.
   const [mounted, setMounted] = useState(false);
   useEffect(() => setMounted(true), []);
+  // A step of the browser's history while it shows: "back" closes it, the page stays (src/lib/overlay-history.ts).
+  useOverlayHistory(open && mounted, onClose);
 
   // Keyboard contract: Escape closes; focus moves into the dialog on open,
   // Tab wraps inside it, and focus returns to the trigger on close. The page
