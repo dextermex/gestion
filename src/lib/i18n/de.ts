@@ -1691,7 +1691,7 @@ export const de: Dict = {
 
   messages: {
     title: "Nachrichten",
-    subtitle: "Eine Unterhaltung pro Mieter, mit seinen Anfragen an derselben Stelle verfolgt.",
+    subtitle: "Eine Unterhaltung pro Mieter, jede Anfrage an ihrer Stelle im Verlauf.",
     replyPlaceholder: "Nachricht schreiben…",
     replySent: "Nachricht gesendet. Der Mieter sieht sie in seinem Bereich.",
     systemSender: "System",
@@ -2496,6 +2496,7 @@ export const de: Dict = {
     colSla: "SLA-Frist",
     colCost: "Kosten",
     requestsTitle: "Anfragen der Mieter",
+    fromTenant: "Anfrage des Mieters",
     requestsLead: "Öffnen Sie eine Anfrage, um ihren Status zu ändern, eine Intervention daraus zu machen oder in ihrer Unterhaltung zu antworten.",
     dueOnLabel: "Zu erledigen bis",
     dueSave: "Frist speichern",

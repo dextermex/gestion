@@ -1705,7 +1705,7 @@ export const fr = {
 
   messages: {
     title: "Messages",
-    subtitle: "Une conversation par locataire, avec ses demandes suivies au même endroit.",
+    subtitle: "Une conversation par locataire, chaque demande à sa place dans le fil.",
     replyPlaceholder: "Écrire un message…",
     replySent: "Message envoyé. Le locataire le voit dans son espace.",
     systemSender: "Système",
@@ -2510,6 +2510,7 @@ export const fr = {
     colSla: "Échéance SLA",
     colCost: "Coût",
     requestsTitle: "Demandes des locataires",
+    fromTenant: "Demande du locataire",
     requestsLead: "Ouvrez une demande pour changer son statut, en faire une intervention ou répondre dans sa conversation.",
     dueOnLabel: "À traiter avant le",
     dueSave: "Enregistrer l'échéance",

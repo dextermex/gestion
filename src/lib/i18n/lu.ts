@@ -1696,7 +1696,7 @@ export const lu: Dict = {
 
   messages: {
     title: "Messagen",
-    subtitle: "Eng Conversatioun pro Locataire, mat sengen Ufroen op der selwechter Plaz suivéiert.",
+    subtitle: "Eng Conversatioun pro Locataire, all Ufro op hirer Plaz am Fuedem.",
     replyPlaceholder: "Message schreiwen…",
     replySent: "Message geschéckt. De Locataire gesäit en a sengem Espace.",
     systemSender: "System",
@@ -2501,6 +2501,7 @@ export const lu: Dict = {
     colSla: "SLA-Echéance",
     colCost: "Käschten",
     requestsTitle: "Demanden vun de Locatairen",
+    fromTenant: "Demande vum Locataire",
     requestsLead: "Maacht eng Demande op fir hire Statut z'änneren, eng Interventioun draus ze maachen oder an hirer Conversatioun z'äntweren.",
     dueOnLabel: "Ze erleedege bis",
     dueSave: "Delai späicheren",

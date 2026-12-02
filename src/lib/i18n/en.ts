@@ -1691,7 +1691,7 @@ export const en: Dict = {
 
   messages: {
     title: "Messaging",
-    subtitle: "One conversation per tenant, with their requests tracked in the same place.",
+    subtitle: "One conversation per tenant, each request in its place in the thread.",
     replyPlaceholder: "Write a message…",
     replySent: "Message sent. The tenant sees it in their space.",
     systemSender: "System",
@@ -2496,6 +2496,7 @@ export const en: Dict = {
     colSla: "SLA due",
     colCost: "Cost",
     requestsTitle: "Tenant requests",
+    fromTenant: "Tenant request",
     requestsLead: "Open a request to change its status, make it an intervention or reply in its conversation.",
     dueOnLabel: "To handle by",
     dueSave: "Save the due date",

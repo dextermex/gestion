@@ -166,7 +166,8 @@ export default async function InterventionsPage({ searchParams }: { searchParams
                   <td className="px-4 py-3">
                     <p className="font-semibold text-ink">{t.title}</p>
                     <p className="text-xs tabular-nums text-ink-soft">
-                      {t.ref} · {formatDate(t.createdAt, locale)}
+                      {/* A tenant's request made an intervention is followed here, and says where it came from. */}
+                      {[t.ref, formatDate(t.createdAt, locale), t.source === "tenant" ? d.interventions.fromTenant : null].filter(Boolean).join(" · ")}
                     </p>
                   </td>
                   <td className="px-3 py-3 text-xs text-ink-soft" data-label={d.interventions.colUnit}>{t.unitLabel || d.common.none}</td>
