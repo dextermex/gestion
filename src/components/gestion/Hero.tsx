@@ -144,15 +144,15 @@ export function HeroRing({ fraction, value, label, sub }: { fraction: number; va
   );
 }
 
-/** The month, with the way to the one before and the one after. */
+/** The month, with the way to the one before and the one after. A change of month replaces the history entry: "back" leaves the screen, it does not page through the months looked at. */
 export function MonthSwitch({ label, prev, next, prevLabel, nextLabel }: { label: string; prev: string | null; next: string | null; prevLabel: string; nextLabel: string }) {
   const arrow = "grid h-10 w-10 place-items-center rounded-full border border-white bg-white/80 text-ink transition hover:bg-white focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-600";
   const off = "grid h-10 w-10 place-items-center rounded-full border border-white/60 text-ink-soft/40";
   return (
     <div className="flex shrink-0 items-center gap-2">
-      {prev ? <Link href={prev} scroll={false} aria-label={prevLabel} className={`tactile ${arrow}`}><Icon name="chevron-right" size={16} className="rotate-180" /></Link> : <span className={off} aria-hidden><Icon name="chevron-right" size={16} className="rotate-180" /></span>}
+      {prev ? <Link href={prev} replace scroll={false} aria-label={prevLabel} className={`tactile ${arrow}`}><Icon name="chevron-right" size={16} className="rotate-180" /></Link> : <span className={off} aria-hidden><Icon name="chevron-right" size={16} className="rotate-180" /></span>}
       <span className="min-w-[6.5rem] text-center text-sm font-semibold capitalize text-ink">{label}</span>
-      {next ? <Link href={next} scroll={false} aria-label={nextLabel} className={`tactile ${arrow}`}><Icon name="chevron-right" size={16} /></Link> : <span className={off} aria-hidden><Icon name="chevron-right" size={16} /></span>}
+      {next ? <Link href={next} replace scroll={false} aria-label={nextLabel} className={`tactile ${arrow}`}><Icon name="chevron-right" size={16} /></Link> : <span className={off} aria-hidden><Icon name="chevron-right" size={16} /></span>}
     </div>
   );
 }
@@ -270,7 +270,7 @@ export function Step({ state, title, date, children }: { state: "done" | "next";
   );
 }
 
-/** The views of a screen as one quiet control, each an address of its own, with a count where one helps. */
+/** The views of a screen as one quiet control, each an address of its own, with a count where one helps. A change of view replaces the history entry, like a tab. */
 export function Segments({ label, items }: { label: string; items: Array<{ href: string; label: string; count?: number; current: boolean }> }) {
   return (
     <nav aria-label={label} className="scroll-x -mx-1 flex px-1">
@@ -279,6 +279,7 @@ export function Segments({ label, items }: { label: string; items: Array<{ href:
           <Link
             key={it.href}
             href={it.href}
+            replace
             scroll={false}
             aria-current={it.current ? "page" : undefined}
             className={"tactile inline-flex min-h-10 shrink-0 items-center gap-2 rounded-xl px-3.5 text-sm font-semibold transition focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-600 " + (it.current ? "bg-brand-700 text-white shadow-sm" : "text-ink-soft hover:text-ink")}

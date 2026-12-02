@@ -1,13 +1,13 @@
-import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
 import { Icon } from "@/components/pro/icons";
 import PropertyPhoto from "@/components/gestion/PropertyPhoto";
 import ModifyMenu from "@/components/gestion/ModifyMenu";
+import BackLink from "@/components/gestion/BackLink";
 import { propertyMenu } from "@/lib/gestion/property-menu";
 import { dossierOf } from "@/lib/gestion/dossier";
 import { getDatasetId, getDemo } from "@/lib/demo";
 import { buildPortfolio, findCard } from "@/lib/gestion/portfolio";
-import { euros, eurosWhole, formatDate, rentStatusMeta } from "@/lib/types";
+import { euros, eurosWhole, formatDate } from "@/lib/types";
 import { getI18n } from "@/lib/i18n";
 import { fmt, plural } from "@/lib/i18n/config";
 import BuildingSheet, { BUILDING_TABS } from "./building";
@@ -17,6 +17,7 @@ import {
   History,
   Interventions,
   OccupancyPill,
+  OwedStat,
   Overview,
   Rental,
   TabBar,
@@ -88,10 +89,7 @@ export default async function BienDetailPage({
   return (
     <div>
       <div className="mb-3">
-        <Link href="/app/biens" className="inline-flex items-center gap-0.5 text-sm font-semibold text-brand-700 hover:underline max-sm:min-h-10">
-          <Icon name="chevron-left" size={16} />
-          {d.biens.backToList}
-        </Link>
+        <BackLink href="/app/biens" label={d.biens.backToList} backLabel={d.common.back} />
       </div>
 
       {/* The hero: the photograph, the name, and the four facts that decide
@@ -153,11 +151,8 @@ export default async function BienDetailPage({
               value={fmt(d.biens.perMonth, { amount: eurosWhole(card.monthlyCents, locale) })}
               sub={!single.vacant ? `${euros(single.lease!.rentCents, locale)} + ${euros(single.lease!.chargesCents, locale)}` : undefined}
             />
-            <HeroStat
-              icon="calendar"
-              label={d.bien.thisMonth}
-              value={single.status ? rentStatusMeta(d)[single.status].label : d.common.none}
-            />
+            {/* What the tenant owes, every month together; this month's status when nothing is behind. */}
+            <OwedStat line={single} d={d} locale={locale} />
             <HeroStat icon="clock" label={d.bien.nextDue} value={card.nextDue ? formatDate(card.nextDue, locale) : d.common.none} />
           </div>
         </div>

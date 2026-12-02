@@ -6,6 +6,8 @@ import InvitePanel from "@/components/gestion/InvitePanel";
 import { inviteLabels, partyInvitations } from "@/lib/portal/owner";
 import { isIntervention } from "@/lib/portal/types";
 import DraftDossierActions from "@/components/gestion/DraftDossier";
+import StandingBlock from "@/components/gestion/Standing";
+import { standingText } from "@/lib/gestion/standing-view";
 import { dossierOf } from "@/lib/gestion/dossier";
 import type { DemoData } from "@/lib/demo";
 import { isLettable, occupancyOf, type PropertyCard, type UnitLine } from "@/lib/gestion/portfolio";
@@ -57,7 +59,13 @@ export function tabLabel(d: Dict, t: Tab): string {
   }[t];
 }
 
-/** The tab row: lenses on one object, never separate records. */
+/**
+ * The tab row: lenses on one object, never separate records. A change of
+ * tab replaces the history entry instead of adding one: the address still
+ * names the tab (a reload, a shared link land on it), and the browser's
+ * back button leaves the sheet in one move instead of walking back through
+ * every tab that was looked at.
+ */
 export function TabBar({ base, visible, tab, d }: { base: string; visible: readonly Tab[]; tab: Tab; d: Dict }) {
   const href = (t: Tab) => (t === "apercu" ? base : `${base}?onglet=${t}`);
   return (
@@ -66,6 +74,8 @@ export function TabBar({ base, visible, tab, d }: { base: string; visible: reado
         <Link
           key={t}
           href={href(t)}
+          replace
+          scroll={false}
           aria-current={t === tab ? "page" : undefined}
           className={
             "shrink-0 border-b-2 px-3 py-2.5 text-sm font-semibold transition " +
@@ -204,32 +214,10 @@ export function DraftDossiers({
   );
 }
 
-/** The month's rent on one tenancy, phrased the way an owner reads it. */
-export function RentStatusLine({ line, d, locale }: { line: UnitLine; d: Dict; locale: Locale }) {
-  const meta = rentStatusMeta(d);
-  if (!line.period || !line.status) return <p className="text-sm text-ink-soft">{d.bien.noLedgerYet}</p>;
-  const paid = line.status === "paid";
-  return (
-    <div
-      className={`flex items-start gap-2.5 rounded-xl p-3.5 ${paid ? "bg-emerald-50" : "bg-sand-50"}`}
-    >
-      <span className={`mt-0.5 shrink-0 ${paid ? "text-emerald-600" : "text-ink-soft"}`}>
-        <Icon name={paid ? "check" : "clock"} size={18} />
-      </span>
-      <div className="min-w-0">
-        <p className="font-display text-sm font-bold text-ink">
-          {fmt(d.bien.rentOfMonth, { month: formatMonth(line.period.period, locale), status: meta[line.status].label })}
-        </p>
-        <p className="mt-0.5 text-xs text-ink-soft">
-          {paid
-            ? fmt(d.biens.paidOn, { date: formatDate(line.period.dueDate, locale) })
-            : fmt(d.bien.openAmount, {
-                amount: euros(line.period.totalCents - line.period.allocatedCents, locale),
-              })}
-        </p>
-      </div>
-    </div>
-  );
+/** This month's rent in one line ("Loyer de août 2026 : Payé"): what the standing says under "up to date". */
+export function monthLine(line: UnitLine, d: Dict, locale: Locale): string {
+  if (!line.period || !line.status) return d.bien.noLedgerYet;
+  return fmt(d.bien.rentOfMonth, { month: formatMonth(line.period.period, locale), status: rentStatusMeta(d)[line.status].label });
 }
 
 /* --------------------------------- tabs ---------------------------------- */
@@ -288,8 +276,8 @@ export function Overview({
             </Link>
           }
         >
-          <RentStatusLine line={single} d={d} locale={locale} />
-          <div className="mt-3">
+          <StandingBlock standing={single.standing!} leaseId={single.lease!.id} d={d} locale={locale} quiet={monthLine(single, d, locale)} />
+          <div className="mt-4 border-t border-sand-100 pt-3">
             <Rows
               items={[
                 { k: d.bien.rentExclCharges, v: euros(single.lease!.rentCents, locale) },
@@ -342,12 +330,47 @@ export function Overview({
               ...(card.mix.paid
                 ? [{ k: d.status.rent.paid, v: plural(locale, card.mix.paid, d.biens.mixPaidOne, d.biens.mixPaidMany) }]
                 : []),
-              ...(card.mix.late
+              // The month's count of late rents, unless the list below says who owes what, every month together.
+              ...(card.mix.late && card.owed.overdueCents === 0
                 ? [{ k: d.status.rent.late, v: plural(locale, card.mix.late, d.biens.mixLateOne, d.biens.mixLateMany) }]
                 : []),
               ...(card.nextDue ? [{ k: d.bien.nextDue, v: formatDate(card.nextDue, locale) }] : []),
             ]}
           />
+          {/* What is unpaid past its due date, lot by lot and every month together: each line opens that lot's tenancy. */}
+          {card.owed.overdueCents > 0 && (
+            <div className="mt-4 border-t border-sand-100 pt-3.5" data-owed-by-lot>
+              <div className="flex items-baseline justify-between gap-3">
+                <p className="text-[11px] font-semibold uppercase tracking-wide text-ink-soft">{d.bien.owedByLot}</p>
+                <p className="font-display text-base font-bold tabular-nums text-red-800">{euros(card.owed.overdueCents, locale)}</p>
+              </div>
+              <ul className="mt-1 divide-y divide-sand-100">
+                {card.lots
+                  .filter((l) => (l.standing?.overdueCents ?? 0) > 0)
+                  .sort((a, b) => b.standing!.overdueCents - a.standing!.overdueCents)
+                  .map((l) => (
+                    <li key={l.unit.id}>
+                      <Link
+                        href={`/app/biens/${p.id}/lots/${l.unit.id}?onglet=location`}
+                        className="group flex min-h-12 items-center justify-between gap-3 rounded-xl px-1 py-2.5 transition hover:bg-sand-50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-600"
+                      >
+                        <span className="min-w-0">
+                          <span className="block truncate text-sm font-semibold text-ink">
+                            {l.unit.label}
+                            {l.tenantNames.length > 0 && ` \u00b7 ${l.tenantNames.join(", ")}`}
+                          </span>
+                          <span className="block text-xs text-ink-soft">{standingText(l.standing, d, locale).short}</span>
+                        </span>
+                        <span className="flex shrink-0 items-center gap-1.5">
+                          <span className="text-sm font-bold tabular-nums text-red-800">{euros(l.standing!.overdueCents, locale)}</span>
+                          <Icon name="chevron-right" size={15} className="text-ink-soft/70 transition group-hover:text-brand-700" />
+                        </span>
+                      </Link>
+                    </li>
+                  ))}
+              </ul>
+            </div>
+          )}
         </Panel>
       )}
 
@@ -521,8 +544,8 @@ export function Rental({
             >
               <div className="grid grid-cols-1 gap-5 sm:grid-cols-2">
                 <div>
-                  <RentStatusLine line={line} d={d} locale={locale} />
-                  <div className="mt-3">
+                  <StandingBlock standing={line.standing!} leaseId={lease.id} d={d} locale={locale} quiet={monthLine(line, d, locale)} />
+                  <div className="mt-4 border-t border-sand-100 pt-3">
                     <Rows
                       items={[
                         { k: d.bien.tenant, v: line.tenantNames.join(", ") },
@@ -550,20 +573,23 @@ export function Rental({
                   <ul className="mt-2 divide-y divide-sand-100">
                     {periods.map((rp) => (
                       <li key={rp.id} className="flex items-center justify-between gap-3 py-2 first:pt-0">
-                        <span className="text-sm text-ink">{formatMonth(rp.period, locale)}</span>
-                        <span className="flex items-center gap-2.5">
+                        <span className="min-w-0">
+                          <span className="block text-sm text-ink">{formatMonth(rp.period, locale)}</span>
+                          {/* A month part-paid says what is left of it: the total alone reads as if nothing came in. */}
+                          {rp.status !== "written_off" && rp.allocatedCents > 0 && rp.allocatedCents < rp.totalCents && (
+                            <span className="block text-xs tabular-nums text-ink-soft">
+                              {fmt(d.loyers.partialOf, { open: euros(rp.totalCents - rp.allocatedCents, locale), total: euros(rp.totalCents, locale) })}
+                            </span>
+                          )}
+                        </span>
+                        <span className="flex shrink-0 items-center gap-2.5">
                           <span className="text-sm tabular-nums text-ink-soft">{euros(rp.totalCents, locale)}</span>
                           <MetaBadge meta={meta[rp.status]} />
                         </span>
                       </li>
                     ))}
                   </ul>
-                  {/* Money received above what was due: said here, corrected (with every payment) on the lease sheet. */}
-                  {(demo.LEASE_CREDITS[lease.id] ?? 0) > 0 && (
-                    <p className="mt-3 rounded-xl bg-emerald-50 px-3.5 py-2.5 text-sm text-emerald-900" data-lease-credit>
-                      {fmt(d.baux.creditLine, { amount: euros(demo.LEASE_CREDITS[lease.id], locale) })}
-                    </p>
-                  )}
+                  {/* Money received above what was due is said with the standing, beside it. */}
                   <p className="mt-3 text-sm">
                     <Link href={`/app/baux/${lease.id}?onglet=loyer`} className="font-semibold text-brand-700 hover:underline max-sm:inline-flex max-sm:min-h-10 max-sm:items-center">
                       {d.baux.paymentsTitle}
@@ -1085,21 +1111,44 @@ export function HeroStat({
   label,
   value,
   sub,
+  tone = "plain",
 }: {
-  icon: "user" | "euro" | "calendar" | "clock";
+  icon: "user" | "euro" | "calendar" | "clock" | "alert";
   label: string;
   value: string;
   sub?: string;
+  /** `late` for money behind: the label and the figure take the warning tone, the tile stays a tile. */
+  tone?: "plain" | "late";
 }) {
+  const late = tone === "late";
   return (
     <Card className="p-3.5">
-      <p className="flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-wide text-ink-soft">
+      <p className={"flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-wide " + (late ? "text-red-700" : "text-ink-soft")}>
         <Icon name={icon} size={13} />
         {label}
       </p>
-      <p className="mt-1 truncate font-display text-sm font-bold text-ink">{value}</p>
+      <p className={"mt-1 truncate font-display text-sm font-bold tabular-nums " + (late ? "text-red-800" : "text-ink")}>{value}</p>
       {sub && <p className="mt-0.5 truncate text-xs tabular-nums text-ink-soft">{sub}</p>}
     </Card>
+  );
+}
+
+/**
+ * The tile that answers "does this tenant owe me anything". Behind: the
+ * amount, every month together, and how many rents it covers. Up to date:
+ * this month's status as before, with "nothing late" under it. A free lot
+ * has no tenancy to speak of.
+ */
+export function OwedStat({ line, d, locale }: { line: UnitLine; d: Dict; locale: Locale }) {
+  const text = standingText(line.standing, d, locale);
+  if (text.behind) return <HeroStat icon="alert" label={d.bien.owed} value={text.amount} sub={text.short} tone="late" />;
+  return (
+    <HeroStat
+      icon="calendar"
+      label={d.bien.thisMonth}
+      value={line.status ? rentStatusMeta(d)[line.status].label : d.common.none}
+      sub={line.standing ? text.short : undefined}
+    />
   );
 }
 

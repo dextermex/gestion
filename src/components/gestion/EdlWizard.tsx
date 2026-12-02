@@ -3,6 +3,7 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import Link from "next/link";
+import BackLink from "@/components/gestion/BackLink";
 import { useRouter } from "next/navigation";
 import { AnimatePresence, motion, useReducedMotion } from "motion/react";
 import { Button, Field, Input, Textarea } from "@/components/pro/ui";
@@ -353,7 +354,16 @@ export default function EdlWizard({
   const overlay = (
     <div className="journey-shell fixed inset-0 z-[60] overflow-y-auto bg-sand-50">
       <div className="journey-topbar sticky top-0 z-10 flex h-14 items-center gap-3 border-b border-sand-100 bg-white/90 px-4 backdrop-blur sm:px-6">
-        {step === 0 || step === doneStep ? (
+        {step === 0 && !returnTo ? (
+          // Out of the wizard the way the person came in: the entry is popped, not doubled.
+          <BackLink
+            href={backToProperty}
+            label={d.location.backToProperty}
+            backLabel={d.common.back}
+            icon={<BackIcon />}
+            className="flex items-center gap-1.5 text-sm font-semibold text-ink-soft hover:text-ink max-sm:min-h-11"
+          />
+        ) : step === 0 || step === doneStep ? (
           <Link
             href={returnTo ?? backToProperty}
             className="flex items-center gap-1.5 text-sm font-semibold text-ink-soft hover:text-ink max-sm:min-h-11"

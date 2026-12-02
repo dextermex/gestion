@@ -1,7 +1,7 @@
 import type { DemoData } from "@/lib/demo";
 import type { DemoLease, DemoProperty, DemoRentPeriod, DemoUnit } from "@/lib/demo/data";
 import type { RentStatus } from "@/lib/types";
-import { departureDate, nextDueOn } from "@/lib/gestion/ledger";
+import { departureDate, leaseStanding, nextDueOn, standingTotal, type LeaseStanding } from "@/lib/gestion/ledger";
 
 /**
  * The portfolio projection: one property-shaped view of the whole dataset.
@@ -43,6 +43,12 @@ export type UnitLine = {
   /** This month's period, once the ledger has opened it. */
   period: DemoRentPeriod | null;
   status: RentStatus | null;
+  /**
+   * What the tenancy still owes today, every month together: the months
+   * behind, the next one to come, the credit. Null on a free lot. The
+   * month's `status` alone says nothing of the months before it.
+   */
+  standing: LeaseStanding | null;
   vacant: boolean;
 };
 
@@ -59,6 +65,8 @@ export type PropertyCard = {
   areaSqm: number;
   /** Count per status for the current month, over let lots only. */
   mix: Partial<Record<RentStatus, number>>;
+  /** What is unpaid past its due date across the lots, every month together, and on how many tenancies. */
+  owed: { overdueCents: number; tenanciesBehind: number; monthsBehind: number };
   /** The single tenancy, when the property is one lot. Drives the compact
    *  card and the property header; null for a building. */
   single: UnitLine | null;
@@ -114,6 +122,7 @@ export function buildPortfolio(demo: DemoData): PropertyCard[] {
         monthlyCents: lease ? lease.rentCents + lease.chargesCents : 0,
         period,
         status: period?.status ?? null,
+        standing: lease ? leaseStanding(lease.id, periodsByLease.get(lease.id) ?? [], demo.TODAY, demo.LEASE_CREDITS[lease.id] ?? 0) : null,
         vacant: lease === null,
       };
     });
@@ -143,6 +152,7 @@ export function buildPortfolio(demo: DemoData): PropertyCard[] {
       monthlyCents: lots.reduce((a, l) => a + l.monthlyCents, 0),
       areaSqm: units.reduce((a, u) => a + u.areaSqm, 0),
       mix,
+      owed: standingTotal(lots.flatMap((l) => (l.standing ? [l.standing] : []))),
       single: lots.length === 1 ? lots[0] : null,
       nextDue: due[0] ?? null,
       scope: "property",
@@ -161,7 +171,7 @@ export function lotCard(card: PropertyCard, unitId: string, today: string): Prop
     card.lots.find((l) => l.unit.id === unitId) ??
     card.annexes
       .filter((u) => u.id === unitId)
-      .map<UnitLine>((unit) => ({ unit, lease: null, tenantNames: [], drafts: [], monthlyCents: 0, period: null, status: null, vacant: true }))[0];
+      .map<UnitLine>((unit) => ({ unit, lease: null, tenantNames: [], drafts: [], monthlyCents: 0, period: null, status: null, standing: null, vacant: true }))[0];
   if (!line) return null;
   const mix: Partial<Record<RentStatus, number>> = line.status ? { [line.status]: 1 } : {};
   const nextDue = line.lease ? nextDueOn(today, line.lease.paymentDay, line.lease.startDate, departureDate(line.lease)) : null;
@@ -174,6 +184,7 @@ export function lotCard(card: PropertyCard, unitId: string, today: string): Prop
     monthlyCents: line.monthlyCents,
     areaSqm: line.unit.areaSqm,
     mix,
+    owed: standingTotal(line.standing ? [line.standing] : []),
     single: line,
     nextDue,
     scope: "lot",

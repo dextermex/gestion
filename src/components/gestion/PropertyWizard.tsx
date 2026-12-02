@@ -3,6 +3,7 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import Link from "next/link";
+import BackLink from "@/components/gestion/BackLink";
 import { useRouter } from "next/navigation";
 import { AnimatePresence, motion, useReducedMotion } from "motion/react";
 import { Button, Field, Input, Select } from "@/components/pro/ui";
@@ -439,7 +440,10 @@ export default function PropertyWizard({
             <BackIcon />
             {d.nav.home}
           </a>
-        ) : step === 1 || step === 9 ? (
+        ) : step === 1 ? (
+          // Out of the wizard the way the person came in: the entry is popped, not doubled.
+          <BackLink href="/app/biens" label={d.biens.wizBack} backLabel={d.common.back} icon={<BackIcon />} className="flex items-center gap-1.5 text-sm font-semibold text-ink-soft hover:text-ink max-sm:min-h-11" />
+        ) : step === 9 ? (
           <Link href="/app/biens" className="flex items-center gap-1.5 text-sm font-semibold text-ink-soft hover:text-ink max-sm:min-h-11">
             <BackIcon />
             {d.biens.wizBack}

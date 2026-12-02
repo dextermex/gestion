@@ -1,4 +1,4 @@
-import Link from "next/link";
+import BackLink from "@/components/gestion/BackLink";
 import { EmptyState, PageHeader } from "@/components/pro/ui";
 import ArchivedProperties from "@/components/gestion/ArchivedProperties";
 import { getDemo } from "@/lib/demo";
@@ -15,9 +15,9 @@ export default async function ArchivedPropertiesPage() {
   const { locale, d } = await getI18n();
   const demo = await getDemo();
   const back = (
-    <Link href="/app/biens" className="text-sm font-semibold text-brand-700 hover:underline max-sm:inline-flex max-sm:min-h-10 max-sm:items-center">
+    <BackLink href="/app/biens" label={d.biens.backToBiens} backLabel={d.common.back} icon={false} className="text-sm font-semibold text-brand-700 hover:underline max-sm:inline-flex max-sm:min-h-10 max-sm:items-center">
       {d.biens.backToBiens}
-    </Link>
+    </BackLink>
   );
   const rows = demo.ARCHIVED_PROPERTIES.map((p) => ({
     id: p.id,

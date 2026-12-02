@@ -1,7 +1,7 @@
-import Link from "next/link";
 import { Badge, Card } from "@/components/pro/ui";
 import { Icon } from "@/components/pro/icons";
 import ModifyMenu from "@/components/gestion/ModifyMenu";
+import BackLink from "@/components/gestion/BackLink";
 import PropertyPhoto from "@/components/gestion/PropertyPhoto";
 import PhotoViewer from "@/components/gestion/PhotoViewer";
 import LotGrid, { type LotCardView } from "@/components/gestion/LotGrid";
@@ -14,6 +14,7 @@ import type { DemoData } from "@/lib/demo";
 import type { Dict } from "@/lib/i18n";
 import { INTL_LOCALE, fmt, plural, type Locale } from "@/lib/i18n/config";
 import { eurosWhole, rentStatusMeta } from "@/lib/types";
+import { eurosTight, standingText } from "@/lib/gestion/standing-view";
 import { Documents, History, Interventions, Overview, TabBar, Technical, modifyLabels, type Tab } from "./sheet";
 
 /**
@@ -46,6 +47,10 @@ const COMPOSITION: Record<string, (d: Dict) => [string, string]> = {
 /** The lots as the grid shows them, computed here so the client only renders. */
 export function lotViews(card: PropertyCard, demo: DemoData, d: Dict, locale: Locale): LotCardView[] {
   const meta = rentStatusMeta(d);
+  const owedBadge = (standing: Parameters<typeof standingText>[0]) => {
+    const text = standingText(standing, d, locale);
+    return text.behind ? { label: text.badge, color: meta.late.color } : null;
+  };
   const lines = new Map(card.lots.map((l) => [l.unit.id, l]));
   return sortedUnits(card).map((unit) => {
     const line = lines.get(unit.id) ?? null;
@@ -66,7 +71,8 @@ export function lotViews(card: PropertyCard, demo: DemoData, d: Dict, locale: Lo
       tenant: line ? line.tenantNames.join(", ") : "",
       draftLabel: progress ? fmt(d.biens.draftProgress, { done: progress.done, total: progress.total }) : "",
       rentLabel: line && line.lease ? fmt(d.biens.perMonth, { amount: eurosWhole(line.monthlyCents, locale) }) : "",
-      status: line?.status ? { label: meta[line.status].label, color: meta[line.status].color } : null,
+      // A lot that is behind says how much, every month together: the month's status alone hides the months before it.
+      status: owedBadge(line?.standing ?? null) ?? (line?.status ? { label: meta[line.status].label, color: meta[line.status].color } : null),
       lettable: isLettable(unit),
     };
   });
@@ -114,10 +120,7 @@ export default function BuildingSheet({
   return (
     <div>
       <div className="mb-3">
-        <Link href="/app/biens" className="inline-flex items-center gap-0.5 text-sm font-semibold text-brand-700 hover:underline max-sm:min-h-10">
-          <Icon name="chevron-left" size={16} />
-          {d.biens.backToList}
-        </Link>
+        <BackLink href="/app/biens" label={d.biens.backToList} backLabel={d.common.back} />
       </div>
 
       {/* On a phone: the facts first, one full-width Modifier, the figures, then the photograph as a wide strip when there is one. */}
@@ -151,12 +154,17 @@ export default function BuildingSheet({
             />
             <KpiTile icon={<Icon name="team" size={18} />} value={rate} label={d.bien.kpiOccupancyRate} />
             <KpiTile icon={<Icon name="euro" size={18} />} value={eurosWhole(stats.monthlyCents, locale)} label={d.bien.kpiMonthlyRent} />
-            <KpiTile
-              icon={<Icon name="alert" size={18} />}
-              value={String(stats.late)}
-              label={plural(locale, stats.late, d.bien.kpiLateOne, d.bien.kpiLateMany)}
-              tone={stats.late > 0 ? "bad" : "brand"}
-            />
+            {/* What is unpaid past its due date across the lots, every month together: the count of this month's late rents said nothing of the amount. */}
+            {card.owed.overdueCents > 0 ? (
+              <KpiTile
+                icon={<Icon name="alert" size={18} />}
+                value={eurosTight(card.owed.overdueCents, locale)}
+                label={plural(locale, card.owed.tenanciesBehind, d.bien.kpiOwedOne, d.bien.kpiOwedMany)}
+                tone="bad"
+              />
+            ) : (
+              <KpiTile icon={<Icon name="alert" size={18} />} value={String(stats.late)} label={plural(locale, stats.late, d.bien.kpiLateOne, d.bien.kpiLateMany)} tone={stats.late > 0 ? "bad" : "brand"} />
+            )}
           </div>
         </div>
       </div>

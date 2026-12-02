@@ -1,13 +1,15 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { Badge, Card, PageHeader } from "@/components/pro/ui";
-import { Icon } from "@/components/pro/icons";
 import { LegalNote, MetaBadge, Panel } from "@/components/gestion/bits";
 import InvitePanel from "@/components/gestion/InvitePanel";
 import GenerateDocument from "@/components/gestion/GenerateDocument";
 import PaymentsPanel from "@/components/gestion/PaymentsPanel";
 import LeaseParties from "@/components/gestion/LeaseParties";
 import PeriodAdjust from "@/components/gestion/PeriodAdjust";
+import StandingBlock from "@/components/gestion/Standing";
+import BackLink from "@/components/gestion/BackLink";
+import { leaseStanding } from "@/lib/gestion/ledger";
 import { monthShare, prorate } from "@/domain/lease/prorata";
 import { getDemo, isSampleData } from "@/lib/demo";
 import { inviteLabels, partyInvitations } from "@/lib/portal/owner";
@@ -93,6 +95,9 @@ export default async function BailDetailPage({
   const deposit = DEPOSITS.find((x) => x.leaseId === l.id);
   const credit = LEASE_CREDITS[l.id] ?? 0;
   const periods = RENT_PERIODS.filter((rp) => rp.leaseId === l.id).slice(-12).reverse();
+  // What the tenancy owes today, every month together (the credit is said with the payments, below).
+  const standing = leaseStanding(l.id, RENT_PERIODS, TODAY);
+  const showStanding = l.status === "active" || l.status === "notice" || standing.overdueCents > 0;
   const edls = EDLS.filter((e) => e.leaseId === l.id);
   const docs = DOCUMENTS.filter((doc) => doc.relatedLabel !== "" && unitLabel.includes(doc.relatedLabel));
   // The lease's threads: its own, those of its tenants' requests, and (for
@@ -236,10 +241,7 @@ export default async function BailDetailPage({
   return (
     <div>
       <div className="mb-2">
-        <Link href="/app/baux" className="inline-flex items-center gap-0.5 text-sm font-semibold text-brand-700 hover:underline max-sm:min-h-10">
-          <Icon name="chevron-left" size={16} />
-          {d.baux.backToList}
-        </Link>
+        <BackLink href="/app/baux" label={d.baux.backToList} backLabel={d.common.back} />
       </div>
       <PageHeader
         title={unitLabel}
@@ -308,10 +310,13 @@ export default async function BailDetailPage({
         aria-label={d.baux.tabsAria}
         className="scroll-x mt-6 mb-5 flex gap-0.5 border-b border-sand-200"
       >
+        {/* A change of tab replaces the history entry: "back" leaves the sheet in one move. */}
         {TABS.map((t) => (
           <Link
             key={t}
             href={tabHref(t)}
+            replace
+            scroll={false}
             aria-current={t === tab ? "page" : undefined}
             className={
               "tactile -mb-px inline-flex items-center whitespace-nowrap border-b-2 px-3 py-2.5 text-sm transition duration-150 ease-[cubic-bezier(0.22,1,0.36,1)] focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-brand-600 max-sm:min-h-11 " +
@@ -341,6 +346,11 @@ export default async function BailDetailPage({
                 {fmt(d.baux.rentChangeLine, { rent: euros(l.rentChange.rentCents, locale), charges: euros(l.rentChange.chargesCents, locale), month: formatMonth(l.rentChange.from.slice(0, 7), locale) })}
               </p>
             )}
+            {showStanding && (
+              <div className="mb-4">
+                <StandingBlock standing={standing} leaseId={l.id} d={d} locale={locale} />
+              </div>
+            )}
             <ul className="divide-y divide-sand-100">
               {periods.map((rp) => {
                 // A month nothing was paid on can be set by hand; the first and last month of the tenancy, to their days.
@@ -348,7 +358,15 @@ export default async function BailDetailPage({
                 const adjustable = !sample && rp.allocatedCents === 0 && rp.status !== "written_off" && rp.status !== "paid";
                 return (
                   <li key={rp.id} className="flex flex-wrap items-center gap-x-3 gap-y-1 py-2.5 text-sm" data-period={rp.id}>
-                    <p className="min-w-0 flex-1 text-ink">{formatMonth(rp.period, locale)}</p>
+                    <p className="min-w-0 flex-1 text-ink">
+                      {formatMonth(rp.period, locale)}
+                      {/* A month part-paid says what is left of it. */}
+                      {rp.status !== "written_off" && rp.allocatedCents > 0 && rp.allocatedCents < rp.totalCents && (
+                        <span className="block text-xs tabular-nums text-ink-soft">
+                          {fmt(d.loyers.partialOf, { open: euros(rp.totalCents - rp.allocatedCents, locale), total: euros(rp.totalCents, locale) })}
+                        </span>
+                      )}
+                    </p>
                     <p className="tabular-nums text-ink">{euros(rp.totalCents, locale)}</p>
                     <MetaBadge meta={rentMeta[rp.status]} />
                     {adjustable && (

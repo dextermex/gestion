@@ -5,6 +5,7 @@ import { after } from "next/server";
 import GestionShell from "@/components/gestion/Shell";
 import UnreadWatch from "@/components/gestion/UnreadWatch";
 import SessionKeeper from "@/components/gestion/SessionKeeper";
+import { TrailKeeper } from "@/components/gestion/BackLink";
 import ProvisionError from "@/components/gestion/ProvisionError";
 import { ApiErrorsProvider } from "@/components/gestion/ApiErrors";
 import NoWorkspace from "@/components/gestion/NoWorkspace";
@@ -213,6 +214,8 @@ export default async function AppLayout({ children }: { children: React.ReactNod
   return (
     <>
       {session && <SessionKeeper />}
+      {/* The pages this tab goes through, so a sheet's "back" returns to the one the person came from. */}
+      <TrailKeeper />
       <GestionShell locale={locale} dict={d} shell={shellData}>
         {/* Every form of the space reads what a refusal means from here (src/lib/api-errors.ts). */}
         <ApiErrorsProvider copy={d.apiErrors}>{children}</ApiErrorsProvider>

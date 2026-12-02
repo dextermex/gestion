@@ -4,6 +4,7 @@ import { Icon } from "@/components/pro/icons";
 import { ChipLink } from "@/components/gestion/filters";
 import PropertyPhoto from "@/components/gestion/PropertyPhoto";
 import { dossierOf } from "@/lib/gestion/dossier";
+import { eurosTight, standingText } from "@/lib/gestion/standing-view";
 import { getDemo } from "@/lib/demo";
 import type { DemoData } from "@/lib/demo";
 import {
@@ -60,6 +61,7 @@ function OccupancyBadge({ card, d }: { card: PropertyCard; d: Dict }) {
 /** The single tenancy: tenant, rent, and whether this month arrived. */
 function SingleTenancy({ line, demo, d, locale }: { line: UnitLine; demo: DemoData; d: Dict; locale: Locale }) {
   const meta = rentStatusMeta(d);
+  const owed = standingText(line.standing, d, locale);
   if (line.vacant) {
     // A dossier in preparation is said as such: the lot is free, and the
     // owner can see who it names and how far it got before opening the sheet.
@@ -84,19 +86,29 @@ function SingleTenancy({ line, demo, d, locale }: { line: UnitLine; demo: DemoDa
         <Icon name="calendar" size={14} className="shrink-0 text-ink-soft" />
         {fmt(d.biens.perMonth, { amount: eurosWhole(line.monthlyCents, locale) })}
       </p>
-      {line.status && (
-        <p className="flex items-center gap-1.5 pt-0.5 text-sm">
-          <span
-            className={`inline-flex items-center gap-1.5 rounded-lg px-2 py-1 text-[12px] font-semibold ${
-              meta[line.status].color
-            }`}
-          >
-            {line.status === "paid" && <Icon name="check" size={13} />}
-            {line.status === "paid" && line.period
-              ? fmt(d.biens.paidOn, { date: formatDate(line.period.dueDate, locale) })
-              : meta[line.status].label}
+      {owed.behind ? (
+        // Behind on any month, this one or an earlier one: the card says how much, every month together.
+        <p className="flex items-center gap-1.5 pt-0.5 text-sm" data-owed>
+          <span className={`inline-flex items-center gap-1.5 rounded-lg px-2 py-1 text-[12px] font-semibold tabular-nums ${meta.late.color}`}>
+            <Icon name="alert" size={13} />
+            {owed.badge}
           </span>
         </p>
+      ) : (
+        line.status && (
+          <p className="flex items-center gap-1.5 pt-0.5 text-sm">
+            <span
+              className={`inline-flex items-center gap-1.5 rounded-lg px-2 py-1 text-[12px] font-semibold ${
+                meta[line.status].color
+              }`}
+            >
+              {line.status === "paid" && <Icon name="check" size={13} />}
+              {line.status === "paid" && line.period
+                ? fmt(d.biens.paidOn, { date: formatDate(line.period.dueDate, locale) })
+                : meta[line.status].label}
+            </span>
+          </p>
+        )
       )}
     </div>
   );
@@ -172,6 +184,13 @@ function BuildingTenancy({ card, demo, d, locale }: { card: PropertyCard; demo: 
                 </li>
               ))}
           </ul>
+          {/* The bar counts this month's rents; this is the money behind, every month together. */}
+          {card.owed.overdueCents > 0 && (
+            <p className="mt-2 flex items-center gap-1.5 text-[12px] font-semibold tabular-nums text-red-700" data-owed>
+              <Icon name="alert" size={13} />
+              {fmt(d.bien.owedBadge, { amount: eurosTight(card.owed.overdueCents, locale) })}
+            </p>
+          )}
         </>
       ) : (
         <p className="mt-2 text-sm tabular-nums text-ink">

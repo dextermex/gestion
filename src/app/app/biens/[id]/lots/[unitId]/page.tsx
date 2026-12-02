@@ -8,7 +8,7 @@ import { propertyMenu } from "@/lib/gestion/property-menu";
 import { dossierOf } from "@/lib/gestion/dossier";
 import { getDatasetId, getDemo } from "@/lib/demo";
 import { buildPortfolio, findCard, isLettable, lotCard } from "@/lib/gestion/portfolio";
-import { euros, eurosWhole, formatDate, rentStatusMeta } from "@/lib/types";
+import { euros, eurosWhole, formatDate } from "@/lib/types";
 import { getI18n } from "@/lib/i18n";
 import { fmt, plural } from "@/lib/i18n/config";
 import {
@@ -17,6 +17,7 @@ import {
   History,
   Interventions,
   OccupancyPill,
+  OwedStat,
   Overview,
   Rental,
   TabBar,
@@ -152,7 +153,8 @@ export default async function LotPage({
                 value={fmt(d.biens.perMonth, { amount: eurosWhole(line.monthlyCents, locale) })}
                 sub={!line.vacant ? `${euros(line.lease!.rentCents, locale)} + ${euros(line.lease!.chargesCents, locale)}` : undefined}
               />
-              <HeroStat icon="calendar" label={d.bien.thisMonth} value={line.status ? rentStatusMeta(d)[line.status].label : d.common.none} />
+              {/* What the tenant owes, every month together; this month's status when nothing is behind. */}
+              <OwedStat line={line} d={d} locale={locale} />
               <HeroStat icon="clock" label={d.bien.nextDue} value={card.nextDue ? formatDate(card.nextDue, locale) : d.common.none} />
             </div>
           )}

@@ -22,7 +22,7 @@ import type { Dict } from "@/lib/i18n/fr";
 import { LOCALES, LOCALE_LABELS, fmt, type Locale } from "@/lib/i18n/config";
 import type { SearchHit } from "@/lib/demo/search";
 import type { DatasetId } from "@/lib/demo";
-import { CREATE_EVENT } from "@/components/gestion/HeroCreate";
+import { CREATE_EVENT, type CreateDetail } from "@/components/gestion/HeroCreate";
 import { ApiProblemNote } from "@/components/gestion/ApiErrors";
 import DateField from "@/components/gestion/DateField";
 import { networkProblem, readApiProblem, type ApiProblem } from "@/lib/api-errors";
@@ -259,12 +259,18 @@ export default function GestionShell({
     return () => window.removeEventListener("pageshow", onShow);
   }, [router]);
   const [createKind, setCreateKind] = useState<CreateKind | null>(null);
+  // The tenancy a screen named when it opened the payment sheet (a property's sheet, a lease's): the sheet starts on it.
+  const [createLease, setCreateLease] = useState<string | null>(null);
   // A screen's own action row (Hero.tsx) opens the same creation sheets as "+ Nouveau".
   useEffect(() => {
     const open = (e: Event) => {
-      const kind = (e as CustomEvent<string>).detail as CreateKind;
+      const detail = (e as CustomEvent<CreateDetail>).detail;
+      const kind = (typeof detail === "string" ? detail : detail.kind) as CreateKind;
       if (kind === "property") router.push("/app/biens/nouveau");
-      else if (QUICK_KINDS.has(kind)) setCreateKind(kind);
+      else if (QUICK_KINDS.has(kind)) {
+        setCreateLease(typeof detail === "string" ? null : (detail.leaseId ?? null));
+        setCreateKind(kind);
+      }
     };
     window.addEventListener(CREATE_EVENT, open);
     return () => window.removeEventListener(CREATE_EVENT, open);
@@ -515,8 +521,12 @@ export default function GestionShell({
 
         <CreateDialog
           kind={createKind}
-          onClose={() => setCreateKind(null)}
+          onClose={() => {
+            setCreateKind(null);
+            setCreateLease(null);
+          }}
           onCreate={setCreateKind}
+          presetLeaseId={createLease}
           d={d}
           real={real}
           unitOptions={shell.unitOptions}
@@ -1130,11 +1140,14 @@ export function CreateDialog({
   leaseOptions,
   vacantUnitOptions,
   tenantOptions,
+  presetLeaseId = null,
 }: {
   kind: CreateKind | null;
   onClose: () => void;
   /** Opens another creation sheet in place of this one (the contact a lease is waiting for). */
   onCreate: (kind: CreateKind) => void;
+  /** The tenancy the payment sheet opens on, when the screen behind it is about one. */
+  presetLeaseId?: string | null;
   d: Dict;
   real: boolean;
   unitOptions: Array<{ id: string; label: string }>;
@@ -1427,7 +1440,7 @@ export function CreateDialog({
           {kind === "payment" && (
             <>
               <Field label={d.shell.fieldUnit}>
-                <Select name="leaseId" required defaultValue={leaseOptions[0]?.id}>
+                <Select name="leaseId" required defaultValue={leaseOptions.some((l) => l.id === presetLeaseId) ? presetLeaseId! : leaseOptions[0]?.id}>
                   {leaseOptions.map((l) => (
                     <option key={l.id} value={l.id}>
                       {l.label}

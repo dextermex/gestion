@@ -58,7 +58,7 @@ export default async function BauxPage({
           </ChipLink>
         ))}
         <span className="my-1 w-px shrink-0 bg-sand-200" aria-hidden />
-        <ChipLink href="/app/biens?occupation=vacants" count={vacantUnits}>
+        <ChipLink href="/app/biens?occupation=vacants" count={vacantUnits} replace={false}>
           {d.baux.cardVacant}
         </ChipLink>
       </div>

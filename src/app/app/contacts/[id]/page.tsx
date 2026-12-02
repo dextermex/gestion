@@ -1,4 +1,3 @@
-import { Icon } from "@/components/pro/icons";
 import Link from "next/link";
 import { ContactLink } from "@/components/gestion/ContactLink";
 import { notFound } from "next/navigation";
@@ -17,6 +16,7 @@ import {
 import { getI18n } from "@/lib/i18n";
 import { fmt } from "@/lib/i18n/config";
 import ModifyMenu from "@/components/gestion/ModifyMenu";
+import BackLink from "@/components/gestion/BackLink";
 import { contactMenu } from "@/lib/gestion/contact-menu";
 import { modifyLabels } from "@/app/app/biens/[id]/sheet";
 
@@ -73,10 +73,7 @@ export default async function ContactDetailPage({ params }: { params: Promise<{ 
   return (
     <div>
       <div className="mb-2">
-        <Link href="/app/contacts" className="inline-flex items-center gap-0.5 text-sm font-semibold text-brand-700 hover:underline max-sm:min-h-10">
-          <Icon name="chevron-left" size={16} />
-          {d.contacts.backToList}
-        </Link>
+        <BackLink href="/app/contacts" label={d.contacts.backToList} backLabel={d.common.back} />
       </div>
 
       <div className="mb-6 flex flex-wrap items-center gap-4">

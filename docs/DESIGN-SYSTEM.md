@@ -68,6 +68,19 @@ default; every section header toggles its entire group. On a phone use the exist
 keyboard-contained drawer. Tenant desktop navigation has icons and labels; mobile
 uses a floating bottom bar with 12px side gutters and 8px/safe-area bottom clearance.
 
+"Back" returns to the page the person came from. The space keeps the trail of pages
+of each tab (`src/lib/trail.ts`, kept by `TrailKeeper` in the layout); the link at the
+top of a sheet and a wizard's first-step "Retour" are `BackLink`: it pops the history
+entry (the page comes back where it was scrolled) and names that page, and on a direct
+visit it is the link to the list, as before. Tabs, views (`Segments`), month arrows
+and filter chips change the address with `replace`: the browser's back button leaves
+the screen in one press instead of walking back through every tab looked at.
+
+What a tenancy owes is said every month together, never by the current month alone:
+`leaseStanding()` (`src/lib/gestion/ledger.ts`, the ledger's own `isOverdue` line) on
+every `UnitLine`, `card.owed` on a property, `StandingBlock` on the property, lot and
+lease sheets, the amount behind on the Biens cards and the lot badges.
+
 Show three recommended actions before a labelled disclosure. Recent activity uses
 separate dates, event titles, context and amounts. Preserve all facts and links.
 Charts plot actual monthly values against a shared zero baseline; selected-month
