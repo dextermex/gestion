@@ -158,8 +158,11 @@ export default async function BauxPage({
                         <MetaBadge meta={typeMeta[l.type]} />
                       </td>
                       <td className="px-3 py-3 text-right tabular-nums text-ink" data-label={d.baux.colRent}>
-                        {euros(l.rentCents, locale)}
-                        {l.chargesCents > 0 && <span className="block text-xs text-ink-soft">{fmt(d.baux.withCharges, { amount: euros(l.chargesCents, locale) })}</span>}
+                        {/* One block, the rent over its charges: on a phone the cell is a caption and one value, never three side by side. */}
+                        <span className="inline-flex flex-col items-end">
+                          <span>{euros(l.rentCents, locale)}</span>
+                          {l.chargesCents > 0 && <span className="text-xs text-ink-soft">{fmt(d.baux.withCharges, { amount: euros(l.chargesCents, locale) })}</span>}
+                        </span>
                       </td>
                       <td className="px-3 py-3 text-right tabular-nums text-ink-soft" data-label={d.baux.colStart}>{formatDate(l.startDate, locale)}</td>
                       <td className="px-3 py-3 text-right tabular-nums text-ink-soft" data-label={d.baux.colDeposit}>
