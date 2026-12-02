@@ -1,30 +1,32 @@
 import Link from "next/link";
 import { Badge, Card, EmptyState, PageHeader } from "@/components/pro/ui";
 import { Icon } from "@/components/pro/icons";
-import { MetaBadge, Panel } from "@/components/gestion/bits";
+import { MetaBadge } from "@/components/gestion/bits";
 import HeroCreate from "@/components/gestion/HeroCreate";
 import InterventionSheet from "@/components/gestion/InterventionSheet";
 import QuerySelect from "@/components/gestion/QuerySelect";
+import RequestsDesk from "@/components/gestion/RequestsDesk";
+import { buildRequestViews, messagesLabels } from "@/lib/gestion/request-views";
 import { getDemo, isSampleData } from "@/lib/demo";
 import { euros, formatDate, requestStatusMeta, ticketSeverityMeta, ticketStatusMeta, workOrderStatusMeta } from "@/lib/types";
 import { getI18n } from "@/lib/i18n";
 import { fmt } from "@/lib/i18n/config";
 import { isTicketClosed } from "@/lib/gestion/interventions";
-import { isIntervention, isRequestOpen, requestStatusOf } from "@/lib/portal/types";
+import { isIntervention } from "@/lib/portal/types";
 import { dayKey } from "@/lib/portal/format";
 
 /**
  * Interventions: the work of the workspace. Tickets raised at the desk,
  * by an owner or by an inventory defect are interventions from the start;
  * a tenant's request joins them once the owner decides it needs one
- * (Messages, "Créer une intervention"). The row data is the same
+ * ("Créer une intervention", here or on its card in the conversation). The row data is the same
  * collection the dashboard and workflows read. Each row opens its sheet,
  * where the work order moves along its ladder and the ticket follows.
  *
  * The section at its portfolio level: every intervention, the urgent and
- * the soonest due first, with its cost; the tenants' requests still waiting
- * for a decision above them (each opens in its conversation, where it is
- * answered or made an intervention); a property filter (`?bien=`), which a
+ * the soonest due first, with its cost; above them the tenants' requests,
+ * whose home this is (`RequestsDesk`: each opens on its status, its photos,
+ * "Créer une intervention" and its conversation in Messages); a property filter (`?bien=`), which a
  * property's own Interventions tab links to; and "Nouvelle intervention",
  * on the property the list is narrowed to.
  */
@@ -41,8 +43,8 @@ export default async function InterventionsPage({ searchParams }: { searchParams
   const unitsOf = property ? new Set(demo.UNITS.filter((u) => u.propertyId === property.id).map((u) => u.id)) : null;
   const inScope = (t: { unitId: string }) => unitsOf === null || unitsOf.has(t.unitId);
   const TICKETS = demo.TICKETS.filter(isIntervention).filter(inScope);
-  // A tenant's request nobody has decided on yet: answered, or made an intervention, from its conversation.
-  const awaiting = demo.TICKETS.filter((t) => !isIntervention(t) && inScope(t) && isRequestOpen(requestStatusOf(t.status))).sort((a, b) => (a.createdAt < b.createdAt ? 1 : -1));
+  // The tenants' requests not made an intervention: those waiting for a decision, then those settled without one.
+  const requestRows = buildRequestViews(demo, d, locale, demo.TICKETS.filter((t) => !isIntervention(t) && inScope(t)));
   const hrefFor = (bien: string | null) => (bien ? `/app/interventions?bien=${encodeURIComponent(bien)}` : "/app/interventions");
   const add = (
     <HeroCreate
@@ -70,7 +72,7 @@ export default async function InterventionsPage({ searchParams }: { searchParams
     </div>
   );
 
-  if (TICKETS.length === 0 && awaiting.length === 0)
+  if (TICKETS.length === 0 && requestRows.length === 0)
     return (
       <div>
         <PageHeader title={d.interventions.title} subtitle={d.interventions.subtitle} actions={add} />
@@ -102,37 +104,22 @@ export default async function InterventionsPage({ searchParams }: { searchParams
     }
     return a.createdAt < b.createdAt ? 1 : -1;
   });
-  const requestMeta = requestStatusMeta(d);
 
   return (
     <div>
       <PageHeader title={d.interventions.title} subtitle={d.interventions.subtitle} actions={add} />
       {filters}
 
-      {awaiting.length > 0 && (
-        <Panel title={d.interventions.requestsTitle} className="mb-5">
-          <p className="-mt-2 mb-3 text-sm text-ink-soft">{d.interventions.requestsLead}</p>
-          <ul className="divide-y divide-sand-100" data-awaiting-requests>
-            {awaiting.map((t) => (
-              <li key={t.id}>
-                <Link
-                  href={`/app/messages?demande=${encodeURIComponent(t.id)}`}
-                  className="group flex min-h-12 items-center gap-3 rounded-xl px-1 py-2.5 transition hover:bg-sand-50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-600"
-                >
-                  <span className="min-w-0 flex-1">
-                    <span className="block truncate text-sm font-semibold text-ink">{t.title}</span>
-                    <span className="block text-xs text-ink-soft">
-                      {t.unitLabel || d.common.none} · {formatDate(t.createdAt, locale)}
-                    </span>
-                  </span>
-                  <MetaBadge meta={requestMeta[requestStatusOf(t.status)]} />
-                  <span className="hidden text-sm font-semibold text-brand-700 sm:inline">{d.interventions.requestOpen}</span>
-                  <Icon name="chevron-right" size={15} className="shrink-0 text-ink-soft/70 transition group-hover:text-brand-700" />
-                </Link>
-              </li>
-            ))}
-          </ul>
-        </Panel>
+      {requestRows.length > 0 && (
+        <RequestsDesk
+          requests={requestRows}
+          statusMeta={requestStatusMeta(d)}
+          labels={messagesLabels(d)}
+          title={d.interventions.requestsTitle}
+          lead={d.interventions.requestsLead}
+          writable={!sample}
+          sampleNote={sampleNote}
+        />
       )}
 
       <div className="mb-5 grid grid-cols-1 gap-4 sm:grid-cols-3">

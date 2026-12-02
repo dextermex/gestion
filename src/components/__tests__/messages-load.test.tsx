@@ -37,6 +37,8 @@ const m = fr.messages;
 const labels: MessagesLabels = {
   tabConversations: m.tabConversations,
   tabRequests: m.tabRequests,
+  requestsElsewhere: fr.messages.requestsElsewhere,
+  seeRequests: fr.bien.allInterventions,
   requestBadge: m.requestBadge,
   emptyThreads: m.emptyThreads,
   emptyRequests: m.emptyRequests,
@@ -265,16 +267,16 @@ afterEach(async () => {
 });
 
 describe("opening a conversation the page did not read in full", () => {
-  it("still opens it when its row is clicked a second time while it loads, and through a change of tab", async () => {
+  it("still opens it when its row is clicked a second time while it loads, and through a look at another conversation", async () => {
     await render([thill, bauerHead()]);
     await click(rowOf("Lena Bauer"));
     expect(document.querySelector("#messages-body")?.parentElement?.querySelector("h2")?.textContent).toBe("Lena Bauer");
     expect(loading()).not.toBeNull();
     // The second click, before anything came back: the address is written again.
     await click(rowOf("Lena Bauer"));
-    // And a look at the other tab meanwhile.
-    await click(document.getElementById("messages-tab-requests"));
-    await click(document.getElementById("messages-tab-conversations"));
+    // And a look at another conversation meanwhile, then back.
+    await click(rowOf("Marc Thill"));
+    await click(rowOf("Lena Bauer"));
     expect(loading()).not.toBeNull();
     // The server answers whatever is still waiting for it: the router, the conversation's own request.
     await answerRouter();

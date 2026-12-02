@@ -228,9 +228,14 @@ test("the owner chats on and resolves the first request; both sides read one con
   await page.getByRole("dialog").locator("#request-status").selectOption("resolved");
   expect((await patched).ok(), "the resolution is accepted").toBe(true);
   await page.keyboard.press("Escape");
+  // The requests' home, where the tracking view's old address leads: the second still waits for a decision;
+  // the first, made an intervention, is followed in the list of interventions, not twice.
   await page.goto("/app/messages?onglet=demandes");
-  await expect(page.getByRole("row").filter({ hasText: requestTitle })).toContainText("Résolue");
-  await expect(page.getByRole("row").filter({ hasText: secondTitle })).toContainText("À traiter");
+  await expect(page).toHaveURL(/\/app\/interventions/);
+  const desk = page.locator("[data-requests-desk]");
+  await expect(desk.getByRole("row").filter({ hasText: secondTitle })).toContainText("À traiter");
+  await expect(desk.getByRole("row").filter({ hasText: requestTitle })).toHaveCount(0);
+  await expect(page.getByText(requestTitle).first()).toBeVisible();
   // The whole conversation, in order, as the desk reads it.
   await page.goto(`/app/messages?demande=${requestId}`);
   await expectChronology(page, "#messages-body");

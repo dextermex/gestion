@@ -178,13 +178,12 @@ test("a conversation opened on the phone is closed by the back gesture, reopened
   await page.getByRole("button", { name: "Retour aux conversations" }).click();
   await expect(page).not.toHaveURL(/fil=/);
   await expect(rows.first()).toBeVisible();
-  // Demandes: a request opens in its conversation, and the gesture returns to Demandes.
+  // Demandes: their home is Interventions, where the tracking view's old address leads.
   await page.goto("/app/messages?onglet=demandes");
-  const request = page.locator("#messages-panel-requests li > button").first();
-  await expect(request).toBeVisible();
-  await request.click();
-  await expect(page).toHaveURL(/demande=/);
+  await expect(page).toHaveURL(/\/app\/interventions/);
+  // A request still opens in its conversation at its card, and the gesture returns to where it was opened from.
+  await page.goto("/app/messages?demande=t-2");
+  await expect(page.locator('[data-request="t-2"]')).toBeVisible();
   await swipeBack(page);
-  await expect(page).toHaveURL(/onglet=demandes/);
-  await expect(page.locator("#messages-panel-requests")).toBeVisible();
+  await expect(page).toHaveURL(/\/app\/interventions/);
 });

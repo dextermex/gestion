@@ -438,10 +438,22 @@ describe("Interventions at both levels", () => {
     expect(html.indexOf("Plus d'eau chaude")).toBeLessThan(html.indexOf("Joint de douche"));
     expect(html.indexOf("Joint de douche")).toBeLessThan(html.indexOf("Volet réparé"));
     expect(html).toContain(euros(48000, "fr"));
-    // The tenant's request waits for a decision: it opens in its conversation, and is not a row of the table.
+    // The tenant's request is at home here, above the interventions, waiting for a decision; it is not a row of their table.
     expect(html).toContain(fr.interventions.requestsTitle);
-    expect(hrefs(html)).toContain("/app/messages?demande=t-request");
+    expect(html).toContain("data-requests-desk");
+    expect(html).toContain("Fuite sous l'évier");
+    expect(html.indexOf("Fuite sous l'évier")).toBeLessThan(html.indexOf("Plus d'eau chaude"));
     expect(html).not.toContain('data-intervention-open="t-request"');
+  });
+
+  it("sends the old tracking view of Messages to the requests' home, and keeps a request's own address in its conversation", async () => {
+    data = withTickets();
+    const { default: Messages } = await import("@/app/app/messages/page");
+    await expect(Messages({ searchParams: Promise.resolve({ onglet: "demandes" }) })).rejects.toThrow("redirect:/app/interventions#demandes");
+    const html = text(renderToString(await Messages({ searchParams: Promise.resolve({ demande: "t-request" }) })));
+    expect(html).toContain("data-requests-home");
+    expect(hrefs(html)).toContain("/app/interventions#demandes");
+    expect(html).not.toContain('role="tablist"');
   });
 
   it("narrows to one property and leads back to it", async () => {
