@@ -16,6 +16,8 @@ import { monthlyCashflow } from "@/domain/finance/cashflow";
 import { addDays, diffDays } from "@/domain/dates";
 import { monthWindow } from "@/lib/months";
 import { isOverdue } from "@/lib/gestion/ledger";
+import { buildRentBook } from "@/lib/gestion/rent-book";
+import { eurosTight, monthsInWords } from "@/lib/gestion/standing-view";
 
 /**
  * Aujourd'hui: the command center. Every block is DERIVED — a row appears
@@ -112,17 +114,18 @@ export default async function DashboardPage({ searchParams }: { searchParams: Pr
     });
   }
 
-  // Oldest open arrears case, assessed by the legal ladder.
-  const lateOpen = RENT_PERIODS.filter((rp) => isOverdue(rp, TODAY) && rp.period <= liveMonth).sort((a, b) => (a.dueDate < b.dueDate ? -1 : 1));
-  // This month's late rents are the head's own chip. What is still unpaid
-  // from earlier months is a different fact, said once, here.
-  const earlierOpen = lateOpen.filter((rp) => rp.period < shownMonth);
-  if (earlierOpen.length > 0) {
+  // What is behind, every month and every lot together, read the way Loyers reads it: the
+  // head's chip says the total and on how many lots; the first action names who owes most.
+  const books = buildRentBook(await getDemo());
+  const behind = books.filter((b) => b.overdueCents > 0);
+  const behindCents = behind.reduce((a, b) => a + b.overdueCents, 0);
+  const top = behind[0];
+  if (top) {
     todo.push({
       priority: 1,
-      href: "/app/loyers?vue=impayes",
-      title: earlierOpen.length === 1 ? d.home.arrearsOne : fmt(d.home.arrearsMany, { n: earlierOpen.length }),
-      amount: eurosWhole(earlierOpen.reduce((sum, rp) => sum + rp.totalCents - rp.allocatedCents, 0), locale),
+      href: `/app/loyers?vue=retard&bien=${encodeURIComponent(top.key)}`,
+      title: fmt(d.home.owesMost, { names: top.tenantNames.join(", ") || top.title, months: monthsInWords(top.lateMonths, d, locale) }),
+      amount: eurosTight(top.overdueCents, locale),
       badge: { label: d.dash.badgeArrears, color: "bg-red-100 text-red-700" },
     });
   }
@@ -345,11 +348,18 @@ export default async function DashboardPage({ searchParams }: { searchParams: Pr
         <HeroChip href={shownMonth === liveMonth ? "/app/loyers" : `/app/loyers?mois=${shownMonth}`} icon="trending-up">
           {fmt(d.home.collectedOf, { pct, expected: eurosWhole(expected, locale) })}
         </HeroChip>
-        {lateCount > 0 && (
-          <HeroChip href={shownMonth === liveMonth ? "/app/loyers?vue=impayes" : `/app/loyers?mois=${shownMonth}&vue=impayes`} icon="alert" tone="late">
-            {fmt(d.home.lateChip, { n: lateCount, amount: eurosWhole(lateMonthCents, locale) })}
-          </HeroChip>
-        )}
+        {/* On the live month: everything behind, all months together. On a month paged back to: that month's. */}
+        {shownMonth === liveMonth
+          ? behind.length > 0 && (
+              <HeroChip href="/app/loyers?vue=retard" icon="alert" tone="late">
+                {fmt(d.home.lateChip, { n: behind.length, amount: eurosTight(behindCents, locale) })}
+              </HeroChip>
+            )
+          : lateCount > 0 && (
+              <HeroChip href={`/app/loyers?mois=${shownMonth}&vue=retard`} icon="alert" tone="late">
+                {fmt(d.home.lateChip, { n: lateCount, amount: eurosWhole(lateMonthCents, locale) })}
+              </HeroChip>
+            )}
         <HeroChip href="/app/biens" icon="key">
           {fmt(d.home.lotsChip, { let: occupiedCount, total: lettable.length })}
         </HeroChip>

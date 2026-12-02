@@ -1,5 +1,5 @@
 import type { Dict } from "@/lib/i18n";
-import { fmt, plural, type Locale } from "@/lib/i18n/config";
+import { dateInWords, fmt, plural, type Locale } from "@/lib/i18n/config";
 import { euros, eurosWhole, formatDate } from "@/lib/types";
 import type { LeaseStanding } from "@/lib/gestion/ledger";
 
@@ -45,4 +45,15 @@ export function standingText(standing: LeaseStanding | null, d: Dict, locale: Lo
 export function remindHref(periodId: string): string {
   const id = encodeURIComponent(periodId);
   return `/app/loyers?vue=retard&ouvrir=${id}#${id}`;
+}
+
+/** "juillet et août 2026"; a long run reads as a count from its start ("7 mois, depuis mars 2026"). */
+export function monthsInWords(periods: readonly string[], d: Dict, locale: Locale): string {
+  if (periods.length === 0) return "";
+  if (periods.length > 4) return fmt(d.loyers.monthsSince, { n: periods.length, month: dateInWords(new Date(`${periods[0]}-01T00:00:00`), locale, { month: "long", year: "numeric" }) });
+  const oneYear = new Set(periods.map((p) => p.slice(0, 4))).size === 1;
+  const words = periods.map((p, i) =>
+    dateInWords(new Date(`${p}-01T00:00:00`), locale, oneYear && i < periods.length - 1 ? { month: "long" } : { month: "long", year: "numeric" }),
+  );
+  return words.length === 1 ? words[0] : `${words.slice(0, -1).join(", ")} ${d.loyers.and} ${words[words.length - 1]}`;
 }

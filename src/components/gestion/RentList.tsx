@@ -36,16 +36,24 @@ export interface RentRow {
 }
 
 export interface MonthOption {
-  /** YYYY-MM, or "" for every month. */
+  /** What the address names ("2026-07", a property's id), or "" for everything. */
   value: string;
   label: string;
   href: string;
 }
 
+/** A filter of the list as a menu: the month, the property. */
+export interface ListSelect {
+  id: string;
+  /** What it filters, for a reader that does not see the layout. */
+  label: string;
+  value: string;
+  options: MonthOption[];
+}
+
 export interface RentListLabels {
   list: string;
   detail: string;
-  month: string;
   search: string;
   /** "Aucun bien ne correspond à « {q} »." */
   noMatch: string;
@@ -73,8 +81,7 @@ export default function RentList({
   selected,
   explicit,
   toolbar,
-  months,
-  month,
+  selects,
   labels,
   empty,
   detail,
@@ -86,9 +93,8 @@ export default function RentList({
   explicit: boolean;
   /** The views (segments), drawn on the server. */
   toolbar: ReactNode;
-  months: MonthOption[];
-  /** The month chosen, "" for every month. */
-  month: string;
+  /** The month and the property, as menus; a menu with one choice is not drawn. */
+  selects: ListSelect[];
   labels: RentListLabels;
   /** What the list says when the view holds nothing. */
   empty: ReactNode;
@@ -115,33 +121,36 @@ export default function RentList({
       else router.push(row.href);
     });
   };
-  const changeMonth = (value: string) => {
-    const to = months.find((m) => m.value === value);
+  const choose = (select: ListSelect, value: string) => {
+    const to = select.options.find((m) => m.value === value);
     if (to) start(() => router.replace(to.href, { scroll: false }));
   };
 
   return (
     <div className="grid items-start gap-5 xl:grid-cols-[minmax(0,26rem)_minmax(0,1fr)]">
       <section aria-label={labels.list} className={"min-w-0" + (explicit ? " max-xl:hidden" : "")}>
-        <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
+        <div className="mb-3 flex flex-wrap items-center gap-2">
           <div className="min-w-0 max-w-full">{toolbar}</div>
-          {months.length > 1 && (
-            <label className="relative inline-flex shrink-0">
-              <span className="sr-only">{labels.month}</span>
-              <select
-                value={month}
-                onChange={(e) => changeMonth(e.target.value)}
-                className="tactile min-h-10 cursor-pointer appearance-none rounded-xl border border-sand-200/80 bg-white/80 py-1.5 pl-3.5 pr-9 text-sm font-semibold text-ink transition hover:border-brand-200 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-600 max-sm:min-h-11 max-sm:text-base"
-              >
-                {months.map((m) => (
-                  <option key={m.value} value={m.value}>
-                    {m.label}
-                  </option>
-                ))}
-              </select>
-              <Icon name="chevron-down" size={15} className="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 text-ink-soft" />
-            </label>
-          )}
+          {selects
+            .filter((sel) => sel.options.length > 1)
+            .map((sel) => (
+              <label key={sel.id} className="relative inline-flex shrink-0">
+                <span className="sr-only">{sel.label}</span>
+                <select
+                  value={sel.value}
+                  onChange={(e) => choose(sel, e.target.value)}
+                  data-list-select={sel.id}
+                  className="tactile min-h-10 max-w-[14rem] cursor-pointer appearance-none truncate rounded-xl border border-sand-200/80 bg-white/80 py-1.5 pl-3.5 pr-9 text-sm font-semibold text-ink transition hover:border-brand-200 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-600 max-sm:min-h-11 max-sm:text-base"
+                >
+                  {sel.options.map((m) => (
+                    <option key={m.value} value={m.value}>
+                      {m.label}
+                    </option>
+                  ))}
+                </select>
+                <Icon name="chevron-down" size={15} className="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 text-ink-soft" />
+              </label>
+            ))}
         </div>
         {rows.length > SEARCH_FROM && (
           <label className="relative mb-3 block">

@@ -198,6 +198,17 @@ describe("Loyers", () => {
     expect(html).toContain('id="rp-0"');
   });
 
+  it("narrows to one property when a property's sheet sends for more, and keeps it in every address", async () => {
+    data = withArrears();
+    const html = await render({ propriete: "prop-1" });
+    expect(hrefs(html)).toContain("/app/loyers?vue=retard&propriete=prop-1");
+    expect(hrefs(html)).toContain("/app/loyers?propriete=prop-1&bien=unit-1");
+    // A property the account does not have is not a filter: everything is listed.
+    const unknown = await render({ propriete: "someone-else" });
+    expect(hrefs(unknown)).toContain("/app/loyers?vue=retard");
+    expect(hrefs(unknown).some((h) => h.includes("someone-else"))).toBe(false);
+  });
+
   it("opens every month Accueil can show", async () => {
     const { monthWindow } = await import("@/lib/months");
     const oldest = monthWindow(month)[0];

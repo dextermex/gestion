@@ -1485,7 +1485,7 @@ export function CreateDialog({
               {d.common.cancel}
             </Button>
             <Button type="submit" disabled={saving}>
-              {kind === "lease" && leaseStep === 0 ? d.common.next : d.shell.submitCreate}
+              {kind === "lease" && leaseStep === 0 ? d.common.next : kind === "payment" ? d.shell.submitPayment : d.shell.submitCreate}
             </Button>
           </div>
         </form>

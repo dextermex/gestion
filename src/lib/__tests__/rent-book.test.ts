@@ -4,7 +4,7 @@ import * as luData from "@/lib/demo/data-lu";
 import type { DemoLease, DemoProperty, DemoRentPeriod, DemoUnit } from "@/lib/demo/data";
 import { leaseStanding } from "@/lib/gestion/ledger";
 import type { RentStatus } from "@/lib/types";
-import { bookSummary, bookView, buildRentBook, findPeriod, monthLines, monthOf, monthState, parseView, shownByDefault, type UnitBook } from "@/lib/gestion/rent-book";
+import { bookSummary, bookView, buildRentBook, collectionByMonth, findPeriod, monthLines, monthOf, monthState, parseView, shownByDefault, type UnitBook } from "@/lib/gestion/rent-book";
 
 /**
  * Loyers read by rental unit. Each lot once, every month of every tenancy of
@@ -231,5 +231,29 @@ describe("a lot the read did not bring back", () => {
     expect(b.title).toBe("Lot de gone");
     expect(b.property.id).toBe("");
     expect(b.overdueCents).toBe(110_000);
+  });
+});
+
+describe("collectionByMonth", () => {
+  const rows = collectionByMonth(frData.RENT_PERIODS, TODAY);
+
+  it("gives each month's collection, newest first, from the same periods as every other figure", () => {
+    expect(rows.map((r) => r.month)).toEqual(["2026-08", "2026-07", "2026-06", "2026-05"]);
+    for (const r of rows) {
+      const of = frData.RENT_PERIODS.filter((rp) => rp.period === r.month && rp.status !== "written_off");
+      expect(r.expectedCents, r.month).toBe(of.reduce((a, rp) => a + rp.totalCents, 0));
+      expect(r.collectedCents, r.month).toBe(of.reduce((a, rp) => a + rp.allocatedCents, 0));
+    }
+  });
+
+  it("says what of each month is still behind today, the page's total once added up", () => {
+    expect(rows.find((r) => r.month === "2026-08")!.overdueCents).toBe(353_000);
+    expect(rows.find((r) => r.month === "2026-07")!.overdueCents).toBe(224_000);
+    expect(rows.reduce((a, r) => a + r.overdueCents, 0)).toBe(577_000);
+  });
+
+  it("leaves out months that asked for nothing, and a month ahead", () => {
+    expect(rows.map((r) => r.month)).not.toContain("2026-09");
+    expect(collectionByMonth([], TODAY)).toEqual([]);
   });
 });

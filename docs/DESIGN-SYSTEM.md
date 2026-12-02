@@ -92,6 +92,16 @@ Payment, reminders, papers, the lease, the tenant's thread and the lot sit behin
 "Actions" menu. A month stays available as an option (`?mois=`); `?ouvrir=<period>` opens
 a month in its lot's history (the reminder links land there).
 
+Two levels of management, one set of data. A property's page holds everything about that
+property, simply (a summary or a tab per domain, routine actions on the spot); a section
+(Loyers, Finances, Interventions, Documents, Baux) holds the same things across the
+portfolio with the advanced tools (filters, comparisons, month by month). Both render the
+same components over the same engines: the rent history is `RentDetail`, `embedded` in
+the lot's Location tab and full in Loyers, so a payment or a reminder recorded on either
+is read identically by both. A property links to its section already filtered to it
+(`/app/loyers?propriete=<id>`, "Voir dans Loyers"); the section links back to the
+property. Nothing is shown twice on one screen.
+
 Show three recommended actions before a labelled disclosure. Recent activity uses
 separate dates, event titles, context and amounts. Preserve all facts and links.
 Charts plot actual monthly values against a shared zero baseline; selected-month

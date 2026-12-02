@@ -7,6 +7,8 @@ import { inviteLabels, partyInvitations } from "@/lib/portal/owner";
 import { isIntervention } from "@/lib/portal/types";
 import DraftDossierActions from "@/components/gestion/DraftDossier";
 import StandingBlock from "@/components/gestion/Standing";
+import RentDetail from "@/components/gestion/RentDetail";
+import { buildRentBook } from "@/lib/gestion/rent-book";
 import { standingText } from "@/lib/gestion/standing-view";
 import { dossierOf } from "@/lib/gestion/dossier";
 import type { DemoData } from "@/lib/demo";
@@ -369,6 +371,12 @@ export function Overview({
                     </li>
                   ))}
               </ul>
+              {/* The portfolio's view of the same rents, narrowed to this building. */}
+              <p className="mt-2 text-sm">
+                <Link href={`/app/loyers?propriete=${encodeURIComponent(p.id)}&vue=retard`} className="font-semibold text-brand-700 hover:underline max-sm:inline-flex max-sm:min-h-10 max-sm:items-center">
+                  {d.loyers.actSection}
+                </Link>
+              </p>
             </div>
           )}
         </Panel>
@@ -503,20 +511,21 @@ export function Rental({
   }
   const depMeta = depositStatusMeta(d);
   const edlMeta = edlStatusMeta(d);
+  const books = buildRentBook(demo);
+  /** This tab's own address, for the papers' controls. */
+  const sheetHref = (line: UnitLine) => (card.scope === "lot" ? `/app/biens/${card.property.id}/lots/${line.unit.id}?onglet=location` : `/app/biens/${card.property.id}?onglet=location`);
+  /** Loyers, filtered to this property, the lot chosen. */
+  const loyersHref = (line: UnitLine) => `/app/loyers?propriete=${encodeURIComponent(card.property.id)}&bien=${encodeURIComponent(line.unit.id)}`;
 
   return (
     <div className="space-y-5">
       {live.map((line) => {
         const lease = line.lease!;
+        const book = books.find((b) => b.key === line.unit.id && b.lease.id === lease.id) ?? null;
         const deposit = demo.DEPOSITS.find((x) => x.leaseId === lease.id) ?? null;
         const edls = demo.EDLS.filter((e) => e.leaseId === lease.id);
         const policies = demo.INSURANCES.filter((i) => i.leaseId === lease.id);
         const payers = demo.IBAN_BINDINGS.filter((b) => b.leaseId === lease.id);
-        const periods = demo.RENT_PERIODS.filter((rp) => rp.leaseId === lease.id)
-          .slice()
-          .sort((a, b) => (a.period < b.period ? 1 : -1))
-          .slice(0, 6);
-        const meta = rentStatusMeta(d);
 
         // The indexation engine already knows everything it needs; the owner
         // should not have to go and ask a separate screen.
@@ -542,61 +551,39 @@ export function Rental({
                 </Link>
               }
             >
-              <div className="grid grid-cols-1 gap-5 sm:grid-cols-2">
-                <div>
-                  <StandingBlock standing={line.standing!} leaseId={lease.id} d={d} locale={locale} quiet={monthLine(line, d, locale)} />
-                  <div className="mt-4 border-t border-sand-100 pt-3">
-                    <Rows
-                      items={[
-                        { k: d.bien.tenant, v: line.tenantNames.join(", ") },
-                        { k: d.bien.rentExclCharges, v: euros(lease.rentCents, locale) },
-                        { k: d.bien.charges, v: euros(lease.chargesCents, locale) },
-                        {
-                          k: d.bien.monthlyTotal,
-                          v: (
-                            <span className="font-display text-base font-bold">
-                              {euros(line.monthlyCents, locale)}
-                            </span>
-                          ),
-                        },
-                        { k: d.bien.dueDay, v: fmt(d.bien.dueDayValue, { n: ordinalDay(locale, lease.paymentDay) }) },
-                        { k: d.bien.reference, v: lease.rfReference || d.common.none },
-                      ]}
-                    />
-                  </div>
-                </div>
-                <div>
-                  <p className="text-[11px] font-semibold uppercase tracking-wide text-ink-soft">
-                    {d.bien.paymentHistory}
-                  </p>
-                  {periods.length === 0 && <p className="mt-2 text-sm text-ink-soft">{d.bien.noLedgerYet}</p>}
-                  <ul className="mt-2 divide-y divide-sand-100">
-                    {periods.map((rp) => (
-                      <li key={rp.id} className="flex items-center justify-between gap-3 py-2 first:pt-0">
-                        <span className="min-w-0">
-                          <span className="block text-sm text-ink">{formatMonth(rp.period, locale)}</span>
-                          {/* A month part-paid says what is left of it: the total alone reads as if nothing came in. */}
-                          {rp.status !== "written_off" && rp.allocatedCents > 0 && rp.allocatedCents < rp.totalCents && (
-                            <span className="block text-xs tabular-nums text-ink-soft">
-                              {fmt(d.loyers.partialOf, { open: euros(rp.totalCents - rp.allocatedCents, locale), total: euros(rp.totalCents, locale) })}
-                            </span>
-                          )}
-                        </span>
-                        <span className="flex shrink-0 items-center gap-2.5">
-                          <span className="text-sm tabular-nums text-ink-soft">{euros(rp.totalCents, locale)}</span>
-                          <MetaBadge meta={meta[rp.status]} />
-                        </span>
-                      </li>
-                    ))}
-                  </ul>
-                  {/* Money received above what was due is said with the standing, beside it. */}
-                  <p className="mt-3 text-sm">
-                    <Link href={`/app/baux/${lease.id}?onglet=loyer`} className="font-semibold text-brand-700 hover:underline max-sm:inline-flex max-sm:min-h-10 max-sm:items-center">
-                      {d.baux.paymentsTitle}
-                    </Link>
-                  </p>
-                </div>
+              {/* The rent, as Loyers shows it: the same history, the same figures and the same
+                  actions (payment, reminders, papers), so nothing routine needs another screen. */}
+              {book ? (
+                <RentDetail
+                  mode="embedded"
+                  book={book}
+                  demo={demo}
+                  d={d}
+                  locale={locale}
+                  sample={!real}
+                  opened={null}
+                  listHref={loyersHref(line)}
+                  backTo={sheetHref(line)}
+                  sectionHref={loyersHref(line)}
+                />
+              ) : (
+                <p className="text-sm text-ink-soft">{d.bien.noLedgerYet}</p>
+              )}
+              <div className="mt-5 border-t border-sand-100 pt-3">
+                {/* What the figures above do not already say: who, the day it is due, the reference a transfer carries. */}
+                <Rows
+                  items={[
+                    { k: d.bien.tenant, v: line.tenantNames.join(", ") },
+                    { k: d.bien.dueDay, v: fmt(d.bien.dueDayValue, { n: ordinalDay(locale, lease.paymentDay) }) },
+                    { k: d.bien.reference, v: lease.rfReference || d.common.none },
+                  ]}
+                />
               </div>
+              <p className="mt-2 text-sm">
+                <Link href={`/app/baux/${lease.id}?onglet=loyer`} className="font-semibold text-brand-700 hover:underline max-sm:inline-flex max-sm:min-h-10 max-sm:items-center">
+                  {d.baux.paymentsTitle}
+                </Link>
+              </p>
               {/* Every running tenancy ends the same way: through the guided
                   departure, resumable where it stands. */}
               <div className="mt-5 flex flex-col gap-2.5 border-t border-sand-100 pt-4 sm:flex-row sm:items-center sm:justify-between">

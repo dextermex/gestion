@@ -1,7 +1,8 @@
 import Link from "next/link";
 import DegradedNote from "@/components/gestion/DegradedNote";
+import { Icon } from "@/components/pro/icons";
 import { Segments } from "@/components/gestion/Hero";
-import RentList, { type MonthOption, type RentRow } from "@/components/gestion/RentList";
+import RentList, { type ListSelect, type MonthOption, type RentRow } from "@/components/gestion/RentList";
 import { fold } from "@/lib/fold";
 import { getDemo, isSampleData } from "@/lib/demo";
 import { formatDate, formatMonth, formatPct, rentStatusMeta } from "@/lib/types";
@@ -14,6 +15,7 @@ import {
   bookSummary,
   bookView,
   buildRentBook,
+  collectionByMonth,
   findPeriod,
   monthLines,
   monthView,
@@ -22,7 +24,7 @@ import {
   type RentMonth,
   type UnitBook,
 } from "@/lib/gestion/rent-book";
-import RentDetail from "./detail";
+import RentDetail from "@/components/gestion/RentDetail";
 
 /**
  * Loyers, by rental unit.
@@ -35,13 +37,19 @@ import RentDetail from "./detail";
  * reads that month only.
  *
  * The address holds the screen: `vue` (retard, avenir, payes; the older
- * `impayes` still works), `mois` (YYYY-MM), `bien` (a lot) and `ouvrir`
+ * `impayes` still works), `mois` (YYYY-MM), `propriete` (one property's lots:
+ * where a property's sheet sends for more), `bien` (a lot) and `ouvrir`
  * (a rent period, opened in its lot's history: where a reminder link lands).
+ *
+ * The portfolio's view of the money a property's sheet shows for itself: the
+ * same rent book, the same history, the same actions, plus what only makes
+ * sense across lots (the views, the month, the property, the collection
+ * month by month).
  */
 export default async function LoyersPage({
   searchParams,
 }: {
-  searchParams: Promise<{ mois?: string; vue?: string; ouvrir?: string; bien?: string }>;
+  searchParams: Promise<{ mois?: string; vue?: string; ouvrir?: string; bien?: string; propriete?: string }>;
 }) {
   const params = await searchParams;
   const { locale, d } = await getI18n();
@@ -50,7 +58,13 @@ export default async function LoyersPage({
   const sample = await isSampleData();
   const rentMeta = rentStatusMeta(d);
   const liveMonth = TODAY.slice(0, 7);
-  const books = buildRentBook(demo);
+  const all = buildRentBook(demo);
+  // The properties that have rent to follow, by name; filtering by one is offered from two.
+  const properties = [...new Map(all.filter((b) => b.property.id).map((b) => [b.property.id, b.property.name])).entries()].sort((a, b) => a[1].localeCompare(b[1], "fr", { numeric: true }));
+  const propriete = params.propriete && properties.some(([id]) => id === params.propriete) ? params.propriete : null;
+  const books = propriete ? all.filter((b) => b.property.id === propriete) : all;
+  const leaseIds = new Set(books.flatMap((b) => b.tenancies.map((t) => t.lease.id)));
+  const periods = propriete ? RENT_PERIODS.filter((rp) => leaseIds.has(rp.leaseId)) : RENT_PERIODS;
 
   // The months a rent was asked for, a year back and the next one at most, and every month
   // Accueil pages through (a link from there opens the month it showed, rents or none); newest first.
@@ -60,11 +74,12 @@ export default async function LoyersPage({
   const month = params.mois && monthsAsked.includes(params.mois) ? params.mois : null;
   const view = parseView(params.vue);
 
-  /** The address of the screen: the view, the month and the lot, in that order; the bare page is everything. */
-  const hrefFor = (o: { vue?: BookView; mois?: string | null; bien?: string }) => {
+  /** The address of the screen: the view, the month, the property and the lot, in that order; the bare page is everything. */
+  const hrefFor = (o: { vue?: BookView; mois?: string | null; propriete?: string | null; bien?: string }) => {
     const q = new URLSearchParams();
     if (o.vue) q.set("vue", o.vue);
     if (o.mois) q.set("mois", o.mois);
+    if (o.propriete) q.set("propriete", o.propriete);
     if (o.bien) q.set("bien", o.bien);
     const qs = q.toString();
     return qs ? `/app/loyers?${qs}` : "/app/loyers";
@@ -78,12 +93,13 @@ export default async function LoyersPage({
   const count = (v: BookView) => lines.filter((l) => l.view === v).length;
   const listed = view ? lines.filter((l) => l.view === view) : lines;
 
-  const opened = params.ouvrir ? findPeriod(books, params.ouvrir) : null;
-  const picked = params.bien ? (books.find((b) => b.key === params.bien) ?? null) : null;
+  // A lot or a month the address names is shown even outside the filters: it was asked for by name.
+  const opened = params.ouvrir ? findPeriod(all, params.ouvrir) : null;
+  const picked = params.bien ? (all.find((b) => b.key === params.bien) ?? null) : null;
   const selected = picked ?? opened?.book ?? listed[0]?.book ?? null;
   const explicit = Boolean(picked || opened);
-  const listHref = hrefFor({ vue: view, mois: month });
-  const backTo = hrefFor({ vue: view, mois: month, bien: selected?.key });
+  const listHref = hrefFor({ vue: view, mois: month, propriete });
+  const backTo = hrefFor({ vue: view, mois: month, propriete, bien: selected?.key });
 
   /** "juil., août"; past three months, a count ("5 mois"). */
   const shortMonths = (periods: readonly string[]) =>
@@ -124,7 +140,7 @@ export default async function LoyersPage({
     const meta = m ? rentMeta[m.state] : rentMeta[tone];
     return {
       key: b.key,
-      href: hrefFor({ vue: view, mois: month, bien: b.key }),
+      href: hrefFor({ vue: view, mois: month, propriete, bien: b.key }),
       title: b.title,
       sub: `${who} · ${fmt(d.loyers.rowRent, { amount: eurosTight(b.monthlyCents, locale) })}`,
       amount,
@@ -140,17 +156,26 @@ export default async function LoyersPage({
     };
   });
 
-  const summary = bookSummary(books, RENT_PERIODS, TODAY, month);
+  const summary = bookSummary(books, periods, TODAY, month);
+  const evolution = collectionByMonth(periods, TODAY);
   const collectedPct = summary.expectedCents > 0 ? Math.round((summary.collectedCents / summary.expectedCents) * 100) : 0;
   const monthOptions: MonthOption[] = [
-    { value: "", label: d.loyers.monthAll, href: hrefFor({ vue: view }) },
-    ...monthsAsked.map((m) => ({ value: m, label: formatMonth(m, locale), href: hrefFor({ vue: view, mois: m }) })),
+    { value: "", label: d.loyers.monthAll, href: hrefFor({ vue: view, propriete }) },
+    ...monthsAsked.map((m) => ({ value: m, label: formatMonth(m, locale), href: hrefFor({ vue: view, mois: m, propriete }) })),
+  ];
+  const propertyOptions: MonthOption[] = [
+    { value: "", label: d.loyers.propertyAll, href: hrefFor({ vue: view, mois: month }) },
+    ...properties.map(([id, name]) => ({ value: id, label: name, href: hrefFor({ vue: view, mois: month, propriete: id }) })),
+  ];
+  const selects: ListSelect[] = [
+    { id: "propriete", label: d.loyers.propertyLabel, value: propriete ?? "", options: properties.length > 1 || propriete ? propertyOptions : [] },
+    { id: "mois", label: d.loyers.monthLabel, value: month ?? "", options: monthOptions },
   ];
   const views = [
-    { href: hrefFor({ mois: month }), label: d.loyers.tabAll, count: lines.length, current: view === undefined },
-    { href: hrefFor({ vue: "retard", mois: month }), label: d.loyers.viewLate, count: count("retard"), current: view === "retard" },
-    { href: hrefFor({ vue: "avenir", mois: month }), label: d.loyers.viewSoon, count: count("avenir"), current: view === "avenir" },
-    { href: hrefFor({ vue: "payes", mois: month }), label: d.loyers.tabPaid, count: count("payes"), current: view === "payes" },
+    { href: hrefFor({ mois: month, propriete }), label: d.loyers.tabAll, count: lines.length, current: view === undefined },
+    { href: hrefFor({ vue: "retard", mois: month, propriete }), label: d.loyers.viewLate, count: count("retard"), current: view === "retard" },
+    { href: hrefFor({ vue: "avenir", mois: month, propriete }), label: d.loyers.viewSoon, count: count("avenir"), current: view === "avenir" },
+    { href: hrefFor({ vue: "payes", mois: month, propriete }), label: d.loyers.tabPaid, count: count("payes"), current: view === "payes" },
   ];
 
   return (
@@ -159,7 +184,7 @@ export default async function LoyersPage({
       {/* A read of this page failed (the shell says when the whole workspace could not be read). */}
       <DegradedNote tables={DEGRADED.filter((t) => t !== "hydration")} d={d} />
 
-      {books.length === 0 ? (
+      {all.length === 0 ? (
         <section className="hero-card relative overflow-hidden rounded-[28px] px-6 py-8 text-ink sm:px-9">
           <h2 className="text-xl font-semibold">{d.loyers.emptyNoneTitle}</h2>
           <p className="mt-2 max-w-prose text-[15px] text-ink-soft">{d.loyers.emptyNoneBody}</p>
@@ -197,6 +222,52 @@ export default async function LoyersPage({
                 </dd>
               </div>
             </dl>
+            {evolution.length > 1 && (
+              <details className="group mt-3 border-t border-white/70 pt-2">
+                <summary className="flex min-h-10 cursor-pointer list-none items-center gap-1.5 text-sm font-semibold text-brand-800 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-600 max-sm:min-h-11 [&::-webkit-details-marker]:hidden">
+                  {d.loyers.evolutionTitle}
+                  <Icon name="chevron-down" size={15} className="transition-transform group-open:rotate-180" />
+                </summary>
+                <div className="scroll-x mt-1 overflow-x-auto">
+                  <table className="w-full min-w-[30rem] text-sm tabular-nums">
+                    <thead>
+                      <tr className="text-left text-xs font-semibold text-ink-soft">
+                        <th className="py-1.5 pr-3 font-semibold">{d.loyers.colMonth}</th>
+                        <th className="py-1.5 pr-3 text-right font-semibold">{d.loyers.colExpected}</th>
+                        <th className="py-1.5 pr-3 text-right font-semibold">{d.loyers.colCollected}</th>
+                        <th className="py-1.5 pr-3 font-semibold">{d.loyers.colRate}</th>
+                        <th className="py-1.5 text-right font-semibold">{d.loyers.colStillLate}</th>
+                      </tr>
+                    </thead>
+                    <tbody className="divide-y divide-white/70">
+                      {evolution.map((e) => {
+                        const pct = e.expectedCents > 0 ? Math.round((e.collectedCents / e.expectedCents) * 100) : 0;
+                        return (
+                          <tr key={e.month}>
+                            <td className="py-1.5 pr-3">
+                              <Link href={hrefFor({ mois: e.month, propriete })} replace scroll={false} className="font-semibold text-brand-800 hover:underline">
+                                {formatMonth(e.month, locale)}
+                              </Link>
+                            </td>
+                            <td className="py-1.5 pr-3 text-right text-ink">{eurosTight(e.expectedCents, locale)}</td>
+                            <td className="py-1.5 pr-3 text-right text-emerald-700">{eurosTight(e.collectedCents, locale)}</td>
+                            <td className="py-1.5 pr-3">
+                              <span className="flex items-center gap-2">
+                                <span aria-hidden className="block h-1.5 w-14 overflow-hidden rounded-full bg-white/80">
+                                  <span className="block h-full rounded-full bg-emerald-600" style={{ width: `${Math.min(100, pct)}%` }} />
+                                </span>
+                                <span className="text-ink">{formatPct(pct, locale)}</span>
+                              </span>
+                            </td>
+                            <td className={`py-1.5 text-right ${e.overdueCents > 0 ? "font-semibold text-red-700" : "text-ink-soft"}`}>{eurosTight(e.overdueCents, locale)}</td>
+                          </tr>
+                        );
+                      })}
+                    </tbody>
+                  </table>
+                </div>
+              </details>
+            )}
           </section>
 
           <RentList
@@ -204,16 +275,15 @@ export default async function LoyersPage({
             selected={selected?.key ?? null}
             explicit={explicit}
             toolbar={<Segments label={d.loyers.tabsAria} items={views} />}
-            months={monthOptions}
-            month={month ?? ""}
-            labels={{ list: d.loyers.listAria, detail: d.loyers.detailAria, month: d.loyers.monthLabel, search: d.loyers.searchLabel, noMatch: d.loyers.searchNoMatch }}
+            selects={selects}
+            labels={{ list: d.loyers.listAria, detail: d.loyers.detailAria, search: d.loyers.searchLabel, noMatch: d.loyers.searchNoMatch }}
             empty={
               month && lines.length === 0 ? (
                 d.loyers.nothingDue
               ) : (
                 <>
                   {d.loyers.emptyView}{" "}
-                  <Link href={hrefFor({ mois: month })} replace scroll={false} className="font-semibold text-brand-700 hover:underline">
+                  <Link href={hrefFor({ mois: month, propriete })} replace scroll={false} className="font-semibold text-brand-700 hover:underline">
                     {d.loyers.emptyViewAll}
                   </Link>
                 </>

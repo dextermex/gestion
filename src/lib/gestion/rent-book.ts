@@ -1,6 +1,6 @@
 import type { DemoData } from "@/lib/demo";
 import type { DemoLease, DemoProperty, DemoRentPeriod, DemoUnit } from "@/lib/demo/data";
-import { diffDays } from "@/domain/dates";
+import { addMonths, diffDays } from "@/domain/dates";
 import { effectiveLeaseStatus, isOverdue } from "@/lib/gestion/ledger";
 import { isLettable, kindOf, type PropertyKind } from "@/lib/gestion/portfolio";
 
@@ -350,4 +350,36 @@ export const HISTORY_SHOWN = 6;
 export function shownByDefault(book: UnitBook, tenancy: Tenancy, index: number, month: RentMonth, opened: string | null): boolean {
   if (month.openCents > 0 || month.id === opened) return true;
   return tenancy === book.tenancies[0] && index < HISTORY_SHOWN;
+}
+
+/** A month's collection across the lots on screen: what was asked, what came in, what of it is still behind today. */
+export interface MonthCollection {
+  /** YYYY-MM */
+  month: string;
+  expectedCents: number;
+  collectedCents: number;
+  overdueCents: number;
+}
+
+/**
+ * The last months' collection, newest first, from the same periods as every
+ * other figure: a month written off asks for nothing, and what is still
+ * behind is the ledger's line. Months that asked for nothing are left out.
+ */
+export function collectionByMonth(periods: readonly DemoRentPeriod[], today: string, count = 12): MonthCollection[] {
+  const live = `${today.slice(0, 7)}-01`;
+  const out: MonthCollection[] = [];
+  for (let i = 0; i < count; i++) {
+    const month = addMonths(live, -i).slice(0, 7);
+    const of = periods.filter((rp) => rp.period === month && rp.status !== "written_off");
+    const expectedCents = of.reduce((a, rp) => a + rp.totalCents, 0);
+    if (expectedCents === 0) continue;
+    out.push({
+      month,
+      expectedCents,
+      collectedCents: of.reduce((a, rp) => a + Math.min(rp.allocatedCents, rp.totalCents), 0),
+      overdueCents: of.filter((rp) => isOverdue(rp, today)).reduce((a, rp) => a + rp.totalCents - rp.allocatedCents, 0),
+    });
+  }
+  return out;
 }

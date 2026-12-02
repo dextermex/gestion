@@ -18,6 +18,8 @@ export interface RentActionsLabels {
   lease: string;
   write: string;
   unit: string;
+  /** Loyers, filtered to this property (on a property's own sheet). */
+  section: string;
 }
 
 type Entry = { id: string; label: string; icon: IconName } & ({ href: string } | { run: () => void });
@@ -38,6 +40,7 @@ export default function RentActions({
   leaseHref,
   writeHref,
   unitHref,
+  sectionHref = null,
   labels,
 }: {
   leaseId: string;
@@ -47,7 +50,10 @@ export default function RentActions({
   papersPeriodId: string | null;
   leaseHref: string;
   writeHref: string | null;
-  unitHref: string;
+  /** The lot's sheet; absent on that sheet itself. */
+  unitHref: string | null;
+  /** Loyers filtered to the property; present on the property's own sheet. */
+  sectionHref?: string | null;
   labels: RentActionsLabels;
 }) {
   const [open, setOpen] = useState(false);
@@ -67,7 +73,8 @@ export default function RentActions({
     ...(papersPeriodId ? [{ id: "papers", label: labels.papers, icon: "documents" as const, run: () => showMonth(papersPeriodId) }] : []),
     { id: "lease", label: labels.lease, icon: "contract", href: leaseHref },
     ...(writeHref ? [{ id: "write", label: labels.write, icon: "messages" as const, href: writeHref }] : []),
-    { id: "unit", label: labels.unit, icon: "home", href: unitHref },
+    ...(unitHref ? [{ id: "unit", label: labels.unit, icon: "home" as const, href: unitHref }] : []),
+    ...(sectionHref ? [{ id: "section", label: labels.section, icon: "key" as const, href: sectionHref }] : []),
   ];
 
   // The dropdown opens on its first entry, so the arrows and Enter work at once.

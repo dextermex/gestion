@@ -10,31 +10,27 @@ import { Step, Steps } from "@/components/gestion/Hero";
 import { Icon } from "@/components/pro/icons";
 import type { DemoData } from "@/lib/demo";
 import type { Dict } from "@/lib/i18n";
-import { dateInWords, fmt, plural, type Locale } from "@/lib/i18n/config";
+import { fmt, plural, type Locale } from "@/lib/i18n/config";
 import { euros, formatDate, formatMonth, rentStatusMeta } from "@/lib/types";
 import { assessArrears, type ArrearsStage } from "@/domain/arrears/ladder";
 import { existingOf, generateLabels } from "@/lib/documents/labels";
-import { eurosTight } from "@/lib/gestion/standing-view";
+import { eurosTight, monthsInWords } from "@/lib/gestion/standing-view";
 import { shownByDefault, type RentMonth, type Tenancy, type UnitBook } from "@/lib/gestion/rent-book";
 
 type Stage = Exclude<ArrearsStage, "none">;
-
-/** "juillet et août 2026"; a long run reads as a count from its start ("7 mois, depuis mars 2026"). */
-export function monthsInWords(periods: readonly string[], d: Dict, locale: Locale): string {
-  if (periods.length === 0) return "";
-  if (periods.length > 4) return fmt(d.loyers.monthsSince, { n: periods.length, month: dateInWords(new Date(`${periods[0]}-01T00:00:00`), locale, { month: "long", year: "numeric" }) });
-  const oneYear = new Set(periods.map((p) => p.slice(0, 4))).size === 1;
-  const words = periods.map((p, i) =>
-    dateInWords(new Date(`${p}-01T00:00:00`), locale, oneYear && i < periods.length - 1 ? { month: "long" } : { month: "long", year: "numeric" }),
-  );
-  return words.length === 1 ? words[0] : `${words.slice(0, -1).join(", ")} ${d.loyers.and} ${words[words.length - 1]}`;
-}
 
 /**
  * One lot's rent: who, what is asked each month, where this month stands,
  * what is left in all, then every month with what was expected, what came
  * in and what is still open. Each month opens on its papers and, when it is
  * behind, on the reminder ladder the law sets, recorded step by step.
+ *
+ * The same history on both levels: in Loyers beside the list of every lot
+ * (`page`), and inside the lot's own sheet (`embedded`), where the sheet
+ * already says whose and where, so only the figures, the history and the
+ * actions are drawn, and the actions lead to Loyers filtered to the property.
+ * One component, one set of figures: a payment recorded on either screen is
+ * read the same way by both.
  */
 export default function RentDetail({
   book,
@@ -45,6 +41,8 @@ export default function RentDetail({
   opened,
   listHref,
   backTo,
+  mode = "page",
+  sectionHref = null,
 }: {
   book: UnitBook;
   demo: DemoData;
@@ -57,6 +55,10 @@ export default function RentDetail({
   listHref: string;
   /** This screen's address, for the papers' controls. */
   backTo: string;
+  /** In Loyers beside the list, or inside the lot's own sheet. */
+  mode?: "page" | "embedded";
+  /** Inside a sheet: Loyers, filtered to this property, for everything beyond it. */
+  sectionHref?: string | null;
 }) {
   const { ARREARS_ACTIONS, CONVERSATIONS, ORG, REGISTERED_LETTERS, TODAY, generatedFor } = demo;
   const rentMeta = rentStatusMeta(d);
@@ -302,35 +304,51 @@ export default function RentDetail({
     );
   });
 
+  const actionLabels = { trigger: d.loyers.actions, close: d.common.close, pay: d.loyers.actPay, remind: d.loyers.actRemind, papers: d.loyers.actPapers, lease: d.loyers.openLease, write: d.loyers.actWrite, unit: d.loyers.actUnit, section: d.loyers.actSection };
+  const actions = (
+    <RentActions
+      leaseId={lease.id}
+      remindPeriodId={remind?.id ?? null}
+      papersPeriodId={cur?.id ?? book.tenancies[0]?.months[0]?.id ?? null}
+      leaseHref={`/app/baux/${lease.id}`}
+      writeHref={writeHref}
+      unitHref={mode === "page" ? unitHref : null}
+      sectionHref={mode === "embedded" ? sectionHref : null}
+      labels={actionLabels}
+    />
+  );
+  const embedded = mode === "embedded";
+
   return (
-    <article className="ui-card rounded-[28px] border border-sand-200/80 bg-white/85 p-4 sm:p-6" data-rent-detail={book.key}>
-      <div className="mb-3 xl:hidden">
-        <BackLink href={listHref} label={d.loyers.backToList} backLabel={d.common.back} />
-      </div>
-      <header className="flex items-start gap-4 max-sm:flex-col max-sm:gap-3">
-        <span aria-hidden className="block h-16 w-16 shrink-0 overflow-hidden rounded-2xl max-sm:hidden">
-          <PropertyPhoto url={book.photoUrl} thumbUrl={book.photoThumbUrl} kind={book.kind} alt="" rounded="rounded-2xl" />
-        </span>
-        <div className="min-w-0 flex-1 max-sm:w-full">
-          <h2 className="text-xl font-semibold leading-tight tracking-[-0.01em] text-ink">{book.title}</h2>
-          <p className="mt-0.5 text-sm text-ink-soft">{book.property.address}</p>
-          <p className="mt-1.5 flex flex-wrap items-center gap-x-1.5 gap-y-1 text-sm text-ink">
-            <Icon name="user" size={15} className="shrink-0 text-ink-soft" />
-            <span className="font-medium">{book.tenantNames.join(", ") || d.common.none}</span>
-            {!book.live && <span className="rounded-full bg-neutral-200 px-2 py-0.5 text-xs font-semibold text-neutral-700">{d.loyers.formerTenant}</span>}
-          </p>
-          <p className="mt-0.5 text-sm text-ink-soft">{leaseLine}</p>
+    <div className={embedded ? "" : "ui-card rounded-[28px] border border-sand-200/80 bg-white/85 p-4 sm:p-6"} data-rent-detail={book.key}>
+      {embedded ? (
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <h3 className="text-[15px] font-semibold text-ink">{d.loyers.rentTitle}</h3>
+          {actions}
         </div>
-        <RentActions
-          leaseId={lease.id}
-          remindPeriodId={remind?.id ?? null}
-          papersPeriodId={cur?.id ?? book.tenancies[0]?.months[0]?.id ?? null}
-          leaseHref={`/app/baux/${lease.id}`}
-          writeHref={writeHref}
-          unitHref={unitHref}
-          labels={{ trigger: d.loyers.actions, close: d.common.close, pay: d.loyers.actPay, remind: d.loyers.actRemind, papers: d.loyers.actPapers, lease: d.loyers.openLease, write: d.loyers.actWrite, unit: d.loyers.actUnit }}
-        />
-      </header>
+      ) : (
+        <>
+          <div className="mb-3 xl:hidden">
+            <BackLink href={listHref} label={d.loyers.backToList} backLabel={d.common.back} />
+          </div>
+          <header className="flex items-start gap-4 max-sm:flex-col max-sm:gap-3">
+            <span aria-hidden className="block h-16 w-16 shrink-0 overflow-hidden rounded-2xl max-sm:hidden">
+              <PropertyPhoto url={book.photoUrl} thumbUrl={book.photoThumbUrl} kind={book.kind} alt="" rounded="rounded-2xl" />
+            </span>
+            <div className="min-w-0 flex-1 max-sm:w-full">
+              <h2 className="text-xl font-semibold leading-tight tracking-[-0.01em] text-ink">{book.title}</h2>
+              <p className="mt-0.5 text-sm text-ink-soft">{book.property.address}</p>
+              <p className="mt-1.5 flex flex-wrap items-center gap-x-1.5 gap-y-1 text-sm text-ink">
+                <Icon name="user" size={15} className="shrink-0 text-ink-soft" />
+                <span className="font-medium">{book.tenantNames.join(", ") || d.common.none}</span>
+                {!book.live && <span className="rounded-full bg-neutral-200 px-2 py-0.5 text-xs font-semibold text-neutral-700">{d.loyers.formerTenant}</span>}
+              </p>
+              <p className="mt-0.5 text-sm text-ink-soft">{leaseLine}</p>
+            </div>
+            {actions}
+          </header>
+        </>
+      )}
 
       <dl className="mt-5 grid grid-cols-1 divide-y divide-sand-200/70 rounded-2xl border border-sand-200/70 bg-white/70 sm:grid-cols-3 sm:divide-x sm:divide-y-0">
         <div className="grid grid-cols-[minmax(0,1fr)_auto] items-baseline gap-x-3 px-4 py-3 sm:block">
@@ -375,6 +393,6 @@ export default function RentDetail({
         </div>
       </section>
       {book.overdueCents > 0 && <LegalNote>{d.loyers.arrearsLegal}</LegalNote>}
-    </article>
+    </div>
   );
 }
