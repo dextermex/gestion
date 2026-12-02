@@ -19,6 +19,7 @@ import {
   OccupancyPill,
   OwedStat,
   Overview,
+  PropertyFinances,
   Rental,
   TabBar,
   Technical,
@@ -64,8 +65,8 @@ export default async function LotPage({
   const lettable = isLettable(unit);
 
   const visible: readonly Tab[] = lettable
-    ? ["apercu", "location", "technique", "interventions", "documents", "historique"]
-    : ["apercu", "technique", "interventions", "documents", "historique"];
+    ? ["apercu", "location", "finances", "technique", "interventions", "documents", "historique"]
+    : ["apercu", "finances", "technique", "interventions", "documents", "historique"];
   const tab: Tab = (visible as readonly string[]).includes(onglet ?? "") ? (onglet as Tab) : "apercu";
   const base = `/app/biens/${p.id}/lots/${unit.id}`;
   const menu = propertyMenu(card, demo, d, locale);
@@ -97,7 +98,7 @@ export default async function LotPage({
         <span className="text-ink">{unit.label}</span>
       </div>
 
-      {/* On a phone: the facts first, one full-width Modifier, the figures, then the photograph as a wide strip when there is one. */}
+      {/* On a phone: the cover first as a wide strip (the photograph, or the drawn house), then the facts, one full-width Modifier and the figures (e2e/tests/property-phone.spec.ts). */}
       <div className="mb-5 grid grid-cols-1 gap-5 lg:grid-cols-[minmax(0,22rem)_1fr]">
         <div className="aspect-[4/3] w-full overflow-hidden rounded-2xl max-sm:aspect-[16/9]" data-cover>
           <PropertyPhoto
@@ -165,6 +166,7 @@ export default async function LotPage({
 
       {tab === "apercu" && <Overview card={card} demo={demo} d={d} locale={locale} real={real} base={base} />}
       {tab === "location" && lettable && <Rental card={card} demo={demo} d={d} locale={locale} real={real} />}
+      {tab === "finances" && <PropertyFinances card={card} demo={demo} d={d} locale={locale} real={real} base={base} />}
       {tab === "technique" && <Technical card={card} demo={demo} d={d} locale={locale} />}
       {tab === "interventions" && <Interventions card={card} demo={demo} d={d} locale={locale} />}
       {tab === "documents" && <Documents card={card} demo={demo} d={d} locale={locale} />}

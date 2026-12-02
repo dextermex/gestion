@@ -31,13 +31,19 @@ export async function POST(req: NextRequest) {
   if ("problem" in parsed) return NextResponse.json({ error: "invalid", problem: parsed.problem }, { status: 400 });
   const today = todayISO();
 
-  // The lot and the supplier are this workspace's, or nothing.
+  // The lot, the property and the supplier are this workspace's, or nothing.
   let propertyId: string | null = null;
   if (parsed.unitId) {
     const { data: unit, error } = await g.from("units").select("id,property_id").eq("org_id", org.id).eq("id", parsed.unitId).maybeSingle();
     if (error) return dbError("bill unit lookup", error);
     if (!unit) return NextResponse.json({ error: "invalid", problem: "unit" }, { status: 400 });
     propertyId = String(unit.property_id);
+  } else if (parsed.propertyId) {
+    // A bill for the whole property (entered from its page): on no lot, but on that property, if it is this workspace's.
+    const { data: property, error } = await g.from("properties").select("id").eq("org_id", org.id).eq("id", parsed.propertyId).maybeSingle();
+    if (error) return dbError("bill property lookup", error);
+    if (!property) return NextResponse.json({ error: "invalid", problem: "property" }, { status: 400 });
+    propertyId = String(property.id);
   }
   if (parsed.supplierContactId) {
     const { data: contact, error } = await g.from("contacts").select("id").eq("org_id", org.id).eq("id", parsed.supplierContactId).maybeSingle();

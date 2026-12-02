@@ -24,6 +24,9 @@ describe("bills", () => {
     expect(parseBillInput({ subject: "x", category: "insurance", vatRate: "21", amount: "10" })).toEqual({ problem: "vat" });
     expect(parseBillInput({ subject: "x", category: "insurance", vatRate: "0", amount: "0" })).toEqual({ problem: "amount" });
     expect(parseBillInput({ subject: "x", category: "insurance", vatRate: "0", amount: "10", docDate: "2026-13-40" })).toEqual({ problem: "date" });
+    // A bill entered from a property's page names that property; none when the form says nothing.
+    expect(parseBillInput({ subject: "Ramonage", category: "maintenance_repairs", vatRate: "17", amount: "180", propertyId: " p-1 " })).toMatchObject({ propertyId: "p-1", unitId: null });
+    expect(parseBillInput({ subject: "Ramonage", category: "maintenance_repairs", vatRate: "17", amount: "180" })).toMatchObject({ propertyId: null });
     // Cash flow is on unless the form says otherwise; income is the other direction.
     expect(parseBillInput({ subject: "Loyer garage", category: "other_frais", vatRate: "0", amount: "80", direction: "income" })).toMatchObject({ cashflow: true, direction: "income" });
   });

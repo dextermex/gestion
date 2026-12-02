@@ -102,6 +102,16 @@ is read identically by both. A property links to its section already filtered to
 (`/app/loyers?propriete=<id>`, "Voir dans Loyers"); the section links back to the
 property. Nothing is shown twice on one screen.
 
+Everything about a property is reachable from its page; not everything is on its overview.
+The head carries the facts and the four figures (tenant, monthly rent, what is owed, next
+due date); the overview adds only what needs the owner now: the rent's standing with its
+actions, how to reach the tenants, the dossiers in preparation and the interventions still
+open, each shown only when there is something to show. The rest has its tab: Location (the
+lease and every month), Finances (the year's money, the bills to pay and a bill entered on
+the spot, the same `BillRow` and engines as Finances), Technique (type, cadastre, energy,
+meters, insurance), Interventions, Documents, Historique. Clarity before the number of
+things on screen.
+
 Show three recommended actions before a labelled disclosure. Recent activity uses
 separate dates, event titles, context and amounts. Preserve all facts and links.
 Charts plot actual monthly values against a shared zero baseline; selected-month

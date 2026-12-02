@@ -15,7 +15,7 @@ import type { Dict } from "@/lib/i18n";
 import { INTL_LOCALE, fmt, plural, type Locale } from "@/lib/i18n/config";
 import { eurosWhole, rentStatusMeta } from "@/lib/types";
 import { eurosTight, standingText } from "@/lib/gestion/standing-view";
-import { Documents, History, Interventions, Overview, TabBar, Technical, modifyLabels, type Tab } from "./sheet";
+import { Documents, History, Interventions, Overview, PropertyFinances, TabBar, Technical, modifyLabels, type Tab } from "./sheet";
 
 /**
  * A building's page: the photograph, the name, four figures that say how
@@ -24,7 +24,7 @@ import { Documents, History, Interventions, Overview, TabBar, Technical, modifyL
  * same one the Biens cards use, so the building can never disagree with
  * its own lots. A lot opens as a sheet of its own; the tenancy lives there.
  */
-export const BUILDING_TABS: readonly Tab[] = ["apercu", "lots", "technique", "interventions", "documents", "historique"];
+export const BUILDING_TABS: readonly Tab[] = ["apercu", "lots", "finances", "technique", "interventions", "documents", "historique"];
 
 const KIND_LABEL: Record<string, (d: Dict) => string> = {
   dwelling: (d) => d.bien.lotKindApartment,
@@ -123,7 +123,7 @@ export default function BuildingSheet({
         <BackLink href="/app/biens" label={d.biens.backToList} backLabel={d.common.back} />
       </div>
 
-      {/* On a phone: the facts first, one full-width Modifier, the figures, then the photograph as a wide strip when there is one. */}
+      {/* On a phone: the cover first as a wide strip (the photograph, or the drawn house), then the facts, one full-width Modifier and the figures (e2e/tests/property-phone.spec.ts). */}
       <div className="mb-5 grid grid-cols-1 gap-5 lg:grid-cols-[minmax(0,22rem)_1fr]">
         <div className="relative aspect-[4/3] w-full overflow-hidden rounded-2xl max-sm:aspect-[16/9]" data-cover>
           <PropertyPhoto url={p.photoUrl} kind="building" alt={fmt(d.biens.photoAlt, { property: p.name })} rounded="rounded-2xl" />
@@ -228,6 +228,7 @@ export default function BuildingSheet({
           }
         />
       )}
+      {tab === "finances" && <PropertyFinances card={card} demo={demo} d={d} locale={locale} real={real} />}
       {tab === "technique" && <Technical card={card} demo={demo} d={d} locale={locale} />}
       {tab === "interventions" && <Interventions card={card} demo={demo} d={d} locale={locale} />}
       {tab === "documents" && <Documents card={card} demo={demo} d={d} locale={locale} />}

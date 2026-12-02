@@ -1,19 +1,19 @@
 import Link from "next/link";
 import { Badge } from "@/components/pro/ui";
 import { LegalNote, Panel } from "@/components/gestion/bits";
-import BillActions from "@/components/gestion/BillActions";
+import BillRow, { billCategoryLabels } from "@/components/gestion/BillRow";
 import BillUpload from "@/components/gestion/BillUpload";
 import { FlowBars, PropertyFlows, ShareBars, type FlowBar } from "@/components/gestion/FlowBars";
 import QuerySelect from "@/components/gestion/QuerySelect";
-import { FoldRow, GroupHead, Hero, HeroAction, HeroStat, MonthSwitch, Money, Row, Rows, Section, Segments } from "@/components/gestion/Hero";
+import { GroupHead, Hero, HeroAction, HeroStat, MonthSwitch, Money, Row, Rows, Section, Segments } from "@/components/gestion/Hero";
 import { getDemo, isSampleData } from "@/lib/demo";
 import type { DemoData } from "@/lib/demo";
-import { euros, eurosWhole, formatDate, formatMonth, formatPct } from "@/lib/types";
+import { euros, eurosWhole, formatMonth, formatPct } from "@/lib/types";
 import type { Locale } from "@/lib/i18n/config";
 import { getI18n } from "@/lib/i18n";
 import { dateInWords, fmt } from "@/lib/i18n/config";
 import type { Dict } from "@/lib/i18n/fr";
-import { billState, type BillCategory } from "@/lib/gestion/bills";
+import type { BillCategory } from "@/lib/gestion/bills";
 import { managementFeeVat } from "@/domain/fiscal/vat";
 import { splitExact } from "@/domain/money";
 import { addMonths } from "@/domain/dates";
@@ -57,18 +57,6 @@ function sampleStatement(demo: DemoData) {
     artisan: contactById("c-krier"),
     boilerTicket,
     unit3b: unitById("u-b-3b").label,
-  };
-}
-
-function categoryLabels(d: Dict): Record<BillCategory, string> {
-  return {
-    maintenance_repairs: d.finance.billCatRepair,
-    permanent_charges: d.finance.billCatUtilities,
-    insurance: d.finance.billCatInsurance,
-    management_fees: d.finance.billCatFees,
-    impot_foncier: d.finance.billCatTax,
-    debt_interest: d.finance.billCatInterest,
-    other_frais: d.finance.billCatOther,
   };
 }
 
@@ -233,7 +221,7 @@ export default async function FinancePage({ searchParams }: { searchParams: Prom
         unitId: "u-b-3b",
       }
     : null;
-  const categories = categoryLabels(d);
+  const categories = billCategoryLabels(d);
 
   // The month, the stretch of months, the property and the view of the books: all four live in the address.
   const liveMonth = TODAY.slice(0, 7);
@@ -299,50 +287,8 @@ export default async function FinancePage({ searchParams }: { searchParams: Prom
   }));
 
   type Bill = (typeof BILLS)[number];
-  /** A bill as a row: who and what, where and its state in words, the amount; its details and its one action inside. */
-  const billRow = (bill: Bill) => {
-    const state = billState(bill, TODAY);
-    const words =
-      state === "paid" ? fmt(f.billPaidOn, { date: formatDate(bill.paidOn, locale) }) : state === "overdue" ? fmt(f.billLateSince, { date: formatDate(bill.dueOn, locale) }) : bill.dueOn ? fmt(f.billDueOn, { date: formatDate(bill.dueOn, locale) }) : f.billNoDue;
-    const income = bill.direction === "income";
-    return (
-      <FoldRow
-        key={bill.id}
-        attrs={{ "data-bill": bill.id }}
-        icon={income ? "euro" : "documents"}
-        tone={state === "overdue" ? "late" : state === "paid" ? "quiet" : "plain"}
-        title={bill.supplierName || bill.subject}
-        sub={[words, bill.supplierName ? bill.subject : ""].filter(Boolean).join(" · ")}
-        right={`${income ? "+" : "−"} ${eurosWhole(bill.amountCents, locale)}`}
-        rightTone={income ? "in" : state === "overdue" ? "late" : state === "paid" ? "soft" : "plain"}
-      >
-        <dl className="grid grid-cols-1 gap-x-8 gap-y-1.5 text-[13px] sm:grid-cols-2">
-          {(
-            [
-              [f.billsColAmount, `${euros(bill.amountCents, locale)}${bill.vatCents > 0 ? ` · ${fmt(f.billVatOf, { vat: euros(bill.vatCents, locale) })}` : ""}`],
-              [f.billsColDate, formatDate(billDay(bill), locale)],
-              [f.billCategory, categories[bill.category]],
-              ...(bill.unitLabel ? [[f.billUnit, bill.unitLabel] as [string, string]] : []),
-              ...(bill.docNo ? [[f.billDocNo, bill.docNo] as [string, string]] : []),
-            ] as Array<[string, string]>
-          ).map(([label, value]) => (
-            <div key={label} className="flex items-baseline justify-between gap-3">
-              <dt className="text-ink-soft">{label}</dt>
-              <dd className="text-right font-medium tabular-nums text-ink">{value}</dd>
-            </div>
-          ))}
-        </dl>
-        <div className="mt-3 flex flex-wrap items-center gap-3">
-          {state !== "paid" && <BillActions billId={bill.id} todayISO={TODAY} locale={locale} writable={writable} labels={{ markPaid: f.billPaid, markedPaid: f.billMarkedPaid, failed: f.billFailed }} />}
-          {bill.hasDocument && bill.documentId && (
-            <a href={`/api/documents/${encodeURIComponent(bill.documentId)}/fichier`} className="inline-flex min-h-10 items-center text-sm font-semibold text-brand-700 hover:underline">
-              {f.billOpenDoc}
-            </a>
-          )}
-        </div>
-      </FoldRow>
-    );
-  };
+  /** A bill as a row (the same row a property's Finances tab shows): who and what, its state, the amount; its details and its one action inside. */
+  const billRow = (bill: Bill) => <BillRow key={bill.id} bill={bill} today={TODAY} locale={locale} d={d} writable={writable} />;
 
   return (
     <div className="space-y-8">
@@ -405,6 +351,12 @@ export default async function FinancePage({ searchParams }: { searchParams: Prom
                 value={property?.id ?? ""}
                 options={[{ value: "", label: f.allProperties, href: hrefFor({ bien: null }) }, ...PROPERTIES.map((p) => ({ value: p.id, label: p.name, href: hrefFor({ bien: p.id }) }))]}
               />
+            )}
+            {/* Narrowed to one property: the way back to that property's own page, where its money sits beside everything else. */}
+            {property && (
+              <Link href={`/app/biens/${encodeURIComponent(property.id)}`} className="inline-flex min-h-10 items-center rounded-xl px-2 text-sm font-semibold text-brand-700 hover:underline max-sm:min-h-11">
+                {d.loyers.actUnit}
+              </Link>
             )}
           </div>
         )}

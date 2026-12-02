@@ -149,3 +149,41 @@ describe("a bill whose piece was put in the bucket by the browser", () => {
     expect((await bill(`${ORG}/tickets/l-1/11111111-2222-4333-8444-555555555555.pdf`)).status).toBe(400);
   });
 });
+
+describe("a bill entered from a property's page", () => {
+  it("is filed on that property when it sits on no lot, on the lot's own property when it names one, never on another workspace's", async () => {
+    const db = new FakeDb(today);
+    db.insertRow("agencies", { id: ORG, name: "Cabinet Test" });
+    db.insertRow("properties", { id: "p-1", org_id: ORG, name: "Résidence Test" });
+    db.insertRow("properties", { id: "p-2", org_id: ORG, name: "Maison Test" });
+    db.insertRow("properties", { id: "p-x", org_id: "org-elsewhere", name: "Ailleurs" });
+    db.insertRow("units", { id: "u-2", org_id: ORG, property_id: "p-2", label: "Maison" });
+    vi.mocked(withOrgAndClient).mockResolvedValue({ g: db.client(), org: { id: ORG, name: "Cabinet Test", kind: "owner", role: "owner" }, userId: "user-owner", client: { storage: { from: () => bucket().api } } } as never);
+    const { POST } = await import("@/app/api/finance/factures/route");
+    const bill = (fields: Record<string, string>) => {
+      const form = new FormData();
+      for (const [k, v] of Object.entries({ direction: "expense", subject: "Ramonage", category: "maintenance_repairs", vatRate: "17", amount: "180", docDate: today, ...fields })) form.set(k, v);
+      return POST(new NextRequest("https://app.morada.lu/api/finance/factures", { method: "POST", body: form, headers: { origin: "https://app.morada.lu" } }));
+    };
+
+    // No lot in particular: the property the page was opened on.
+    const whole = await bill({ propertyId: "p-1", unitId: "" });
+    expect(whole.status).toBe(201);
+    const wholeId = ((await whole.json()) as { id: string }).id;
+    const wholeRow = db.table("bills").find((b) => b.id === wholeId)!;
+    expect([wholeRow.property_id, wholeRow.unit_id]).toEqual(["p-1", null]);
+
+    // A lot named: its own property, whatever the form also said.
+    const onLot = await bill({ propertyId: "p-1", unitId: "u-2" });
+    expect(onLot.status).toBe(201);
+    const lotId = ((await onLot.json()) as { id: string }).id;
+    const lotRow = db.table("bills").find((b) => b.id === lotId)!;
+    expect([lotRow.property_id, lotRow.unit_id]).toEqual(["p-2", "u-2"]);
+
+    // Another workspace's property is refused, and nothing is written.
+    const before = db.table("bills").length;
+    const foreign = await bill({ propertyId: "p-x" });
+    expect([foreign.status, ((await foreign.json()) as { problem: string }).problem]).toEqual([400, "property"]);
+    expect(db.table("bills").length).toBe(before);
+  });
+});

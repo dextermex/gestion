@@ -131,6 +131,19 @@ describe("operations screens on a real account", () => {
     const html = text(renderToString(await Page({ params: Promise.resolve({ id: "prop-1" }), searchParams: Promise.resolve({ onglet: "technique" }) })));
     expect(html).toContain(fr.bien.cadastreTitle);
   });
+  it("A property's overview keeps to what is open: the request in progress, not the papers or the facts of the head", async () => {
+    const { default: Page } = await import("@/app/app/biens/[id]/page");
+    const html = text(renderToString(await Page({ params: Promise.resolve({ id: "prop-1" }), searchParams: Promise.resolve({}) })));
+    expect(html).toContain(fr.bien.openInterventions);
+    expect(html).toContain("Chaudière en panne");
+    expect(html).toContain("/app/biens/prop-1?onglet=interventions");
+    // The deed is in the Documents tab; the year built in Technique.
+    expect(html).not.toContain("Acte Maison Schmit.pdf");
+    expect(html).not.toContain(">2015<");
+    const technique = text(renderToString(await Page({ params: Promise.resolve({ id: "prop-1" }), searchParams: Promise.resolve({ onglet: "technique" }) })));
+    expect(technique).toContain(">2015<");
+    expect(technique).toContain(fr.biens.type);
+  });
   it("Interventions opens the ticket's sheet", async () => {
     const { default: Page } = await import("@/app/app/interventions/page");
     const html = text(renderToString(await Page()));

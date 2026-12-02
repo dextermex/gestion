@@ -37,6 +37,11 @@ import {
   vacancyClock,
 } from "@/domain/compliance/deadlines";
 import { computeCapitalInvesti, proposeResidentialAdjustment } from "@/domain/indexation/engine";
+import { billDay, unpaidBills, yearResult } from "@/domain/finance/overview";
+import { isTicketClosed } from "@/lib/gestion/interventions";
+import BillRow from "@/components/gestion/BillRow";
+import BillUpload from "@/components/gestion/BillUpload";
+import { Rows as FlatRows, Section } from "@/components/gestion/Hero";
 
 /**
  * The lenses of a property sheet, shared by three pages: a home (one lot),
@@ -46,7 +51,7 @@ import { computeCapitalInvesti, proposeResidentialAdjustment } from "@/domain/in
  * units. Nothing is copied; a tab is a lens on the same rows.
  */
 
-export const TABS = ["apercu", "lots", "location", "technique", "interventions", "documents", "historique"] as const;
+export const TABS = ["apercu", "lots", "location", "finances", "technique", "interventions", "documents", "historique"] as const;
 export type Tab = (typeof TABS)[number];
 
 export function tabLabel(d: Dict, t: Tab): string {
@@ -54,6 +59,7 @@ export function tabLabel(d: Dict, t: Tab): string {
     apercu: d.bien.tabOverview,
     lots: d.bien.tabLots,
     location: d.bien.tabRental,
+    finances: d.bien.tabFinances,
     technique: d.bien.tabTechnical,
     interventions: d.bien.tabInterventions,
     documents: d.bien.tabDocuments,
@@ -243,55 +249,31 @@ export function Overview({
   const sheet = base ?? `/app/biens/${card.property.id}`;
   const p = card.property;
   const single = card.single;
-  const unit = single?.unit;
   // Everyone on the lease, not the first name standing for all.
   const tenants = single?.lease
     ? single.lease.tenantContactIds.map((id) => demo.contactById(id)).filter((c) => c !== undefined)
     : [];
-  const docs = documentsFor(demo, card).slice(0, 3);
-  const tickets = ticketsFor(demo, card).slice(0, 3);
+  // What is still open on the property; the closed ones are in its Interventions tab.
+  const open = ticketsFor(demo, card).filter((t) => !isTicketClosed(t.status));
   const tMeta = ticketStatusMeta(d);
 
-  const info: Array<{ k: string; v: React.ReactNode }> = [
-    { k: d.biens.type, v: p.type || d.common.none },
-    ...(unit && unit.areaSqm > 0 ? [{ k: d.bien.surface, v: fmt(d.biens.sqm, { n: unit.areaSqm }) }] : []),
-    ...(unit && unit.rooms > 0 ? [{ k: d.bien.rooms, v: formatNumber(unit.rooms, locale) }] : []),
-    ...(unit?.bedrooms ? [{ k: d.bien.bedrooms, v: formatNumber(unit.bedrooms, locale) }] : []),
-    ...(unit?.floor && unit.floor !== "—" ? [{ k: d.bien.floor, v: unit.floor }] : []),
-    ...(p.constructionYear ? [{ k: d.biens.construction, v: String(p.constructionYear) }] : []),
-    ...(p.cadastralRef ? [{ k: d.bien.cadastral, v: p.cadastralRef }] : []),
-    { k: d.bien.address, v: p.address },
-  ];
-
+  // The overview keeps to what needs the owner now: the rent, the people, what is open.
+  // The facts (surface, rooms, address) are in the head above; the cadastre, the energy
+  // certificate and the year built in Technique; the money in Finances; the papers in Documents.
+  // Each panel keeps its own height: a short one is not stretched into an empty card.
   return (
-    <div className="grid grid-cols-1 gap-5 lg:grid-cols-2">
-      <Panel title={d.bien.mainInfo}>
-        <Rows items={info} />
-      </Panel>
-
+    <div className="grid grid-cols-1 items-start gap-5 lg:grid-cols-2">
       {single && !single.vacant ? (
         <Panel
           title={d.bien.rentStatus}
           action={
-            <Link href="/app/loyers" className="text-sm font-semibold text-brand-700 hover:underline max-sm:inline-flex max-sm:min-h-10 max-sm:items-center">
+            // The payments are on this property's own Location tab, beside its lease: no need to leave it for the portfolio's list.
+            <Link href={`${sheet}?onglet=location`} className="text-sm font-semibold text-brand-700 hover:underline max-sm:inline-flex max-sm:min-h-10 max-sm:items-center">
               {d.bien.seePayments}
             </Link>
           }
         >
           <StandingBlock standing={single.standing!} leaseId={single.lease!.id} d={d} locale={locale} quiet={monthLine(single, d, locale)} />
-          <div className="mt-4 border-t border-sand-100 pt-3">
-            <Rows
-              items={[
-                { k: d.bien.rentExclCharges, v: euros(single.lease!.rentCents, locale) },
-                { k: d.bien.charges, v: euros(single.lease!.chargesCents, locale) },
-                {
-                  k: d.bien.monthlyTotal,
-                  v: <span className="font-display text-base font-bold">{euros(single.monthlyCents, locale)}</span>,
-                },
-                { k: d.bien.dueDay, v: fmt(d.bien.dueDayValue, { n: ordinalDay(locale, single.lease!.paymentDay) }) },
-              ]}
-            />
-          </div>
         </Panel>
       ) : single ? (
         <Panel title={d.bien.rentStatus}>
@@ -314,27 +296,8 @@ export function Overview({
         >
           <Rows
             items={[
-              {
-                k: d.bien.occupancy,
-                v: `${plural(locale, card.occupied, d.biens.occupiedOneN, d.biens.occupiedManyN)} \u00b7 ${plural(
-                  locale,
-                  card.vacant,
-                  d.biens.vacantOneN,
-                  d.biens.vacantManyN,
-                )}`,
-              },
-              {
-                k: d.bien.monthlyTotal,
-                v: (
-                  <span className="font-display text-base font-bold">{euros(card.monthlyCents, locale)}</span>
-                ),
-              },
               ...(card.mix.paid
                 ? [{ k: d.status.rent.paid, v: plural(locale, card.mix.paid, d.biens.mixPaidOne, d.biens.mixPaidMany) }]
-                : []),
-              // The month's count of late rents, unless the list below says who owes what, every month together.
-              ...(card.mix.late && card.owed.overdueCents === 0
-                ? [{ k: d.status.rent.late, v: plural(locale, card.mix.late, d.biens.mixLateOne, d.biens.mixLateMany) }]
                 : []),
               ...(card.nextDue ? [{ k: d.bien.nextDue, v: formatDate(card.nextDue, locale) }] : []),
             ]}
@@ -405,67 +368,45 @@ export function Overview({
                   {tenant.name}
                 </Link>
                 <ul className="mt-1.5 space-y-1 text-sm text-ink-soft">
+                  {/* Written to or called from here: the address and the number are links. */}
                   {tenant.email && (
-                    <li className="flex items-center gap-2">
-                      <Icon name="mail" size={14} /> {tenant.email}
+                    <li>
+                      <a href={`mailto:${tenant.email}`} className="inline-flex items-center gap-2 [overflow-wrap:anywhere] hover:text-brand-700 hover:underline max-sm:min-h-10">
+                        <Icon name="mail" size={14} className="shrink-0" /> {tenant.email}
+                      </a>
                     </li>
                   )}
                   {tenant.phone && (
-                    <li className="flex items-center gap-2">
-                      <Icon name="phone" size={14} /> {tenant.phone}
+                    <li>
+                      <a href={`tel:${tenant.phone.replace(/[^\d+]/g, "")}`} className="inline-flex items-center gap-2 hover:text-brand-700 hover:underline max-sm:min-h-10">
+                        <Icon name="phone" size={14} className="shrink-0" /> {tenant.phone}
+                      </a>
                     </li>
                   )}
                 </ul>
               </li>
             ))}
           </ul>
-          <ul className="mt-3 space-y-1.5 border-t border-sand-100 pt-3 text-sm text-ink-soft">
-            <li className="flex items-center gap-2">
-              <Icon name="calendar" size={14} />
-              {fmt(d.bien.tenantSince, { date: formatDate(single!.lease!.startDate, locale) })}
-            </li>
-            {single!.lease!.endDate && (
-              <li className="flex items-center gap-2">
-                <Icon name="contract" size={14} />
-                {fmt(d.bien.leaseEnds, { date: formatDate(single!.lease!.endDate, locale) })}
-              </li>
-            )}
-          </ul>
+          {single!.lease!.endDate && (
+            <p className="mt-3 flex items-center gap-2 border-t border-sand-100 pt-3 text-sm text-ink-soft">
+              <Icon name="contract" size={14} />
+              {fmt(d.bien.leaseEnds, { date: formatDate(single!.lease!.endDate, locale) })}
+            </p>
+          )}
         </Panel>
       )}
 
-      <Panel
-        title={d.bien.recentDocuments}
-        action={
-          // This property's documents, in its own tab: the workspace's register cannot be narrowed to one property.
-          <Link href={`${sheet}?onglet=documents`} className="text-sm font-semibold text-brand-700 hover:underline max-sm:inline-flex max-sm:min-h-10 max-sm:items-center">
-            {d.bien.seeAll}
-          </Link>
-        }
-      >
-        {docs.length === 0 ? (
-          <p className="text-sm text-ink-soft">{d.bien.noDocuments}</p>
-        ) : (
+      {open.length > 0 && (
+        <Panel
+          title={d.bien.openInterventions}
+          action={
+            <Link href={`${sheet}?onglet=interventions`} className="text-sm font-semibold text-brand-700 hover:underline max-sm:inline-flex max-sm:min-h-10 max-sm:items-center">
+              {d.bien.seeAll}
+            </Link>
+          }
+        >
           <ul className="divide-y divide-sand-100">
-            {docs.map((doc) => (
-              <li key={doc.id} className="flex items-center gap-2.5 py-2.5 first:pt-0 last:pb-0">
-                <Icon name="documents" size={16} className="shrink-0 text-ink-soft" />
-                <span className="min-w-0 flex-1">
-                  <span className="block truncate text-sm font-semibold text-ink">{doc.name}</span>
-                  <span className="block text-xs text-ink-soft">{formatDate(doc.createdAt, locale)}</span>
-                </span>
-              </li>
-            ))}
-          </ul>
-        )}
-      </Panel>
-
-      <Panel title={d.bien.recentInterventions}>
-        {tickets.length === 0 ? (
-          <p className="text-sm text-ink-soft">{d.bien.noInterventions}</p>
-        ) : (
-          <ul className="divide-y divide-sand-100">
-            {tickets.map((t) => (
+            {open.slice(0, 3).map((t) => (
               <li key={t.id} className="flex items-center gap-3 py-2.5 first:pt-0 last:pb-0">
                 <span className="min-w-0 flex-1">
                   <span className="block truncate text-sm font-semibold text-ink">{t.title}</span>
@@ -475,8 +416,119 @@ export function Overview({
               </li>
             ))}
           </ul>
-        )}
+        </Panel>
+      )}
+    </div>
+  );
+}
+
+/**
+ * The property's money: the year so far (rent received, other receipts, expenses, the result),
+ * the bills still to pay and the year's settled ones, with a bill entered or paid on the spot.
+ * Finances' own engines (`yearResult`, `unpaidBills`) and rows (`BillRow`) on this property's
+ * own records, so the figures are the ones Finances shows once filtered to it, and a bill paid
+ * here is paid there. Finances keeps what a portfolio needs: the months, the categories, the
+ * comparisons between properties and the books ("Voir dans Finances").
+ */
+export function PropertyFinances({ card, demo, d, locale, real, base }: { card: PropertyCard; demo: DemoData; d: Dict; locale: Locale; real: boolean; base?: string }) {
+  const units = unitIdsOf(demo, card);
+  const lot = card.scope === "lot" ? (card.single?.unit ?? null) : null;
+  const leaseIds = new Set(demo.LEASES.filter((l) => units.has(l.unitId)).map((l) => l.id));
+  const periods = demo.RENT_PERIODS.filter((rp) => leaseIds.has(rp.leaseId));
+  // A lot's own bills on a lot's sheet; the whole property's on the property's.
+  const bills = demo.BILLS.filter((b) => (lot ? b.unitId !== null && units.has(b.unitId) : b.propertyId === card.property.id));
+  const today = demo.TODAY;
+  const year = today.slice(0, 4);
+  const r = yearResult(periods, bills, year, today.slice(0, 7));
+  const toPay = unpaidBills(bills, today);
+  const toPayCents = toPay.reduce((a, b) => a + b.amountCents, 0);
+  // The year's settled operations, newest first; what is still to pay is listed once, above.
+  const settled = bills.filter((b) => billDay(b).slice(0, 4) === year && !(b.direction === "expense" && b.paidOn === null)).sort((a, b) => billDay(b).localeCompare(billDay(a)));
+  const SHOWN = 5;
+  const href = `/app/finance?bien=${encodeURIComponent(card.property.id)}`;
+  const seeLabel = lot ? fmt(d.bien.financeSeeProperty, { property: card.property.name }) : d.bien.financeSee;
+  const suppliers = demo.CONTACTS.filter((c) => c.roles.some((role) => role === "artisan" || role === "supplier" || role === "syndic")).map((c) => ({ id: c.id, name: c.name }));
+  const unitOptions = demo.UNITS.filter((u) => u.propertyId === card.property.id).map((u) => ({ id: u.id, label: u.label }));
+  const sampleNote = real ? null : fmt(d.shell.sampleBanner, { cabinet: demo.ORG.shortName });
+  const nothing = r.rentCents === 0 && r.otherIncomeCents === 0 && r.expenseCents === 0 && toPay.length === 0 && settled.length === 0;
+  const add = (
+    <BillUpload
+      d={d}
+      inbox={demo.ORG.billInbox}
+      suppliers={suppliers}
+      unitOptions={unitOptions}
+      ocr={null}
+      writable={real}
+      sampleNote={sampleNote}
+      property={{ id: card.property.id, name: card.property.name }}
+      defaultUnitId={lot?.id ?? ""}
+      returnTo={`${base ?? `/app/biens/${card.property.id}`}?onglet=finances`}
+    />
+  );
+  if (nothing) {
+    return (
+      <div className="space-y-4" data-property-finances>
+        <EmptyState icon="euro" title={fmt(d.bien.financeTitle, { year })} body={d.bien.financeNone} />
+        <div className="flex justify-center">{add}</div>
+      </div>
+    );
+  }
+  return (
+    <div className="space-y-7" data-property-finances>
+      <Panel
+        title={fmt(d.bien.financeTitle, { year })}
+        action={
+          <Link href={href} className="text-sm font-semibold text-brand-700 hover:underline max-sm:inline-flex max-sm:min-h-10 max-sm:items-center">
+            {seeLabel}
+          </Link>
+        }
+      >
+        <Rows
+          items={[
+            { k: d.bien.financeRent, v: euros(r.rentCents, locale) },
+            ...(r.otherIncomeCents > 0 ? [{ k: d.bien.financeOther, v: euros(r.otherIncomeCents, locale) }] : []),
+            { k: d.bien.financeExpenses, v: euros(r.expenseCents, locale) },
+            {
+              k: d.bien.financeResult,
+              v: <span className={`font-display text-base font-bold tabular-nums ${r.resultCents < 0 ? "text-red-700" : "text-emerald-700"}`}>{euros(r.resultCents, locale)}</span>,
+            },
+          ]}
+        />
       </Panel>
+
+      <Section
+        title={toPay.length > 0 ? `${d.finance.toPay} · ${euros(toPayCents, locale)}` : d.finance.toPay}
+        action={add}
+      >
+        {toPay.length === 0 ? (
+          <p className="px-1 text-sm text-ink-soft">{d.finance.toPayNone}</p>
+        ) : (
+          <FlatRows>
+            {toPay.map((b) => (
+              <BillRow key={b.id} bill={b} today={today} locale={locale} d={d} writable={real} />
+            ))}
+          </FlatRows>
+        )}
+      </Section>
+
+      {settled.length > 0 && (
+        <Section
+          title={fmt(d.bien.financeSettled, { year })}
+          action={
+            settled.length > SHOWN ? (
+              <Link href={`${href}&vue=charges`} className="text-sm font-semibold text-brand-700 hover:underline max-sm:inline-flex max-sm:min-h-10 max-sm:items-center">
+                {seeLabel}
+              </Link>
+            ) : undefined
+          }
+        >
+          <FlatRows>
+            {settled.slice(0, SHOWN).map((b) => (
+              <BillRow key={b.id} bill={b} today={today} locale={locale} d={d} writable={real} />
+            ))}
+          </FlatRows>
+        </Section>
+      )}
     </div>
   );
 }
@@ -837,6 +889,7 @@ export function Technical({
       <Panel title={d.bien.cadastreTitle}>
         <Rows
           items={[
+            { k: d.biens.type, v: p.type || d.common.none },
             { k: d.bien.cadastral, v: p.cadastralRef || d.common.none },
             { k: d.bien.commune, v: p.commune || d.common.none },
             { k: d.biens.copro, v: p.isCopropriete ? d.common.yes : d.common.none },

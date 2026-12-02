@@ -6,7 +6,7 @@ import { fmt } from "@/lib/i18n/config";
 import { buildEmptyData, orgFromWorkspace } from "@/lib/demo/data-empty";
 import type { DemoData } from "@/lib/demo";
 import { todayISO } from "@/lib/clock";
-import { formatMonth } from "@/lib/types";
+import { euros, formatMonth } from "@/lib/types";
 import * as cabinet from "@/lib/demo/data";
 
 /**
@@ -287,6 +287,11 @@ describe("Finance", () => {
     for (const h of views) expect(h, h).toContain("bien=prop-1");
   });
 
+  it("narrowed to a property, leads back to that property's own page", async () => {
+    data = twoProperties();
+    expect(hrefs(await render({ bien: "prop-1" }))).toContain("/app/biens/prop-1");
+  });
+
   it("reads Revenus for the month on screen even when the address still names a stretch", async () => {
     data = twoProperties();
     const html = await render({ vue: "revenus", periode: "12m" });
@@ -333,5 +338,35 @@ describe("A file that could not be handed over", () => {
     // An unknown reason reads as a failure, not as a missing file.
     expect(await render({ raison: "x" })).toContain(fr.errors.fileFailed);
     expect(hrefs(await render({ retour: "/locataire" }))).not.toContain("/locataire");
+  });
+});
+
+describe("A property's Finances tab", () => {
+  const sheet = async (onglet?: string) => {
+    const { default: Page } = await import("@/app/app/biens/[id]/page");
+    return text(renderToString(await Page({ params: Promise.resolve({ id: "prop-1" }), searchParams: Promise.resolve(onglet ? { onglet } : {}) })));
+  };
+
+  it("reads the year as Finances does once narrowed to the property, with the bill to pay and a way to add one", async () => {
+    const html = await sheet("finances");
+    const { default: Finance } = await import("@/app/app/finance/page");
+    const books = text(renderToString(await Finance({ searchParams: Promise.resolve({ bien: "prop-1", vue: "resultat" }) })));
+    // This month's 1 400 € of rent received, a 400 € bill: 1 000 € left, on both screens.
+    const result = euros(100000, "fr");
+    expect(html).toContain(result);
+    expect(books).toContain(result);
+    expect(html).toContain(fmt(fr.bien.financeTitle, { year: month.slice(0, 4) }));
+    // The unpaid bill is listed once, with the row Finances uses, and can be added to from here.
+    expect(html.match(/data-bill="bill-1"/g)?.length).toBe(1);
+    expect(html).toContain("data-bill-add");
+    expect(hrefs(html)).toContain("/app/finance?bien=prop-1");
+  });
+
+  it("is a tab of its own: the overview keeps to the essentials", async () => {
+    const overview = await sheet();
+    expect(overview).not.toContain("data-property-finances");
+    expect(hrefs(overview)).toContain("/app/biens/prop-1?onglet=finances");
+    // The payments on the overview lead to the property's own Location tab, not to the portfolio's list.
+    expect(hrefs(overview)).not.toContain("/app/loyers");
   });
 });
