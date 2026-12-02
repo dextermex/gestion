@@ -1094,7 +1094,7 @@ export const de: Dict = {
     backToProperty: "Zurück zu {property}",
     openLot: "Einheit öffnen",
     allInterventions: "In Interventionen ansehen",
-    allDocuments: "Alle Dokumente",
+    allDocuments: "In Dokumenten ansehen",
     seeDeadlines: "In Gesetzlichen Fristen ansehen",
     writeTenants: "Den Mietern schreiben",
     financeTitle: "Finanzen {year}",

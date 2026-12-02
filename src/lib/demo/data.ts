@@ -744,8 +744,8 @@ export const DEPOSITS: DemoDeposit[] = [
 ];
 
 // A synthetic ended lease backing the settlement showcase.
-export const ENDED_LEASES: Array<{ id: string; label: string; tenant: string; rentCents: number }> = [
-  { id: "l-gare-old", label: "Studio 4A · Studio Quartier Gare", tenant: "Nora Adam", rentCents: cents(1300) },
+export const ENDED_LEASES: Array<{ id: string; label: string; tenant: string; rentCents: number; unitId?: string }> = [
+  { id: "l-gare-old", label: "Studio 4A · Studio Quartier Gare", tenant: "Nora Adam", rentCents: cents(1300), unitId: "u-gare" },
 ];
 
 // ─── EDL ────────────────────────────────────────────────────────────────────
@@ -1369,21 +1369,23 @@ export interface DemoDocument {
   hasFile: boolean;
   /** What the piece hangs off ("lease", "property"…), when the register says. */
   relatedType?: string | null;
+  /** The record it hangs off: what a property's tab and the register's property filter go by, never a name. */
+  relatedId?: string | null;
   /** A piece of a tenancy: whether its tenants read it in their space; null when unknown or not a tenancy's. */
   sharedWithTenant?: boolean | null;
 }
 
 export const DOCUMENTS: DemoDocument[] = [
-  { id: "d-1", name: "Bail Apt 3B · Muller (signé AES).pdf", klass: "lease", kind: "lease_contract", sha256: "3b1f0c7e9a2d4e6f8b0a1c2d3e4f5a6b7c8d9e0f1a2b3c4d5e6f7a8b9c0d1e2f", retentionClass: "accounting_10y", retentionUntil: "2036-04-01", sealed: true, relatedLabel: "Apt 3B", sizeKb: 842, createdAt: "2023-03-20", hasFile: false },
-  { id: "d-2", name: "EDL entrée Studio RDC (scellé, manifeste SHA-256).pdf", klass: "edl", kind: "edl_report", sha256: "9c8b7a6f5e4d3c2b1a0f9e8d7c6b5a4f3e2d1c0b9a8f7e6d5c4b3a2f1e0d9c8b", retentionClass: "accounting_10y", retentionUntil: "2036-02-01", sealed: true, relatedLabel: "Studio RDC", sizeKb: 12_400, createdAt: "2026-01-30", hasFile: false },
-  { id: "d-3", name: "Facture Krier 2026-0812 · chaudière.pdf", klass: "invoice", retentionClass: "accounting_10y", retentionUntil: "2036-08-08", sealed: false, relatedLabel: "INT-2026-0141", sizeKb: 210, createdAt: "2026-08-08", hasFile: false },
-  { id: "d-4", name: "Acte notarié Studio Gare (VEFA 2024).pdf", klass: "deed", retentionClass: "permanent", retentionUntil: null, sealed: true, relatedLabel: "Studio Quartier Gare", sizeKb: 4_820, createdAt: "2024-06-01", hasFile: false },
-  { id: "d-5", name: "Certificat d'intérêts BCEE 2025 · SCI Beaulieu.pdf", klass: "tax", retentionClass: "accounting_10y", retentionUntil: "2036-01-15", sealed: false, relatedLabel: "SCI Beaulieu", sizeKb: 96, createdAt: "2026-01-15", hasFile: false },
-  { id: "d-6", name: "Mise en demeure Apt 2A · AR du 12/08 (scan).pdf", klass: "registered_letter", retentionClass: "accounting_10y", retentionUntil: "2036-08-12", sealed: true, relatedLabel: "Apt 2A", sizeKb: 380, createdAt: "2026-08-12", hasFile: false },
-  { id: "d-7", name: "CDD · SCI Beaulieu (RBE, registre associés, UBO).pdf", klass: "id_document", retentionClass: "aml_5y_from_end", retentionUntil: null, sealed: false, relatedLabel: "SCI Beaulieu", sizeKb: 1_240, createdAt: "2026-02-10", hasFile: false },
-  { id: "d-8", name: "Décompte syndic 2025 · Résidence Beaulieu (AG approuvé).pdf", klass: "decompte", retentionClass: "accounting_10y", retentionUntil: "2036-05-30", sealed: false, relatedLabel: "Résidence Beaulieu", sizeKb: 1_860, createdAt: "2026-05-30", hasFile: false },
-  { id: "d-9", name: "Dossier candidature T. Schmit (non retenu).zip", klass: "other", retentionClass: "applicant_3m", retentionUntil: "2026-10-30", sealed: false, relatedLabel: "Local RDC Kirchberg", sizeKb: 3_100, createdAt: "2026-07-30", hasFile: false },
-  { id: "d-10", name: "Bail commercial Local RDC Kirchberg · Schmit (à signer).pdf", klass: "lease", kind: "lease_contract", sha256: "5d4c3b2a19f8e7d6c5b4a39281706f5e4d3c2b1a09f8e7d6c5b4a3928170605f", retentionClass: "accounting_10y", retentionUntil: "2036-10-01", sealed: true, relatedLabel: "Local RDC Kirchberg", sizeKb: 910, createdAt: "2026-08-20", hasFile: false },
+  { id: "d-1", name: "Bail Apt 3B · Muller (signé AES).pdf", klass: "lease", kind: "lease_contract", sha256: "3b1f0c7e9a2d4e6f8b0a1c2d3e4f5a6b7c8d9e0f1a2b3c4d5e6f7a8b9c0d1e2f", retentionClass: "accounting_10y", retentionUntil: "2036-04-01", sealed: true, relatedLabel: "Apt 3B", sizeKb: 842, createdAt: "2023-03-20", hasFile: false, relatedType: "lease", relatedId: "l-3b" },
+  { id: "d-2", name: "EDL entrée Studio RDC (scellé, manifeste SHA-256).pdf", klass: "edl", kind: "edl_report", sha256: "9c8b7a6f5e4d3c2b1a0f9e8d7c6b5a4f3e2d1c0b9a8f7e6d5c4b3a2f1e0d9c8b", retentionClass: "accounting_10y", retentionUntil: "2036-02-01", sealed: true, relatedLabel: "Studio RDC", sizeKb: 12_400, createdAt: "2026-01-30", hasFile: false, relatedType: "lease", relatedId: "l-rdc" },
+  { id: "d-3", name: "Facture Krier 2026-0812 · chaudière.pdf", klass: "invoice", retentionClass: "accounting_10y", retentionUntil: "2036-08-08", sealed: false, relatedLabel: "INT-2026-0141", sizeKb: 210, createdAt: "2026-08-08", hasFile: false, relatedType: "ticket", relatedId: "t-1" },
+  { id: "d-4", name: "Acte notarié Studio Gare (VEFA 2024).pdf", klass: "deed", retentionClass: "permanent", retentionUntil: null, sealed: true, relatedLabel: "Studio Quartier Gare", sizeKb: 4_820, createdAt: "2024-06-01", hasFile: false, relatedType: "property", relatedId: "p-gare" },
+  { id: "d-5", name: "Certificat d'intérêts BCEE 2025 · SCI Beaulieu.pdf", klass: "tax", retentionClass: "accounting_10y", retentionUntil: "2036-01-15", sealed: false, relatedLabel: "SCI Beaulieu", sizeKb: 96, createdAt: "2026-01-15", hasFile: false, relatedType: "contact", relatedId: "c-sci-bealieu" },
+  { id: "d-6", name: "Mise en demeure Apt 2A · AR du 12/08 (scan).pdf", klass: "registered_letter", retentionClass: "accounting_10y", retentionUntil: "2036-08-12", sealed: true, relatedLabel: "Apt 2A", sizeKb: 380, createdAt: "2026-08-12", hasFile: false, relatedType: "lease", relatedId: "l-2a" },
+  { id: "d-7", name: "CDD · SCI Beaulieu (RBE, registre associés, UBO).pdf", klass: "id_document", retentionClass: "aml_5y_from_end", retentionUntil: null, sealed: false, relatedLabel: "SCI Beaulieu", sizeKb: 1_240, createdAt: "2026-02-10", hasFile: false, relatedType: "contact", relatedId: "c-sci-bealieu" },
+  { id: "d-8", name: "Décompte syndic 2025 · Résidence Beaulieu (AG approuvé).pdf", klass: "decompte", retentionClass: "accounting_10y", retentionUntil: "2036-05-30", sealed: false, relatedLabel: "Résidence Beaulieu", sizeKb: 1_860, createdAt: "2026-05-30", hasFile: false, relatedType: "property", relatedId: "p-beaulieu" },
+  { id: "d-9", name: "Dossier candidature T. Schmit (non retenu).zip", klass: "other", retentionClass: "applicant_3m", retentionUntil: "2026-10-30", sealed: false, relatedLabel: "Local RDC Kirchberg", sizeKb: 3_100, createdAt: "2026-07-30", hasFile: false, relatedType: "unit", relatedId: "u-k-rdc" },
+  { id: "d-10", name: "Bail commercial Local RDC Kirchberg · Schmit (à signer).pdf", klass: "lease", kind: "lease_contract", sha256: "5d4c3b2a19f8e7d6c5b4a39281706f5e4d3c2b1a09f8e7d6c5b4a3928170605f", retentionClass: "accounting_10y", retentionUntil: "2036-10-01", sealed: true, relatedLabel: "Local RDC Kirchberg", sizeKb: 910, createdAt: "2026-08-20", hasFile: false, relatedType: "lease", relatedId: "l-krdc" },
 ];
 
 // ─── The paper trail: the lessor as the documents print it, the templates the

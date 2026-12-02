@@ -243,6 +243,30 @@ export async function buildRealDataFrom(
     }
     return { rows: (data as unknown as Row[]) ?? [], total: count ?? 0 };
   };
+  /**
+   * One property's pieces, read whole and newest first: those hanging off the
+   * property, its lots, every tenancy of those lots and every intervention on
+   * the property (the property sheet's own rule). Read through the same
+   * policies as the rest; the page narrows and pages them. Read once, however
+   * many times it is asked for.
+   */
+  let propertyDocumentsRead: Promise<{ rows: Row[]; total: number }> | null = null;
+  const propertyDocuments = (pid: string): Promise<{ rows: Row[]; total: number }> => {
+    propertyDocumentsRead ??= (async () => {
+      const lots = await q("units", "id", (b) => b.eq("property_id", pid));
+      const lotIds = lots.map((u) => s(u.id));
+      const [tenancies, interventions] = await Promise.all([
+        inChunks(lotIds, (ids) => q("leases", "id", (b) => b.in("unit_id", ids))),
+        q("tickets", "id", (b) => b.eq("property_id", pid)),
+      ]);
+      const rows = await inChunks([pid, ...lotIds, ...tenancies.map((l) => s(l.id)), ...interventions.map((t) => s(t.id))], (ids) =>
+        q("documents", "id,name,class,retention_class,retention_until,sealed,related_type,related_id,size_bytes,storage_path,sha256,created_at", (b) => b.in("related_id", ids)),
+      );
+      const newest = [...new Map(rows.map((r) => [s(r.id), r])).values()].sort((a, b) => (s(a.created_at) < s(b.created_at) ? 1 : s(a.created_at) > s(b.created_at) ? -1 : 0));
+      return { rows: newest, total: newest.length };
+    })();
+    return propertyDocumentsRead;
+  };
   /** A filter over many ids, in chunks an address can carry. */
   const inChunks = async (ids: string[], read: (chunk: string[]) => Promise<Row[]>): Promise<Row[]> => {
     const unique = [...new Set(ids.filter(Boolean))];
@@ -267,9 +291,14 @@ export async function buildRealDataFrom(
     q("conversation_heads", "conversation_id,unread,last_message_id,last_sender_kind,last_sender_contact_id,last_sender_user_id,last_body,last_sent_at,last_read_at,last_ticket_id"),
     q("workspace_settings", "*"),
     q("template_validations", "kind,lang,version,validated_at"),
-    scoped || shell ? Promise.resolve({ rows: [] as Row[], total: 0 }) : page("documents", "id,name,class,retention_class,retention_until,sealed,related_type,related_id,size_bytes,storage_path,sha256,created_at", "created_at", docPage, narrowDocuments),
+    scoped || shell
+      ? Promise.resolve({ rows: [] as Row[], total: 0 })
+      : docFilter.propertyId
+        ? propertyDocuments(docFilter.propertyId)
+        : page("documents", "id,name,class,retention_class,retention_until,sealed,related_type,related_id,size_bytes,storage_path,sha256,created_at", "created_at", docPage, narrowDocuments),
     // The register at a glance: four light columns of every piece (capped), with the exact count beside them.
-    scoped || shell ? Promise.resolve({ rows: [] as Row[], total: 0 }) : readDocumentFacts(),
+    // Narrowed to a property, the glance is that property's.
+    scoped || shell ? Promise.resolve({ rows: [] as Row[], total: 0 }) : docFilter.propertyId ? propertyDocuments(docFilter.propertyId) : readDocumentFacts(),
   ]);
   // Archiving takes a row off every screen, and what hangs off it with it: a
   // lot is on screen only while its property is, whether or not its own row
@@ -1037,6 +1066,7 @@ export async function buildRealDataFrom(
     kind: kindByDocument.get(s(doc.id)) ?? null,
     sha256: s(doc.sha256) || null,
     relatedType: s(doc.related_type) || null,
+    relatedId: s(doc.related_id) || null,
     sharedWithTenant: sharedById.get(s(doc.id)) ?? null,
   }));
   const DOCUMENT_SUMMARY: DocumentSummary = summariseDocuments(
@@ -1099,6 +1129,7 @@ export async function buildRealDataFrom(
 
   const ENDED_LEASES: DemoData["ENDED_LEASES"] = LEASES.filter((l) => l.status === "ended").map((l) => ({
     id: l.id,
+    unitId: l.unitId,
     label: labelOfUnit(l.unitId),
     tenant: l.tenantContactIds.map((id) => contactIndex.get(id)?.name ?? "").join(", "),
     rentCents: l.rentCents,

@@ -1108,7 +1108,7 @@ export const fr = {
     backToProperty: "Retour à {property}",
     openLot: "Ouvrir le lot",
     allInterventions: "Voir dans Interventions",
-    allDocuments: "Tous les documents",
+    allDocuments: "Voir dans Documents",
     seeDeadlines: "Voir dans Échéances légales",
     writeTenants: "Écrire aux locataires",
     financeTitle: "Finances {year}",

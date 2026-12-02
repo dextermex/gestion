@@ -1099,7 +1099,7 @@ export const lu: Dict = {
     backToProperty: "Zréck op {property}",
     openLot: "De Lot opmaachen",
     allInterventions: "An Interventiounen kucken",
-    allDocuments: "All Dokumenter",
+    allDocuments: "An Dokumenter kucken",
     seeDeadlines: "A Gesetzlech Fristen kucken",
     writeTenants: "De Locatairen schreiwen",
     financeTitle: "Finanzen {year}",

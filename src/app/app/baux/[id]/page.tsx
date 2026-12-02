@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { documentsOf } from "@/lib/documents/of-property";
 import { notFound } from "next/navigation";
 import { Badge, Card, PageHeader } from "@/components/pro/ui";
 import { LegalNote, MetaBadge, Panel } from "@/components/gestion/bits";
@@ -99,7 +100,8 @@ export default async function BailDetailPage({
   const standing = leaseStanding(l.id, RENT_PERIODS, TODAY);
   const showStanding = l.status === "active" || l.status === "notice" || standing.overdueCents > 0;
   const edls = EDLS.filter((e) => e.leaseId === l.id);
-  const docs = DOCUMENTS.filter((doc) => doc.relatedLabel !== "" && unitLabel.includes(doc.relatedLabel));
+  // The tenancy's pieces: its own, its interventions' and its lot's (src/lib/documents/of-property.ts).
+  const docs = documentsOf({ DOCUMENTS, LEASES, ENDED_LEASES: [], TICKETS }, { propertyId: unit.propertyId, unitIds: new Set([l.unitId]), leaseId: l.id });
   // The lease's threads: its own, those of its tenants' requests, and (for
   // threads that only carry a human label) the ones naming its unit. A miss
   // only means the tab shows its empty state.

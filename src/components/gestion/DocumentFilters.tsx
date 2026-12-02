@@ -19,7 +19,7 @@ export interface FilterLabels {
   groups: Array<{ value: string; label: string }>;
 }
 
-export default function DocumentFilters({ group, q, purge, labels, shelf = true }: { group: string; q: string; purge: boolean; labels: FilterLabels; /** The shelf as a select; off where the page shows the shelves as folders. */ shelf?: boolean }) {
+export default function DocumentFilters({ group, q, purge, labels, shelf = true, property = "" }: { group: string; q: string; purge: boolean; labels: FilterLabels; /** The shelf as a select; off where the page shows the shelves as folders. */ shelf?: boolean; /** The property the register is narrowed to: kept by every search and reset. */ property?: string }) {
   const router = useRouter();
   const [text, setText] = useState(q);
 
@@ -30,6 +30,7 @@ export default function DocumentFilters({ group, q, purge, labels, shelf = true 
     if (shelf) params.set("groupe", shelf);
     if (words) params.set("q", words);
     if (purge) params.set("vue", "purge");
+    if (property) params.set("bien", property);
     const qs = params.toString();
     router.push(`/app/documents${qs ? `?${qs}` : ""}`);
   };
@@ -75,7 +76,7 @@ export default function DocumentFilters({ group, q, purge, labels, shelf = true 
           type="button"
           onClick={() => {
             setText("");
-            router.push("/app/documents");
+            router.push(property ? `/app/documents?bien=${encodeURIComponent(property)}` : "/app/documents");
           }}
           className="inline-flex min-h-10 items-center text-sm font-semibold text-brand-700 hover:underline"
         >

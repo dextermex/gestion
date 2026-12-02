@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { documentsOf } from "@/lib/documents/of-property";
 import { Badge, Card, EmptyState } from "@/components/pro/ui";
 import { Icon } from "@/components/pro/icons";
 import { CollapsiblePanel, LegalNote, MetaBadge, Panel } from "@/components/gestion/bits";
@@ -1038,8 +1039,8 @@ export function Documents({
       title={d.hubs.library}
       action={
         <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
-          {/* The register: every piece of the workspace, searched and filed by class. */}
-          <Link href="/app/documents" className="text-sm font-semibold text-brand-700 hover:underline max-sm:inline-flex max-sm:min-h-10 max-sm:items-center">
+          {/* The register narrowed to this property: the same pieces, searched and filed by class. */}
+          <Link href={`/app/documents?bien=${encodeURIComponent(card.property.id)}`} className="text-sm font-semibold text-brand-700 hover:underline max-sm:inline-flex max-sm:min-h-10 max-sm:items-center">
             {d.bien.allDocuments}
           </Link>
           {add}
@@ -1051,9 +1052,16 @@ export function Documents({
           <li key={doc.id} className="flex flex-wrap items-center gap-x-3 gap-y-1.5 py-3 first:pt-0 last:pb-0">
             <Icon name="documents" size={16} className="shrink-0 text-ink-soft" />
             <span className="min-w-0 flex-1">
-              <span className="block truncate text-sm font-semibold text-ink">{doc.name}</span>
+              {/* The name opens the file, as in the register. */}
+              {doc.hasFile ? (
+                <a href={`/api/documents/${encodeURIComponent(doc.id)}/fichier`} className="block truncate text-sm font-semibold text-brand-700 hover:underline" data-document-file={doc.id}>
+                  {doc.name}
+                </a>
+              ) : (
+                <span className="block truncate text-sm font-semibold text-ink">{doc.name}</span>
+              )}
               <span className="block truncate text-xs text-ink-soft">
-                {doc.relatedLabel} · {formatDate(doc.createdAt, locale)}
+                {[doc.relatedLabel, formatDate(doc.createdAt, locale)].filter(Boolean).join(" · ")}
               </span>
             </span>
             {doc.sealed && <Badge className="bg-sand-100 text-ink-soft">{d.documents.sealedAria}</Badge>}
@@ -1204,18 +1212,9 @@ export function ticketsFor(demo: DemoData, card: PropertyCard) {
     .sort((a, b) => (a.createdAt < b.createdAt ? 1 : -1));
 }
 
+/** The card's pieces: the property's own (on a building or a single let), its lots', their tenancies' and interventions'. */
 export function documentsFor(demo: DemoData, card: PropertyCard) {
-  const unitIds = unitIdsOf(demo, card);
-  const leaseIds = new Set(demo.LEASES.filter((l) => unitIds.has(l.unitId)).map((l) => l.id));
-  const labels = new Set<string>(card.scope === "lot" ? [] : [card.property.name]);
-  for (const line of card.lots) labels.add(line.unit.label);
-  return demo.DOCUMENTS.filter(
-    (doc) =>
-      leaseIds.has(doc.id) ||
-      [...labels].some((l) => l && doc.relatedLabel.includes(l)),
-  )
-    .slice()
-    .sort((a, b) => (a.createdAt < b.createdAt ? 1 : -1));
+  return documentsOf(demo, { propertyId: card.scope === "lot" ? null : card.property.id, unitIds: unitIdsOf(demo, card) });
 }
 
 export function OccupancyPill({ card, d }: { card: PropertyCard; d: Dict }) {
