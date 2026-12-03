@@ -18,6 +18,7 @@ export default async function AmlPage() {
   if (!CONTACTS.some((c) => c.id === "c-sci-bealieu"))
     return (
       <div>
+        <PageHeader title={d.aml.title} />
         <EmptyState icon="shield-check" title={d.aml.soonTitle} body={d.aml.soonBody} />
       </div>
     );

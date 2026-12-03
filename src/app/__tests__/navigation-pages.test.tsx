@@ -571,6 +571,7 @@ describe("A new account's sections with nothing in them", () => {
     conformite: [() => import("@/app/app/conformite/page"), fr.conformite.title, fr.conformite.title],
     indexation: [() => import("@/app/app/indexation/page"), fr.indexation.title, fr.hubs.indexation],
     edl: [() => import("@/app/app/edl/page"), fr.edl.title, fr.hubs.edl],
+    messages: [() => import("@/app/app/messages/page"), fr.messages.title, fr.hubs.messages],
   } as const;
 
   it.each(Object.keys(pages) as Array<keyof typeof pages>)("%s keeps its title above the empty state, as every section does", async (name) => {
@@ -580,5 +581,13 @@ describe("A new account's sections with nothing in them", () => {
     const html = text(renderToString(await (Page as (p: { searchParams: Promise<Record<string, string>> }) => Promise<React.ReactElement>)({ searchParams: Promise.resolve({}) })));
     expect(html).toMatch(new RegExp(`<h1[^>]*>${title.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}</h1>`));
     expect(html).toContain(fmt(fr.common.emptyTitle, { section }));
+  });
+
+  it("AML, opened by its address on an account it does not serve yet, keeps its title above the notice", async () => {
+    data = empty();
+    const { default: Page } = await import("@/app/app/aml/page");
+    const html = text(renderToString(await (Page as () => Promise<React.ReactElement>)()));
+    expect(html).toMatch(new RegExp(`<h1[^>]*>${fr.aml.title.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}</h1>`));
+    expect(html).toContain(fr.aml.soonTitle);
   });
 });

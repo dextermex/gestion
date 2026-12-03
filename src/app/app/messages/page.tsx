@@ -1,4 +1,4 @@
-import { EmptyState } from "@/components/pro/ui";
+import { EmptyState, PageHeader } from "@/components/pro/ui";
 import MessagesCenter, { type MessageView, type PhoneView, type RequestView, type Tab, type ThreadView } from "@/components/gestion/MessagesCenter";
 import { redirect } from "next/navigation";
 import { getDemo, isSampleData } from "@/lib/demo";
@@ -47,6 +47,7 @@ export default async function MessagesPage({ searchParams }: { searchParams: Pro
   if (CONVERSATIONS.length === 0 && requestTickets.length === 0 && liveLeases.length === 0) {
     return (
       <div>
+        <PageHeader title={m.title} subtitle={m.subtitle} />
         <EmptyState title={fmt(d.common.emptyTitle, { section: d.hubs.messages })} body={d.common.emptyBody} />
       </div>
     );
