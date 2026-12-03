@@ -15,6 +15,8 @@ enable_confirmations = true
 12025550103 = "123456"
 12025550104 = "123456"
 12025550105 = "123456"
+12025550106 = "123456"
+12025550107 = "123456"
 
 # The CLI requires a selected provider even for its local test-OTP map.
 # These inert values are not credentials; only the fixture numbers work.

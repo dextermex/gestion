@@ -211,8 +211,20 @@ The web is fixed; the two marked **app** are still open in
   `gestion.workspace_settings` and no others, then written on the Stripe
   customer by the Checkout route (name, address, VAT number, and the address
   given at sign-up when the customer has none). Known already, nothing is
-  asked. In the app Apple's sheet takes the payment details; the same
-  question is still worth asking there for the documents' sake.
+  asked.
+  **App:** Apple's sheet takes the payment and needs nothing from us, so
+  there the question comes after it, never before: once the trial has
+  started, before "Bienvenue", and it can be left for Profile. Same identity,
+  same columns, without the VAT number (Apple issues the invoice, and the
+  row has no column for it). The app has no server of ours in between: it
+  writes `gestion.workspace_settings` under the person's own token, in the
+  route's own two steps, with the rules of `src/lib/billing/identity.ts`
+  copied. Built on 3 December 2026 (`app/(onboarding)/lessor.tsx`,
+  `app/settings/lessor.tsx`, `src/lib/lessor.ts`), not pushed to the app's
+  repository yet. The fourth test of `e2e/signup/account.spec.ts` proves both
+  writes against the real policies: each surface reads what the other
+  saved, and another account can neither read nor change the row, whatever
+  id it names.
 
 ---
 

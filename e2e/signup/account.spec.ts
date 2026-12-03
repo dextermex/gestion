@@ -1,5 +1,6 @@
 import { expect, test, type APIRequestContext } from "@playwright/test";
-import { createClient, type Session } from "@supabase/supabase-js";
+import { createClient, type Session, type SupabaseClient } from "@supabase/supabase-js";
+import { IDENTITY_COLUMNS, identityColumns, type BillingIdentity } from "../../src/lib/billing/identity";
 
 // NextURL normalizes loopback addresses to localhost. Use the browser's same
 // canonical origin so the real CSRF check remains enabled throughout this test.
@@ -232,4 +233,91 @@ test("an address another account holds, typed before the password, is asked agai
   const confirmed = await db.auth.verifyOtp({ email, token: await emailCode(request, email), type: "email_change" });
   expect(confirmed.error).toBeNull();
   expect((await client().auth.signInWithPassword({ email, password: "Late-Passw0rd" })).error).toBeNull();
+});
+
+/** A landlord far enough through the sign-up to have a space of their own: the name, an address, a password, the questions, then the space. */
+async function landlordWithSpace(request: APIRequestContext, phone: string, lastName: string) {
+  const { db, session } = await phoneAccount(phone);
+  expect((await save(request, session, { action: "details", firstName: "Identity", lastName, role: "landlord", locale: "en" })).status()).toBe(200);
+  expect((await save(request, session, { action: "email", email: `identity.${lastName.toLowerCase()}.${Date.now()}@signup.morada.test` })).status()).toBe(200);
+  expect((await save(request, session, { action: "password", password: "Identity-Passw0rd" })).status()).toBe(200);
+  expect((await save(request, session, { action: "complete", preferences, quiz, dashboard })).status()).toBe(200);
+  const created = await request.post("/api/espace/creer", { headers: sessionHeaders(session) });
+  expect(created.status()).toBe(200);
+  const org = String((await created.json()).workspaceId);
+  expect(org).toMatch(/^[0-9a-f-]{36}$/);
+  return { db, session, org };
+}
+
+/** The settings row as the person's own token sees it: the identity's columns, and three others a save of the identity must leave alone. */
+const settingsRow = (db: SupabaseClient, org: string) => db.schema("gestion").from("workspace_settings").select(IDENTITY_COLUMNS + ",iban,document_lang,updated_by").eq("org_id", org).maybeSingle();
+
+/**
+ * The iPhone app's save (`src/lib/data/lessor.ts` in dextermex/morada-mobile-app): the route's own two steps,
+ * sent straight to the database under the person's token, with no server of ours in between. Only the
+ * policies of the table stand between that token and the row.
+ */
+async function appSave(db: SupabaseClient, org: string, userId: string, identity: BillingIdentity) {
+  const g = db.schema("gestion");
+  const existing = await g.from("workspace_settings").select("org_id").eq("org_id", org).maybeSingle();
+  expect(existing.error).toBeNull();
+  const stamp = { updated_at: new Date().toISOString(), updated_by: userId };
+  if (existing.data) {
+    const updated = await g.from("workspace_settings").update({ ...identityColumns(identity, false), ...stamp }).eq("org_id", org).select("org_id");
+    return { error: updated.error, rows: updated.data?.length ?? 0 };
+  }
+  const inserted = await g.from("workspace_settings").insert({ org_id: org, ...identityColumns(identity, true), ...stamp });
+  return { error: inserted.error, rows: inserted.error ? 0 : 1 };
+}
+
+test("who the workspace is: the web's route and the iPhone app's own write keep one identity under the person's token, and another account can neither read it nor change it, whatever id it names", async ({ request }) => {
+  const owner = await landlordWithSpace(request, "+12025550106", "Owner");
+  const other = await landlordWithSpace(request, "+12025550107", "Other");
+  expect(owner.org).not.toBe(other.org);
+  const identite = (session: Session) => request.get("/api/espace/identite", { headers: sessionHeaders(session) });
+  const company: BillingIdentity = { kind: "legal", name: "Immo Owner SARL", street: "12, rue de la Gare", postalCode: "L-1611", city: "Luxembourg", country: "LU", vat: "LU12345678" };
+
+  // 1. The web's route. Nothing is known at first; nobody signed out is heard; a form that will not do is refused by its first field.
+  expect(await (await identite(owner.session)).json()).toEqual({ identity: null, complete: false });
+  expect((await request.post("/api/espace/identite", { headers: { origin: APP }, data: company })).status()).toBe(401);
+  const invalid = await request.post("/api/espace/identite", { headers: sessionHeaders(owner.session), data: { ...company, street: "" } });
+  expect(invalid.status()).toBe(400);
+  expect(await invalid.json()).toEqual({ error: "invalid", problem: "street" });
+  expect((await settingsRow(owner.db, owner.org)).data).toBeNull();
+  // A company is saved: its name and address, no signatory guessed, the VAT number kept out of the row, every other column at its default.
+  expect((await request.post("/api/espace/identite", { headers: sessionHeaders(owner.session), data: company })).status()).toBe(200);
+  expect(await (await identite(owner.session)).json()).toEqual({ identity: { kind: "legal", name: "Immo Owner SARL", street: "12, rue de la Gare", postalCode: "L-1611", city: "Luxembourg", country: "LU", vat: "" }, complete: true });
+  const saved = await settingsRow(owner.db, owner.org);
+  expect(saved.error).toBeNull();
+  expect(saved.data).toEqual({ legal_name: "Immo Owner SARL", signatory_name: "", address_street: "12, rue de la Gare", address_number: "", postal_code: "L-1611", city: "Luxembourg", country: "LU", lessor_kind: "legal", iban: "", document_lang: "fr", updated_by: owner.session.user.id });
+
+  // 2. Another account, and nobody at all. Neither sees the owner's row, and neither changes it by naming its id.
+  const signedOut = await client().schema("gestion").from("workspace_settings").select("org_id").eq("org_id", owner.org);
+  expect(signedOut.data ?? []).toEqual([]);
+  const peek = await settingsRow(other.db, owner.org);
+  expect(peek.error).toBeNull();
+  expect(peek.data).toBeNull();
+  const hijack = await other.db.schema("gestion").from("workspace_settings").update({ legal_name: "Hijacked" }).eq("org_id", owner.org).select("org_id");
+  expect(hijack.error).toBeNull();
+  expect(hijack.data).toEqual([]);
+  const planted = await other.db.schema("gestion").from("workspace_settings").insert({ org_id: owner.org, legal_name: "Planted" });
+  expect(planted.error?.code).toBe("42501");
+  expect((await appSave(other.db, owner.org, other.session.user.id, { ...company, name: "Planted by the app's path" })).error?.code).toBe("42501");
+
+  // 3. The iPhone app's own write, for its own workspace: a new row for a person, who is then its signatory.
+  const person: BillingIdentity = { kind: "natural", name: "Identity Other", street: "4, rue de l'Eau", postalCode: "1449", city: "Luxembourg", country: "LU", vat: "" };
+  expect(await appSave(other.db, other.org, other.session.user.id, person)).toEqual({ error: null, rows: 1 });
+  expect((await settingsRow(other.db, other.org)).data).toEqual({ legal_name: "Identity Other", signatory_name: "Identity Other", address_street: "4, rue de l'Eau", address_number: "", postal_code: "1449", city: "Luxembourg", country: "LU", lessor_kind: "natural", iban: "", document_lang: "fr", updated_by: other.session.user.id });
+  // The web reads what the app wrote, and asks nothing more before a payment.
+  expect(await (await identite(other.session)).json()).toEqual({ identity: person, complete: true });
+  // Saved again from the app as a company: the same row, its signatory left as it was.
+  expect(await appSave(other.db, other.org, other.session.user.id, { ...person, kind: "legal", name: "Other Immo SA" })).toEqual({ error: null, rows: 1 });
+  expect((await settingsRow(other.db, other.org)).data).toMatchObject({ legal_name: "Other Immo SA", signatory_name: "Identity Other", lessor_kind: "legal" });
+
+  // 4. The web's route takes the workspace from the person's own memberships: a cookie naming someone else's is not followed.
+  const forged = await request.post("/api/espace/identite", { headers: { origin: APP, cookie: sessionHeaders(other.session).cookie + "; morada_workspace=" + owner.org }, data: { ...person, name: "Identity Other, again" } });
+  expect(forged.status()).toBe(200);
+  expect((await settingsRow(other.db, other.org)).data).toMatchObject({ legal_name: "Identity Other, again", lessor_kind: "natural" });
+  // After all of it, the owner's row is exactly what the owner saved.
+  expect((await settingsRow(owner.db, owner.org)).data).toEqual(saved.data);
 });
