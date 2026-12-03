@@ -36,6 +36,7 @@ import { computeCapitalInvesti, checkRentCeiling } from "@/domain/indexation/eng
 import { computeSettlement } from "@/domain/deposits/settlement";
 import { rentVat } from "@/domain/fiscal/vat";
 import { getParamValue } from "@/domain/legal/params";
+import { buttonClass } from "@/components/pro/button-class";
 
 // No generateStaticParams: the page reads the locale cookie, so it must be
 // request-rendered — a build-time prerender would bake one language in.
@@ -265,7 +266,7 @@ export default async function BailDetailPage({
             {(l.status === "active" || l.status === "notice") && (
               <Link
                 href={`/app/biens/depart?bail=${l.id}`}
-                className="tactile inline-flex min-h-9 items-center rounded-xl border border-sand-200 bg-white px-3.5 py-1.5 text-sm font-semibold text-ink shadow-sm transition hover:border-brand-300 hover:text-brand-700 pointer-coarse:min-h-11"
+                className={buttonClass("secondary", "sm")}
               >
                 {l.departure ? d.bien.departureResume : d.modify.departure}
               </Link>

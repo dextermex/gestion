@@ -563,3 +563,22 @@ describe("Rapports", () => {
     expect(html.indexOf(fr.reports.items.yearResult.title)).toBeLessThan(html.indexOf(fr.reports.items.cashflow.title));
   });
 });
+
+describe("A new account's sections with nothing in them", () => {
+  const pages = {
+    garanties: [() => import("@/app/app/garanties/page"), fr.garanties.title, fr.hubs.deposits],
+    charges: [() => import("@/app/app/charges/page"), fr.charges.title, fr.hubs.statements],
+    conformite: [() => import("@/app/app/conformite/page"), fr.conformite.title, fr.conformite.title],
+    indexation: [() => import("@/app/app/indexation/page"), fr.indexation.title, fr.hubs.indexation],
+    edl: [() => import("@/app/app/edl/page"), fr.edl.title, fr.hubs.edl],
+  } as const;
+
+  it.each(Object.keys(pages) as Array<keyof typeof pages>)("%s keeps its title above the empty state, as every section does", async (name) => {
+    data = empty();
+    const [load, title, section] = pages[name];
+    const { default: Page } = await load();
+    const html = text(renderToString(await (Page as (p: { searchParams: Promise<Record<string, string>> }) => Promise<React.ReactElement>)({ searchParams: Promise.resolve({}) })));
+    expect(html).toMatch(new RegExp(`<h1[^>]*>${title.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}</h1>`));
+    expect(html).toContain(fmt(fr.common.emptyTitle, { section }));
+  });
+});

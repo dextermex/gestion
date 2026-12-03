@@ -4,6 +4,7 @@ import BackLink from "@/components/gestion/BackLink";
 import { Button } from "@/components/pro/ui";
 import { draftDate } from "@/lib/draft";
 import type { Dict } from "@/lib/i18n/fr";
+import { buttonClass } from "@/components/pro/button-class";
 
 /**
  * The two pieces every wizard step is built from, declared once at module
@@ -60,7 +61,7 @@ export function WizardFooter({
           label={d.common.back}
           backLabel={d.common.back}
           icon={false}
-          className="tactile inline-flex min-h-9 items-center justify-center rounded-xl px-3 py-1.5 text-sm font-semibold text-ink-soft hover:text-ink pointer-coarse:min-h-11"
+          className={buttonClass("ghost")}
         >
           {d.common.back}
         </BackLink>

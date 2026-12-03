@@ -7,6 +7,7 @@ import { getTenantView } from "@/lib/portal/space";
 import type { TenantDocument } from "@/lib/portal/tenant-space";
 import { todoFor } from "@/lib/portal/view";
 import { formatDate } from "@/lib/types";
+import { buttonClass } from "@/components/pro/button-class";
 
 /**
  * "Documents": every paper the tenant may open, in one place, by kind: the
@@ -46,7 +47,7 @@ export default async function TenantDocumentsPage() {
           <p>{d.tenant.todoInsuranceMissing}</p>
           <Link
             href="/locataire/demandes?nouvelle=attestation"
-            className="tactile mt-3 inline-flex min-h-11 items-center gap-2 rounded-xl border border-sand-200 bg-white px-3.5 text-sm font-semibold text-brand-700 transition hover:border-brand-300 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-600"
+            className={buttonClass("secondary", "sm", "mt-3")}
           >
             <Icon name="upload" size={18} className="shrink-0" />
             {d.tenant.sendCertificate}
@@ -70,7 +71,7 @@ export default async function TenantDocumentsPage() {
                     <p className="text-xs text-ink-soft">{formatDate(doc.createdAt, locale)}</p>
                   </div>
                   {doc.url ? (
-                    <a href={doc.url} target="_blank" rel="noreferrer" className="inline-flex min-h-11 shrink-0 items-center rounded-xl border border-sand-200 bg-white px-3.5 text-sm font-semibold text-brand-700 transition hover:border-brand-300">
+                    <a href={doc.url} target="_blank" rel="noreferrer" className={buttonClass("secondary", "sm", "shrink-0")}>
                       {d.tenant.docOpen}
                     </a>
                   ) : (

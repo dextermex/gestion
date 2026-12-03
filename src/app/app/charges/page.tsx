@@ -36,6 +36,7 @@ export default async function ChargesPage({ searchParams }: { searchParams: Prom
   if (everyLease.length === 0 && everyPeriod.length === 0)
     return (
       <div>
+        <PageHeader title={d.charges.title} subtitle={d.charges.subtitle} />
         <EmptyState title={fmt(d.common.emptyTitle, { section: d.hubs.statements })} body={d.common.emptyBody} />
       </div>
     );

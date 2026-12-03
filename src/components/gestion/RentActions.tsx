@@ -8,6 +8,7 @@ import { useDismiss } from "@/lib/useDismiss";
 import { PHONE_SHEET_QUERY, useMediaQuery } from "@/lib/hooks";
 import { CREATE_EVENT, type CreateDetail } from "@/components/gestion/HeroCreate";
 import { showMonth } from "@/components/gestion/HistoryMore";
+import { buttonClass } from "@/components/pro/button-class";
 
 export interface RentActionsLabels {
   trigger: string;
@@ -116,7 +117,7 @@ export default function RentActions({
         aria-expanded={open}
         aria-haspopup={sheet ? "dialog" : "menu"}
         data-rent-actions
-        className="tactile inline-flex min-h-10 items-center gap-1.5 rounded-xl border border-brand-200 bg-white px-3.5 text-sm font-semibold text-brand-800 transition hover:border-brand-300 hover:bg-brand-50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-600 max-sm:min-h-12 max-sm:w-full max-sm:justify-center max-sm:text-[15px]"
+        className={buttonClass("secondary", "sm", "shrink-0 gap-1.5 max-sm:w-full")}
       >
         {labels.trigger}
         <Icon name="chevron-down" size={15} className={`transition-transform duration-200 ${open ? "rotate-180" : ""}`} />

@@ -26,7 +26,12 @@ export default async function EdlPage({ searchParams }: { searchParams: Promise<
   const filter = <PropertyFilter d={d} properties={PROPERTIES} current={property?.id ?? null} hrefFor={(id) => withProperty("/app/edl", {}, id)} propertyTab="location" />;
 
   if (everyEdl.length === 0)
-    return <EmptyState title={fmt(d.common.emptyTitle, { section: d.hubs.edl })} body={d.common.emptyBody} />;
+    return (
+      <div>
+        <PageHeader title={d.edl.title} subtitle={d.edl.subtitle} />
+        <EmptyState title={fmt(d.common.emptyTitle, { section: d.hubs.edl })} body={d.common.emptyBody} />
+      </div>
+    );
 
   const statusMeta = edlStatusMeta(d);
   const sheets = new Set(LEASES.map((l) => l.id));

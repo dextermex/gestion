@@ -36,6 +36,7 @@ export default async function GarantiesPage({ searchParams }: { searchParams: Pr
   if (everyDeposit.length === 0)
     return (
       <div>
+        <PageHeader title={d.garanties.title} subtitle={d.garanties.subtitle} />
         <EmptyState title={fmt(d.common.emptyTitle, { section: d.hubs.deposits })} body={d.common.emptyBody} />
       </div>
     );

@@ -8,6 +8,7 @@ import { Button, Field, Input, Modal, Select, Textarea } from "@/components/pro/
 import { Icon } from "@/components/pro/icons";
 import type { RequestLabels } from "@/lib/portal/labels";
 import { REQUEST_KINDS, TECHNICAL_CATEGORIES, type RequestKind } from "@/lib/portal/types";
+import { buttonClass } from "@/components/pro/button-class";
 
 /**
  * A new request, in two steps: what it is about (a technical problem, a
@@ -249,7 +250,7 @@ export default function TenantRequests({
             <div>
               <p className="mb-2 text-sm font-medium text-ink">{labels.photos}</p>
               {/* The file field itself is kept for the keyboard and for assistive tech; what is seen is a button in the space's own style. */}
-              <label className="tactile inline-flex min-h-11 cursor-pointer items-center gap-2 rounded-xl border border-sand-200 bg-white px-3.5 text-sm font-semibold text-brand-700 shadow-sm transition hover:border-brand-300 has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-offset-2 has-[:focus-visible]:outline-brand-600">
+              <label className={buttonClass("secondary", "sm", "cursor-pointer has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-offset-2 has-[:focus-visible]:outline-brand-600")}>
                 <Icon name="camera" size={18} className="shrink-0" />
                 {labels.photoPick}
                 <input type="file" accept={PIECE_ACCEPT} multiple className="sr-only" onChange={(e) => pickFiles(e.target.files)} />

@@ -36,6 +36,7 @@ export default async function IndexationPage({ searchParams }: { searchParams: P
   if (everyLease.length === 0)
     return (
       <div>
+        <PageHeader title={d.indexation.title} subtitle={d.indexation.subtitle} />
         <EmptyState title={fmt(d.common.emptyTitle, { section: d.hubs.indexation })} body={d.common.emptyBody} />
       </div>
     );

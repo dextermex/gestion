@@ -70,6 +70,7 @@ export default async function ConformitePage({ searchParams }: { searchParams: P
   if (demo.PROPERTIES.length === 0)
     return (
       <div>
+        <PageHeader title={d.conformite.title} subtitle={d.conformite.subtitle} />
         <EmptyState title={fmt(d.common.emptyTitle, { section: d.conformite.title })} body={d.common.emptyBody} />
       </div>
     );

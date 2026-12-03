@@ -716,7 +716,7 @@ export function Rental({
                 </p>
                 <Link
                   href={`/app/biens/depart?bail=${lease.id}`}
-                  className="tactile inline-flex min-h-9 items-center justify-center rounded-xl border border-sand-200 bg-white px-3.5 py-1.5 text-sm font-semibold text-ink shadow-sm transition hover:border-brand-300 hover:text-brand-700 pointer-coarse:min-h-11"
+                  className={buttonClass("secondary", "sm")}
                 >
                   {lease.status === "notice" && lease.endDate ? d.bien.departureChange : lease.departure ? d.bien.departureResume : d.modify.departure}
                 </Link>
