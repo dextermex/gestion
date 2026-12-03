@@ -617,7 +617,7 @@ export default function MessagesCenter({
       </div>
 
       {(
-        <div role="tabpanel" id="messages-panel-conversations" aria-labelledby="messages-tab-conversations" className="grid grid-cols-1 items-start gap-5 lg:grid-cols-12">
+        <div id="messages-panel-conversations" className="grid grid-cols-1 items-start gap-5 lg:grid-cols-12">
           <Card className={"overflow-hidden lg:col-span-4" + (chatOpen ? " max-lg:hidden" : "")}>
             {threads.length === 0 ? (
               <p className="px-4 py-10 text-center text-sm text-ink-soft">{labels.emptyThreads}</p>

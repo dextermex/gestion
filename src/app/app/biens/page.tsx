@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { Badge, Card, EmptyState, PageHeader } from "@/components/pro/ui";
+import { buttonClass } from "@/components/pro/button-class";
 import { Icon } from "@/components/pro/icons";
 import { ChipLink } from "@/components/gestion/filters";
 import PropertyPhoto from "@/components/gestion/PropertyPhoto";
@@ -249,7 +250,7 @@ export default async function BiensPage({
   const addButton = (
     <Link
       href="/app/biens/nouveau"
-      className="tactile flex min-h-9 items-center gap-1.5 rounded-xl bg-brand-600 px-3.5 py-1.5 text-sm font-semibold text-white transition hover:bg-brand-700 max-sm:min-h-11"
+      className={buttonClass("primary", "md", "tactile")}
     >
       <Icon name="plus" size={16} />
       {d.biens.addProperty}

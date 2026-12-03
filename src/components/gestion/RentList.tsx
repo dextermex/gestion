@@ -143,7 +143,7 @@ export default function RentList({
                   value={sel.value}
                   onChange={(e) => choose(sel, e.target.value)}
                   data-list-select={sel.id}
-                  className="tactile min-h-10 max-w-[14rem] cursor-pointer appearance-none truncate rounded-xl border border-sand-200/80 bg-white/80 py-1.5 pl-3.5 pr-9 text-sm font-semibold text-ink transition hover:border-brand-200 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-600 max-sm:min-h-11 max-sm:text-base"
+                  className="crm-filter-control tactile max-w-[14rem] cursor-pointer appearance-none truncate text-ink transition hover:border-brand-200"
                 >
                   {sel.options.map((m) => (
                     <option key={m.value} value={m.value}>
@@ -166,7 +166,7 @@ export default function RentList({
               onChange={(e) => setQ(e.target.value)}
               placeholder={labels.search}
               autoComplete="off"
-              className="min-h-11 w-full rounded-2xl border border-sand-200/80 bg-white/80 pl-10 pr-3 text-base text-ink placeholder:text-ink-soft/80 focus-visible:border-brand-300 focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-brand-600"
+              className="crm-filter-control w-full text-ink placeholder:text-ink-soft/80"
             />
           </label>
         )}

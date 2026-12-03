@@ -274,7 +274,7 @@ export function Step({ state, title, date, children }: { state: "done" | "next";
 export function Segments({ label, items }: { label: string; items: Array<{ href: string; label: string; count?: number; current: boolean }> }) {
   return (
     <nav aria-label={label} className="scroll-x -mx-1 flex px-1">
-      <div className="inline-flex gap-1 rounded-2xl border border-sand-200/80 bg-white/70 p-1">
+      <div className="inline-flex gap-1 rounded-full border border-sand-200/80 bg-white/70 p-1">
         {items.map((it) => (
           <Link
             key={it.href}
@@ -282,7 +282,7 @@ export function Segments({ label, items }: { label: string; items: Array<{ href:
             replace
             scroll={false}
             aria-current={it.current ? "page" : undefined}
-            className={"tactile inline-flex min-h-10 shrink-0 items-center gap-2 rounded-xl px-3.5 text-sm font-semibold transition focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-600 " + (it.current ? "bg-brand-700 text-white shadow-sm" : "text-ink-soft hover:text-ink")}
+            className={"tactile inline-flex min-h-10 shrink-0 items-center gap-2 rounded-full px-4 text-sm font-semibold transition focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-600 " + (it.current ? "bg-brand-700 text-white shadow-sm" : "text-ink-soft hover:text-ink")}
           >
             {it.label}
             {it.count !== undefined && <span className={"tabular-nums text-xs " + (it.current ? "text-white/75" : "text-ink-soft/80")}>{it.count}</span>}

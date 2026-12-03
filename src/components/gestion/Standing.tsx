@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { buttonClass } from "@/components/pro/button-class";
 import { Icon } from "@/components/pro/icons";
 import HeroCreate from "@/components/gestion/HeroCreate";
 import type { Dict } from "@/lib/i18n";
@@ -108,14 +109,14 @@ export default function StandingBlock({
           <HeroCreate
             kind="payment"
             leaseId={leaseId}
-            className="tactile inline-flex min-h-11 items-center gap-1.5 rounded-xl bg-brand-600 px-4 py-2 text-sm font-semibold text-white transition hover:bg-brand-700 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-600 max-sm:w-full max-sm:justify-center"
+            className={buttonClass("primary", "md", "tactile max-sm:w-full")}
           >
             <Icon name="plus" size={15} />
             {d.bien.owedRecord}
           </HeroCreate>
           <Link
             href={remindHref(standing.overdue[0].id)}
-            className="tactile inline-flex min-h-11 items-center rounded-xl border border-sand-200 bg-white px-4 py-2 text-sm font-semibold text-ink shadow-sm transition hover:border-brand-300 hover:text-brand-700 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-600 max-sm:w-full max-sm:justify-center"
+            className={buttonClass("secondary", "md", "tactile max-sm:w-full")}
           >
             {d.loyers.relaunch}
           </Link>

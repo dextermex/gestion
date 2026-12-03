@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { buttonClass } from "@/components/pro/button-class";
 import DegradedNote from "@/components/gestion/DegradedNote";
 import { Icon } from "@/components/pro/icons";
 import { Segments } from "@/components/gestion/Hero";
@@ -188,7 +189,7 @@ export default async function LoyersPage({
         <section className="hero-card relative overflow-hidden rounded-[28px] px-6 py-8 text-ink sm:px-9">
           <h2 className="text-xl font-semibold">{d.loyers.emptyNoneTitle}</h2>
           <p className="mt-2 max-w-prose text-[15px] text-ink-soft">{d.loyers.emptyNoneBody}</p>
-          <Link href="/app/biens/nouveau" className="tactile mt-5 inline-flex min-h-11 items-center gap-2 rounded-xl bg-brand-700 px-4 text-sm font-semibold text-white transition hover:bg-brand-800 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-600">
+          <Link href="/app/biens/nouveau" className={buttonClass("primary", "md", "tactile mt-5")}>
             {d.loyers.emptyNoneAction}
           </Link>
         </section>

@@ -134,10 +134,10 @@ export default function LotGrid({
               value={query}
               onChange={(e) => setQuery(e.target.value)}
               placeholder={labels.search}
-              className="min-h-9 w-56 rounded-xl border border-sand-200 bg-white pl-9 pr-3 text-sm text-ink max-sm:min-h-11 max-sm:w-full max-sm:text-base pointer-coarse:text-base placeholder:text-ink-soft focus:border-brand-400 focus:outline-none focus:ring-2 focus:ring-brand-100 max-sm:w-full"
+              className="crm-filter-control w-56 text-ink placeholder:text-ink-soft max-sm:w-full"
             />
           </label>
-          <div role="group" aria-label={labels.viewAria} className="flex rounded-xl border border-sand-200 bg-sand-50 p-1">
+          <div role="group" aria-label={labels.viewAria} className="flex rounded-full border border-sand-200/80 bg-white/70 p-1">
             {(["grid", "list"] as const).map((v) => (
               <button
                 key={v}
@@ -145,8 +145,8 @@ export default function LotGrid({
                 onClick={() => pick(v)}
                 aria-pressed={view === v}
                 className={
-                  "flex items-center gap-1.5 rounded-lg px-2.5 py-1 text-xs font-semibold transition max-sm:min-h-11 max-sm:px-3 pointer-coarse:min-h-11 " +
-                  (view === v ? "bg-white text-brand-800 shadow-sm" : "text-ink-soft hover:text-ink")
+                  "flex min-h-9 items-center gap-1.5 rounded-full px-3.5 text-sm font-semibold transition max-sm:min-h-11 pointer-coarse:min-h-11 " +
+                  (view === v ? "bg-brand-700 text-white shadow-sm" : "text-ink-soft hover:text-ink")
                 }
               >
                 {v === "grid" ? (
