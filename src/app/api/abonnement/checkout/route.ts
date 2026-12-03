@@ -8,7 +8,8 @@ import { billingProvider } from "@/lib/billing/provider";
 import { dayOf } from "@/lib/billing/format";
 import { recordedRows } from "@/lib/billing/access";
 import { billingRoute, portfolioRents, stripeFailure } from "@/lib/billing/route";
-import { createCheckout, ensureSnapshot, type CheckoutSource } from "@/lib/billing/service";
+import { applyIdentity, createCheckout, ensureSnapshot, type CheckoutSource } from "@/lib/billing/service";
+import { IDENTITY_COLUMNS, euVat, identityComplete, identityFromRow, stripeAddress, type IdentityRow } from "@/lib/billing/identity";
 
 export const runtime = "nodejs";
 
@@ -23,7 +24,11 @@ export const runtime = "nodejs";
  *  - `{ rhythm }`: the subscription page, priced from the rents of the lots
  *    let, read here (never taken from the browser).
  *
- * The workspace's Stripe customer is created here, at its first Checkout.
+ * The workspace's Stripe customer is created here, at its first Checkout, and
+ * given what the workspace said of itself beforehand (POST /api/espace/identite:
+ * a person or a company, the name, the address), with the VAT number the
+ * request carries (`vat`, never stored on our side): Stripe's page then opens
+ * with these details instead of asking for them.
  */
 export async function POST(req: NextRequest) {
   if (!billingProvider().configured) return NextResponse.json({ error: "billing_unavailable" }, { status: 503 });
@@ -64,6 +69,21 @@ export async function POST(req: NextRequest) {
     const snapshot = await ensureSnapshot(r.stripe, {
       orgId: r.ctx.org.id, orgName: r.ctx.org.name, email: r.email, userId: r.ctx.userId, locale: r.locale, rhythm: q.rhythm,
     });
+    // Who the workspace is, written on its customer before the page opens. Read under the caller's own rights;
+    // unread, incomplete or refused by Stripe, the payment goes on and Stripe's page asks what it needs.
+    if (!snapshot.everSubscribed) {
+      try {
+        const { data } = await r.ctx.g.from("workspace_settings").select(IDENTITY_COLUMNS).eq("org_id", r.ctx.org.id).maybeSingle();
+        const row = data as IdentityRow | null;
+        const identity = identityComplete(row) ? identityFromRow(row) : null;
+        if (identity) {
+          const vat = identity.kind === "legal" && typeof body?.vat === "string" ? euVat(body.vat.slice(0, 24), identity.country) : null;
+          await applyIdentity(r.stripe, snapshot, { name: identity.name, address: stripeAddress(identity), vat, email: r.email || r.pendingEmail });
+        }
+      } catch (error) {
+        console.error("billing identity unread before checkout:", (error as { code?: string })?.code ?? "error");
+      }
+    }
     const offered = trialOffered(snapshot.everSubscribed);
     const chargeOn = formatDate(dayOf(firstChargeOn(now, offered)), r.locale);
     const submitMessage = offered

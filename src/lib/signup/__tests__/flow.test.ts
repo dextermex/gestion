@@ -112,10 +112,21 @@ describe("where a signed-in account lands on the sign-up page", () => {
   });
   it("sends a finished landlord who merely arrives to the space, and names the account otherwise", () => {
     expect(arrivalFor(base)).toBe("space");
-    expect(arrivalFor({ ...base, loginMode: true })).toBe("account");
     expect(arrivalFor({ ...base, arriving: false })).toBe("account");
     expect(arrivalFor({ ...base, role: "tenant" })).toBe("account");
     expect(arrivalFor({ ...base, funnel: false, role: null })).toBe("account");
+  });
+  it("opens the space from the sign-in door for whoever is signed in already, once the server itself read the session", () => {
+    const door = { ...base, loginMode: true };
+    // The owner's parents met "You're already at home" here, signed in, with their space one button away.
+    expect(arrivalFor({ ...door, serverSession: true })).toBe("space");
+    expect(arrivalFor({ ...door, serverSession: true, role: "tenant" })).toBe("space");
+    expect(arrivalFor({ ...door, serverSession: true, funnel: false, role: null })).toBe("space");
+    // A session the browser holds and the server does not see would be sent back to the door by the space, and round again.
+    expect(arrivalFor({ ...door, serverSession: false })).toBe("account");
+    expect(arrivalFor(door)).toBe("account");
+    // Not arriving (a code just typed, a link's message to show): the account is named.
+    expect(arrivalFor({ ...door, serverSession: true, arriving: false })).toBe("account");
   });
 });
 

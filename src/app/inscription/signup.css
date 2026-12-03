@@ -371,3 +371,28 @@ button.signup-recovery:disabled { cursor: default; opacity: 0.6; }
   .signup-curve-line { stroke-dashoffset: 0; }
   .signup-curve-fill { opacity: .9; }
 }
+
+/* Two choices with a thumb that slides under the one chosen: tapped, dragged across or moved with the arrow keys (SegmentedSwitch.tsx). */
+.signup-switch { position: relative; display: grid; grid-template-columns: 1fr 1fr; padding: 4px; min-height: 56px; border-radius: 999px; background: var(--signup-field); cursor: pointer; touch-action: pan-y; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; }
+.signup-switch-thumb { position: absolute; top: 4px; bottom: 4px; left: 4px; width: calc(50% - 4px); border-radius: 999px; background: #fff; box-shadow: 0 1px 2px rgb(16 40 46 / .14), 0 4px 14px rgb(16 40 46 / .08); transform: translateX(var(--switch-x, 0)); transition: transform .28s cubic-bezier(.22,1,.36,1); }
+/* Held by a finger, the thumb follows it: no easing between the two. */
+.signup-switch[data-dragging] .signup-switch-thumb { transition: none; }
+.signup-switch-option { position: relative; z-index: 1; display: grid; place-items: center; min-height: 48px; padding: 0 12px; border-radius: 999px; font-size: 15px; font-weight: 600; line-height: 1.3; text-align: center; color: var(--signup-muted); cursor: pointer; transition: color .18s; }
+.signup-switch-option[data-selected="true"] { color: var(--color-ink); }
+.signup-switch-option input { position: absolute; opacity: 0; width: 1px; height: 1px; }
+.signup-switch:has(input:focus-visible) { outline: 3px solid var(--color-brand-600); outline-offset: 3px; }
+.signup-switch[data-disabled] { opacity: .6; cursor: default; }
+@media (prefers-reduced-motion: reduce) { .signup-switch-thumb { transition: none; } }
+/* The billing step: the switch, then the name and the address. */
+.signup-billing .signup-switch { margin-bottom: 6px; }
+.signup-field-row { display: grid; grid-template-columns: minmax(0, 2fr) minmax(0, 3fr); gap: 12px; }
+.signup-field-hint { margin: -4px 4px 2px; }
+.signup-select select { width: 100%; min-height: 64px; border: 1px solid transparent; border-radius: 14px; background: var(--signup-field); padding: 25px 40px 9px 16px; font-size: 17px; font-weight: 500; line-height: 1.45; color: var(--color-ink); outline: none; appearance: none; -webkit-appearance: none; cursor: pointer; transition: border-color .18s, box-shadow .18s, background .18s;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%235b6b70' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E"); background-repeat: no-repeat; background-position: right 14px center; background-size: 18px; }
+.signup-select select:focus { background-color: #fff; border-color: var(--color-brand-700); box-shadow: 0 0 0 3px rgb(16 80 92 / .12); }
+.signup-login-hint { margin: 14px 0 0; }
+/* The account screen: the main action, then each other one on a line of its own. */
+.signup-actions-stack { display: flex; flex-direction: column; align-items: center; gap: 2px; }
+.signup-actions-stack .signup-primary { align-self: stretch; margin-bottom: 8px; }
+.signup-step[data-step="existing"] .signup-email-note { margin: -8px 0 4px; }
+.signup-step[data-step="existing"] .signup-error, .signup-step[data-step="existing"] .signup-status { margin: 14px 0 22px; }

@@ -231,6 +231,61 @@ export async function ensureSnapshot(stripe: Stripe, input: NewCustomer): Promis
   return { customer: customerFacts(created), subscription: null, everSubscribed: false };
 }
 
+/** Who the workspace is, as its settings hold it, for the customer Stripe bills. */
+export interface CustomerIdentity {
+  name: string;
+  address: { line1: string; postal_code: string; city: string; country: string };
+  /** A European VAT number, already checked for its shape ("LU12345678"). */
+  vat?: string | null;
+  /** The address the account gave at sign-up, for a customer that has none yet. */
+  email?: string | null;
+}
+
+/**
+ * The workspace's own details written on its customer before the payment
+ * page opens: the name the invoices carry, the address, a VAT number, and an
+ * e-mail when the customer has none. A separate step from the creation,
+ * whose parameters stay the same from one attempt to the next (its
+ * idempotency key allows no others). Only for a customer that never had a
+ * subscription: afterwards these details are the person's to change in
+ * Stripe's own portal, and nothing here overwrites them.
+ *
+ * Never a reason to refuse a payment: a detail Stripe will not take (a VAT
+ * number it does not recognise) is left for its payment page to ask.
+ * Returns what was written, for the log line and the tests.
+ */
+export async function applyIdentity(stripe: Stripe, snapshot: BillingSnapshot, identity: CustomerIdentity): Promise<{ details: boolean; vat: boolean }> {
+  if (snapshot.everSubscribed) return { details: false, vat: false };
+  const id = snapshot.customer.id;
+  let details = false;
+  try {
+    await stripe.customers.update(id, {
+      name: identity.name.slice(0, 250),
+      address: identity.address,
+      ...(identity.email && !snapshot.customer.email ? { email: identity.email } : {}),
+    });
+    details = true;
+  } catch (error) {
+    const e = error as { type?: string; code?: string };
+    console.error("billing identity not written on the customer:", e?.type ?? "error", e?.code ?? "");
+  }
+  let vat = false;
+  if (identity.vat) {
+    try {
+      const held = await stripe.customers.listTaxIds(id, { limit: 20 });
+      if (held.data.some((t) => t.value.replace(/\s/g, "").toUpperCase() === identity.vat)) vat = true;
+      else {
+        await stripe.customers.createTaxId(id, { type: "eu_vat", value: identity.vat });
+        vat = true;
+      }
+    } catch (error) {
+      const e = error as { type?: string; code?: string };
+      console.error("billing VAT number not written on the customer:", e?.type ?? "error", e?.code ?? "");
+    }
+  }
+  return { details, vat };
+}
+
 // ── The price ──────────────────────────────────────────────────────────────
 
 /** The one product every subscription bills: its price is the portfolio's own. */

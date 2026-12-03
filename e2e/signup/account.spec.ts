@@ -43,6 +43,13 @@ async function phoneAccount(phone: string) {
   return { db, session: verified.data.session! };
 }
 
+/** Every mail the address received, newest first. */
+async function messagesTo(request: APIRequestContext, email: string): Promise<{ ID: string }[]> {
+  const response = await request.get(MAIL + "/api/v1/search", { params: { query: "to:" + email } });
+  expect(response.ok()).toBe(true);
+  return (await response.json()).messages ?? [];
+}
+
 async function latestMessage(request: APIRequestContext, email: string) {
   let messageId = "";
   await expect.poll(async () => {
@@ -103,12 +110,22 @@ test("phone signup persists one identity, records its email without waiting for 
   const registered = await save(request, session, { action: "email", email });
   expect(registered.status()).toBe(200);
   expect(await registered.json()).toEqual({ ok: true, emailPending: true, next: "create-password" });
-  // The address is recorded and its mail goes out; the funnel goes on to the password without waiting for it.
+  // The address waits on the sign-up record: the account system has not been given it, so no mail has gone out that the
+  // password would withdraw (a person used to receive two, and the first one's link was dead).
+  const waiting = (await db.auth.getUser()).data.user;
+  expect(waiting?.new_email ?? "").toBe("");
+  expect(waiting?.user_metadata.morada_signup).toMatchObject({ stage: "password", email_typed: email });
+  expect(await messagesTo(request, email)).toEqual([]);
   expect((await save(request, session, { action: "email_confirmed" })).status()).toBe(409);
   expect(await (await save(request, session, { action: "complete", preferences })).json()).toEqual({ error: "password_required" });
   const passwordSet = await save(request, session, { action: "password", password: "Signup-Passw0rd" });
-  expect(await passwordSet.json()).toEqual({ ok: true, stage: "tailor" });
-  expect((await db.auth.getUser()).data.user?.user_metadata.morada_signup).toMatchObject({ stage: "tailor", password_set_at: expect.any(String) });
+  expect(await passwordSet.json()).toEqual({ ok: true, stage: "tailor", email: "sent" });
+  const withPassword = (await db.auth.getUser()).data.user;
+  expect(withPassword?.user_metadata.morada_signup).toMatchObject({ stage: "tailor", password_set_at: expect.any(String) });
+  // Handed over with the password: pending at the account system, gone from the sign-up record, and one mail, no more.
+  expect(withPassword?.new_email).toBe(email);
+  expect(withPassword?.user_metadata.morada_signup).not.toHaveProperty("email_typed");
+  await expect.poll(async () => (await messagesTo(request, email)).length).toBe(1);
   // The questions, in the iPhone app's keys only.
   expect((await save(request, session, { action: "complete", preferences, quiz: { ...quiz, kind: "castle" } })).status()).toBe(400);
   expect((await save(request, session, { action: "complete", preferences, quiz: { ...quiz, note: "hello" } })).status()).toBe(400);
@@ -119,10 +136,19 @@ test("phone signup persists one identity, records its email without waiting for 
   const completed = (await db.auth.getUser()).data.user;
   expect(completed?.user_metadata.morada_signup).toMatchObject({ role: "landlord", stage: "complete", preferences });
   expect(completed?.user_metadata.morada_mobile).toEqual({ quiz: { ...quiz, offer: "declined" }, dashboard, offer: { units: 3, band: 1, billing: "year", addon: false } });
-  // The confirmation mail did go out: its code still confirms the address, which then signs in with the password.
+  // Still one mail after everything the funnel does: the one sent with the password.
+  expect(await messagesTo(request, email)).toHaveLength(1);
+  const firstCode = await emailCode(request, email);
+  // Asked for again by the person (the account screen's button): a second mail, and the first one's code is withdrawn.
+  await new Promise((resolve) => setTimeout(resolve, 1500));
+  expect(await (await save(request, session, { action: "email_resend" })).json()).toEqual({ ok: true });
+  await expect.poll(async () => (await messagesTo(request, email)).length).toBe(2);
   const wrongCode = await db.auth.verifyOtp({ email, token: "000000", type: "email_change" });
   expect(wrongCode.error).not.toBeNull();
-  const confirmedByCode = await db.auth.verifyOtp({ email, token: await emailCode(request, email), type: "email_change" });
+  const secondCode = await emailCode(request, email);
+  if (secondCode !== firstCode) expect((await db.auth.verifyOtp({ email, token: firstCode, type: "email_change" })).error).not.toBeNull();
+  // The newest mail's code confirms the address, which then signs in with the password.
+  const confirmedByCode = await db.auth.verifyOtp({ email, token: secondCode, type: "email_change" });
   expect(confirmedByCode.error).toBeNull();
   const current = confirmedByCode.data.session ?? session;
   const user = await db.auth.getUser();
@@ -132,6 +158,8 @@ test("phone signup persists one identity, records its email without waiting for 
   const byPassword = await client().auth.signInWithPassword({ email, password: "Signup-Passw0rd" });
   expect(byPassword.error).toBeNull();
   expect(byPassword.data.user?.id).toBe(id);
+  // Confirmed, there is nothing left to send again, and the route says so.
+  expect(await (await save(request, current, { action: "email_resend" })).json()).toEqual({ ok: true, confirmed: true });
   // The funnel opens the space while it counts, as /app would on first entry.
   const created = await request.post("/api/espace/creer", { headers: sessionHeaders(current) });
   expect(created.status()).toBe(200);
@@ -153,17 +181,20 @@ test("tenant signup saves its own profile and opens without creating a landlord 
   // An address another account holds is refused at the e-mail step, in words: the step is not passed and nothing follows it.
   const held = `held.${Date.now()}@signup.morada.test`;
   expect((await client().auth.signUp({ email: held, password: "Held-Passw0rd" })).error).toBeNull();
-  const refused = await save(request, session, { action: "email", email: held });
+  const refused = await save(request, session, { action: "email", email: held, confirm: true });
   expect(refused.status()).toBe(409);
   expect(await refused.json()).toEqual({ error: "email_exists" });
   expect((await db.auth.getUser()).data.user?.user_metadata.morada_signup).toMatchObject({ stage: "email" });
   expect((await save(request, session, { action: "password", password: "Tenant-Passw0rd" })).status()).toBe(409);
   const email = `tenant.${Date.now()}@signup.morada.test`;
-  expect((await save(request, session, { action: "email", email })).status()).toBe(200);
-  // An invitation's sign-up confirms the address before going on: the link in the email works as well as the code.
+  // An invitation's sign-up waits for the confirmation (`confirm`): its mail goes out at the e-mail step, and it is the only one.
+  expect((await save(request, session, { action: "email", email, confirm: true })).status()).toBe(200);
+  await expect.poll(async () => (await messagesTo(request, email)).length).toBe(1);
+  // It confirms the address before going on: the link in the email works as well as the code.
   await confirmEmail(request, email);
   expect((await save(request, session, { action: "email_confirmed" })).status()).toBe(200);
-  expect(await (await save(request, session, { action: "password", password: "Tenant-Passw0rd" })).json()).toEqual({ ok: true, stage: "complete" });
+  expect(await (await save(request, session, { action: "password", password: "Tenant-Passw0rd" })).json()).toEqual({ ok: true, stage: "complete", email: "none" });
+  expect(await messagesTo(request, email)).toHaveLength(1);
   expect((await db.auth.getUser()).data.user?.user_metadata.morada_signup).toMatchObject({ role: "tenant", stage: "complete", preferences: null });
   // A tenant has no offer to answer.
   expect((await save(request, session, { action: "offer", outcome: "paywall", offer: { units: 1, band: 0, billing: "quarter" } })).status()).toBe(400);
@@ -177,4 +208,28 @@ test("tenant signup saves its own profile and opens without creating a landlord 
   const otherProfiles = await db.from("profiles").select("id").neq("id", session.user.id);
   expect(otherProfiles.error).toBeNull();
   expect(otherProfiles.data).toEqual([]);
+});
+
+test("an address another account holds, typed before the password, is asked again once the password is set: nothing is lost, nobody is told whose it is", async ({ request }) => {
+  const { db, session } = await phoneAccount("+12025550105");
+  expect((await save(request, session, { action: "details", firstName: "Signup", lastName: "Late", role: "landlord", locale: "fr" })).status()).toBe(200);
+  const held = `held.late.${Date.now()}@signup.morada.test`;
+  expect((await client().auth.signUp({ email: held, password: "Held-Passw0rd" })).error).toBeNull();
+  // The e-mail step cannot know: the account system is only asked with the password.
+  expect(await (await save(request, session, { action: "email", email: held })).json()).toEqual({ ok: true, emailPending: true, next: "create-password" });
+  expect(await (await save(request, session, { action: "password", password: "Late-Passw0rd" })).json()).toEqual({ ok: true, stage: "tailor", email: "exists" });
+  const refused = (await db.auth.getUser()).data.user;
+  expect(refused?.new_email ?? "").toBe("");
+  expect(refused?.user_metadata.morada_signup).toMatchObject({ stage: "tailor", password_set_at: expect.any(String) });
+  // The password is set and stays set; another address goes to the account system at once, since nothing later would send it.
+  expect((await save(request, session, { action: "password", password: "Other-Passw0rd" })).status()).toBe(409);
+  const email = `late.${Date.now()}@signup.morada.test`;
+  expect(await (await save(request, session, { action: "email", email })).json()).toEqual({ ok: true, emailPending: true, next: "properties" });
+  const given = (await db.auth.getUser()).data.user;
+  expect(given?.new_email).toBe(email);
+  expect(given?.user_metadata.morada_signup).not.toHaveProperty("email_typed");
+  await expect.poll(async () => (await messagesTo(request, email)).length).toBe(1);
+  const confirmed = await db.auth.verifyOtp({ email, token: await emailCode(request, email), type: "email_change" });
+  expect(confirmed.error).toBeNull();
+  expect((await client().auth.signInWithPassword({ email, password: "Late-Passw0rd" })).error).toBeNull();
 });

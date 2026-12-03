@@ -91,7 +91,7 @@ describe("a tenant's file whose row is refused", () => {
       limit: vi.fn().mockResolvedValue({ data: [], error: null }),
       maybeSingle: vi.fn().mockResolvedValue({ data: ticket, error: null }),
     };
-    vi.mocked(withTenant).mockResolvedValue({ g: { from: () => query } as never, session: { userId: "tenant-1", email: "anna@example.lu", accessToken: "tok" } });
+    vi.mocked(withTenant).mockResolvedValue({ g: { from: () => query } as never, session: { userId: "tenant-1", email: "anna@example.lu", contact: "anna@example.lu", accessToken: "tok" } });
     vi.mocked(authedClient).mockReturnValue(store.client as never);
     vi.mocked(attachTenantFiles).mockResolvedValue({ error: "forbidden" } as never);
     const { POST } = await import("@/app/api/locataire/demandes/[id]/pieces/route");
@@ -112,7 +112,7 @@ describe("a tenant's file whose row is refused", () => {
       limit: vi.fn().mockResolvedValue({ data: [], error: null }),
       maybeSingle: vi.fn().mockResolvedValue({ data: { id: "t-1", org_id: ORG, lease_id: "l-1", status: "closed" }, error: null }),
     };
-    vi.mocked(withTenant).mockResolvedValue({ g: { from: () => query } as never, session: { userId: "tenant-1", email: "anna@example.lu", accessToken: "tok" } });
+    vi.mocked(withTenant).mockResolvedValue({ g: { from: () => query } as never, session: { userId: "tenant-1", email: "anna@example.lu", contact: "anna@example.lu", accessToken: "tok" } });
     vi.mocked(authedClient).mockReturnValue(store.client as never);
     const { POST } = await import("@/app/api/locataire/demandes/[id]/pieces/route");
     const form = new FormData();

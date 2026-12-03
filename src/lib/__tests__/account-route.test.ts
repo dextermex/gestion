@@ -53,7 +53,7 @@ beforeEach(() => {
   vi.mocked(mailConfigured).mockReturnValue(false);
   vi.mocked(sendMail).mockResolvedValue({ sent: true, id: "mail-1" });
   vi.mocked(authedClient).mockReturnValue({ from: vi.fn(() => query), schema: vi.fn(() => gestion()), auth: { getUser: vi.fn(async () => ({ data: { user: USER }, error: null })) } } as never);
-  vi.mocked(getSession).mockResolvedValue({ userId: USER.id, email: USER.email, accessToken: "token", metadata: { morada_account: { kept: 1 } } });
+  vi.mocked(getSession).mockResolvedValue({ userId: USER.id, email: USER.email, contact: USER.email, accessToken: "token", metadata: { morada_account: { kept: 1 } } });
   vi.mocked(isSampleData).mockResolvedValue(false);
   vi.mocked(updateSignupUser).mockResolvedValue({ error: null });
 });

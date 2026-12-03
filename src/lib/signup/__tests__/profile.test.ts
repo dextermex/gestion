@@ -34,7 +34,7 @@ function request(body: unknown, origin = "https://app.morada.lu") {
 beforeEach(() => {
   vi.clearAllMocks();
   current = user(); db = database();
-  vi.mocked(getSession).mockResolvedValue({ userId: current.id, email: "", accessToken: "user-token" });
+  vi.mocked(getSession).mockResolvedValue({ userId: current.id, email: "", contact: "", accessToken: "user-token" });
   vi.mocked(authedClient).mockReturnValue(db as unknown as ReturnType<typeof authedClient>);
   vi.mocked(updateSignupUser).mockResolvedValue({ error: null });
 });
@@ -62,14 +62,28 @@ describe("authenticated profile completion", () => {
     expect((await POST(request(details))).status).toBe(502);
     expect(updateSignupUser).not.toHaveBeenCalled();
   });
-  it("adds an email to the same account and reports pending confirmation", async () => {
+  it("keeps the address on the sign-up record until the password is set: no confirmation goes out that the password would withdraw", async () => {
     const response = await POST(request({ action: "email", email: "Alex@example.test" }));
     expect(await response.json()).toEqual({ ok: true, emailPending: true, next: "create-password" });
+    // One write, the sign-up record: the account system is not given the address yet, so it mails nothing.
+    expect(updateSignupUser).toHaveBeenCalledTimes(1);
+    expect(updateSignupUser).toHaveBeenCalledWith("user-token", { data: { morada_signup: expect.objectContaining({ stage: "password", email_typed: "alex@example.test" }) } });
+  });
+  it("hands the address over at once when nothing later would: an invitation that waits for it, an account that has its password", async () => {
+    const invited = await POST(request({ action: "email", email: "Alex@example.test", confirm: true }));
+    expect(await invited.json()).toEqual({ ok: true, emailPending: true, next: "create-password" });
     expect(updateSignupUser).toHaveBeenCalledWith("user-token", { email: "alex@example.test" });
+    // Handed over, it no longer waits on the sign-up record.
+    expect(vi.mocked(updateSignupUser).mock.calls.at(-1)?.[1]).toEqual({ data: { morada_signup: { role: "landlord", stage: "password" } } });
+    vi.mocked(updateSignupUser).mockClear();
+    Object.assign(current.user_metadata.morada_signup, { stage: "tailor", password_set_at: "2026-11-29T15:10:51Z", email_typed: "old@example.test" });
+    await POST(request({ action: "email", email: "late@example.test" }));
+    expect(updateSignupUser).toHaveBeenCalledWith("user-token", { email: "late@example.test" });
+    expect(vi.mocked(updateSignupUser).mock.calls.at(-1)?.[1]).toEqual({ data: { morada_signup: { role: "landlord", stage: "tailor", password_set_at: "2026-11-29T15:10:51Z" } } });
   });
   it("does not resend a confirmation for an unchanged pending address", async () => {
     current.new_email = "alex@example.test";
-    expect((await POST(request({ action: "email", email: current.new_email }))).status).toBe(200);
+    expect((await POST(request({ action: "email", email: current.new_email, confirm: true }))).status).toBe(200);
     expect(updateSignupUser).toHaveBeenCalledTimes(1);
     expect(updateSignupUser).not.toHaveBeenCalledWith("user-token", { email: current.new_email });
   });
@@ -111,35 +125,80 @@ describe("authenticated profile completion", () => {
     expect((await POST(request({ action: "password", password: "short" }))).status).toBe(400);
     Object.assign(current, { email: "alex@example.test", email_confirmed_at: "2026-09-27" });
     const landlord = await POST(request({ action: "password", password: "long-enough-1" }));
-    expect(await landlord.json()).toEqual({ ok: true, stage: "tailor" });
+    // The address is the account's own, confirmed: nothing to send.
+    expect(await landlord.json()).toEqual({ ok: true, stage: "tailor", email: "none" });
     expect(updateSignupUser).toHaveBeenCalledWith("user-token", { password: "long-enough-1", data: { morada_signup: expect.objectContaining({ stage: "tailor", password_set_at: expect.any(String) }) } });
     current.user_metadata.morada_signup.role = "tenant";
-    expect(await (await POST(request({ action: "password", password: "long-enough-1" }))).json()).toEqual({ ok: true, stage: "complete" });
+    expect(await (await POST(request({ action: "password", password: "long-enough-1" }))).json()).toEqual({ ok: true, stage: "complete", email: "none" });
     vi.mocked(updateSignupUser).mockResolvedValueOnce({ error: { code: "weak_password" } });
     expect(await (await POST(request({ action: "password", password: "password1" }))).json()).toEqual({ error: "weak_password" });
   });
-  it("asks for the address's confirmation again once the password is set, since the first one stops working", async () => {
+  it("gives the account system the address right after the password, never before: one confirmation mail, whose link works", async () => {
+    Object.assign(current.user_metadata.morada_signup, { stage: "password", email_typed: "alex@example.test" });
+    expect(await (await POST(request({ action: "password", password: "long-enough-1" }))).json()).toEqual({ ok: true, stage: "tailor", email: "sent" });
+    // The password first (it withdraws every confirmation pending), then the address, which leaves the sign-up record.
+    const calls = vi.mocked(updateSignupUser).mock.calls.map(([, patch]) => patch as Record<string, unknown>);
+    expect(calls.map((patch) => Object.keys(patch))).toEqual([["password", "data"], ["email", "data"]]);
+    expect(calls[0]).toEqual({ password: "long-enough-1", data: { morada_signup: expect.objectContaining({ email_typed: "alex@example.test", stage: "tailor" }) } });
+    expect(calls[1].email).toBe("alex@example.test");
+    expect((calls[1].data as { morada_signup: Record<string, unknown> }).morada_signup).not.toHaveProperty("email_typed");
+    expect((calls[1].data as { morada_signup: Record<string, unknown> }).morada_signup).toMatchObject({ stage: "tailor", password_set_at: expect.any(String) });
+  });
+  it("asks again for a confirmation left pending before the password (an earlier visit, the iPhone app), since that one stops working", async () => {
     Object.assign(current, { new_email: "alex@example.test" });
     current.user_metadata.morada_signup.stage = "password";
-    expect(await (await POST(request({ action: "password", password: "long-enough-1" }))).json()).toEqual({ ok: true, stage: "tailor" });
-    expect(vi.mocked(updateSignupUser).mock.calls.map(([, patch]) => Object.keys(patch as object))).toEqual([["password", "data"], ["email"]]);
-    expect(updateSignupUser).toHaveBeenLastCalledWith("user-token", { email: "alex@example.test" });
-    // A confirmation that could not be re-sent never fails the password.
+    expect(await (await POST(request({ action: "password", password: "long-enough-1" }))).json()).toEqual({ ok: true, stage: "tailor", email: "sent" });
+    expect(vi.mocked(updateSignupUser).mock.calls.at(-1)?.[1]).toMatchObject({ email: "alex@example.test" });
+  });
+  it("never fails the password over the address: one another account holds is said, a mail that could not go out keeps the address for later", async () => {
+    Object.assign(current.user_metadata.morada_signup, { stage: "password", email_typed: "held@example.test" });
+    vi.mocked(updateSignupUser).mockResolvedValueOnce({ error: null }).mockResolvedValueOnce({ error: { code: "email_exists" } });
+    expect(await (await POST(request({ action: "password", password: "long-enough-1" }))).json()).toEqual({ ok: true, stage: "tailor", email: "exists" });
     vi.mocked(updateSignupUser).mockClear();
-    delete (current.user_metadata.morada_signup as Record<string, unknown>).password_set_at;
     vi.mocked(updateSignupUser).mockResolvedValueOnce({ error: null }).mockResolvedValueOnce({ error: { code: "over_email_send_rate_limit" } });
-    expect(await (await POST(request({ action: "password", password: "long-enough-1" }))).json()).toEqual({ ok: true, stage: "tailor" });
+    expect(await (await POST(request({ action: "password", password: "long-enough-1" }))).json()).toEqual({ ok: true, stage: "tailor", email: "unsent" });
+    // Not handed over: the address stays on the record the password wrote, for the e-mail step to offer again.
+    expect(vi.mocked(updateSignupUser).mock.calls[0][1]).toMatchObject({ data: { morada_signup: { email_typed: "held@example.test" } } });
+    // A password the account system refuses sends no address at all.
+    vi.mocked(updateSignupUser).mockClear();
+    vi.mocked(updateSignupUser).mockResolvedValueOnce({ error: { code: "weak_password" } });
+    expect(await (await POST(request({ action: "password", password: "password1" }))).json()).toEqual({ error: "weak_password" });
+    expect(updateSignupUser).toHaveBeenCalledTimes(1);
   });
   it("keeps an account finished before passwords existed finished once it sets one", async () => {
     Object.assign(current, { email: "alex@example.test", email_confirmed_at: "2026-09-27" });
     current.user_metadata.morada_signup.stage = "complete";
-    expect(await (await POST(request({ action: "password", password: "long-enough-1" }))).json()).toEqual({ ok: true, stage: "complete" });
+    expect(await (await POST(request({ action: "password", password: "long-enough-1" }))).json()).toEqual({ ok: true, stage: "complete", email: "none" });
+  });
+  it("sends the confirmation again on request, to the pending address only", async () => {
+    // Nothing pending: nothing to send.
+    expect((await POST(request({ action: "email_resend" }))).status).toBe(409);
+    expect(updateSignupUser).not.toHaveBeenCalled();
+    Object.assign(current, { new_email: "alex@example.test" });
+    Object.assign(current.user_metadata.morada_signup, { stage: "complete", password_set_at: "2026-11-29T15:10:51Z", completed_at: "2026-11-29T15:11:39Z" });
+    // An address in the request is not read: the account's own pending one is used.
+    expect(await (await POST(request({ action: "email_resend", email: "attacker@example.test" }))).json()).toEqual({ ok: true });
+    expect(updateSignupUser).toHaveBeenCalledTimes(1);
+    expect(updateSignupUser).toHaveBeenCalledWith("user-token", { email: "alex@example.test" });
+    expect(db.rpc).toHaveBeenCalledWith("rate_take", expect.objectContaining({ p_action: "mail.account" }));
+    // Over the limit, or refused by the account system as too soon: said, nothing sent twice.
+    vi.mocked(updateSignupUser).mockClear();
+    db.rpc.mockResolvedValueOnce({ data: false, error: null });
+    expect((await POST(request({ action: "email_resend" }))).status).toBe(429);
+    expect(updateSignupUser).not.toHaveBeenCalled();
+    vi.mocked(updateSignupUser).mockResolvedValueOnce({ error: { code: "over_email_send_rate_limit" } });
+    expect(await (await POST(request({ action: "email_resend" }))).json()).toEqual({ error: "rate_limited" });
+    // Confirmed meanwhile (the link, on another device): said, nothing sent.
+    vi.mocked(updateSignupUser).mockClear();
+    Object.assign(current, { email: "alex@example.test", new_email: "", email_confirmed_at: "2026-12-03" });
+    expect(await (await POST(request({ action: "email_resend" }))).json()).toEqual({ ok: true, confirmed: true });
+    expect(updateSignupUser).not.toHaveBeenCalled();
   });
   it("says so when the account system will not attach the address, and records nothing", async () => {
     for (const code of ["email_exists", "user_already_exists"]) {
       vi.mocked(updateSignupUser).mockClear();
       vi.mocked(updateSignupUser).mockResolvedValueOnce({ error: { code } });
-      const response = await POST(request({ action: "email", email: "existing@example.test" }));
+      const response = await POST(request({ action: "email", email: "existing@example.test", confirm: true }));
       expect(response.status).toBe(409);
       expect(await response.json()).toEqual({ error: "email_exists" });
       // The address was asked for once; the stage was not written.
@@ -149,7 +208,7 @@ describe("authenticated profile completion", () => {
     expect(await (await POST(request({ action: "password", password: "long-enough-1" }))).json()).toEqual({ error: "email_unconfirmed" });
     vi.mocked(updateSignupUser).mockClear();
     vi.mocked(updateSignupUser).mockResolvedValueOnce({ error: { code: "over_email_send_rate_limit" } });
-    expect(await (await POST(request({ action: "email", email: "other@example.test" }))).json()).toEqual({ error: "rate_limited" });
+    expect(await (await POST(request({ action: "email", email: "other@example.test", confirm: true }))).json()).toEqual({ error: "rate_limited" });
   });
   it("lets an account that finished without an address give one later, and sends it on to what it still lacks", async () => {
     // A finished account whose stage was moved back: the address heals it and nothing is asked twice.
@@ -191,7 +250,7 @@ describe("authenticated profile completion", () => {
     await POST(request({ action: "email", email: "alex4@example.test", marketing: true }));
     current.user_metadata.morada_signup.role = "landlord";
     vi.mocked(updateSignupUser).mockResolvedValueOnce({ error: { code: "email_exists" } });
-    expect((await POST(request({ action: "email", email: "held@example.test", marketing: true }))).status).toBe(409);
+    expect((await POST(request({ action: "email", email: "held@example.test", marketing: true, confirm: true }))).status).toBe(409);
     expect(insert).not.toHaveBeenCalled();
   });
   it("sets the first password only: a password already set is changed through the reset link", async () => {
@@ -211,6 +270,11 @@ describe("authenticated profile completion", () => {
     expect(refused.status).toBe(429);
     expect(await refused.json()).toMatchObject({ error: "rate_limited" });
     expect(updateSignupUser).not.toHaveBeenCalled();
+    // The same address given again (the step re-submitted) is one address: not counted twice.
+    db.rpc.mockClear();
+    current.user_metadata.morada_signup = { role: "landlord", stage: "password", email_typed: "alex@example.com" } as never;
+    expect((await POST(request({ action: "email", email: "alex@example.com" }))).status).toBe(200);
+    expect(db.rpc).not.toHaveBeenCalled();
   });
 });
 

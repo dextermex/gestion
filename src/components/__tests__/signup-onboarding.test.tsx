@@ -30,6 +30,10 @@ let assign: ReturnType<typeof vi.fn>;
 let calls: { url: string; body: Record<string, unknown> | null }[];
 let etat: unknown;
 let checkout: { status: number; body: unknown };
+/** What the workspace's settings say of who it is; `saved` is the answer to a save. */
+let identite: { identity: Record<string, string> | null; complete: boolean };
+let identiteSaved: { status: number; body: unknown };
+const KNOWN = { kind: "natural", name: "Alex Example", street: "12, rue de la Gare", postalCode: "1611", city: "Luxembourg", country: "LU", vat: "" };
 
 const landlord = (stage = "tailor", mobile: Record<string, unknown> = {}) => ({
   id: "u1", phone: "352621123456", phone_confirmed_at: "2026-11-27", email: "", new_email: "alex@example.test", email_confirmed_at: undefined,
@@ -48,6 +52,9 @@ beforeEach(() => {
   calls = [];
   etat = { configured: false, access: "open", reason: null, trialOffered: true };
   checkout = { status: 200, body: { url: "https://checkout.stripe.com/c/pay/cs_test_1" } };
+  // Known already unless a test says otherwise: the payment page then opens at once.
+  identite = { identity: KNOWN, complete: true };
+  identiteSaved = { status: 200, body: { ok: true } };
   vi.stubGlobal("location", { ...window.location, assign, protocol: "http:" });
   vi.stubGlobal("fetch", vi.fn(async (url: string, init?: { body?: string }) => {
     const body = init?.body ? JSON.parse(init.body) : null;
@@ -55,6 +62,7 @@ beforeEach(() => {
     const answer = (status: number, payload: unknown) => ({ ok: status < 300, status, json: async () => payload });
     if (url === "/api/abonnement/etat") return answer(200, etat);
     if (url === "/api/abonnement/checkout") return answer(checkout.status, checkout.body);
+    if (url === "/api/espace/identite") return body ? answer(identiteSaved.status, identiteSaved.body) : answer(200, identite);
     return answer(200, { ok: true });
   }));
   host = document.createElement("div");
@@ -302,4 +310,123 @@ it("an invited landlord answers the questions but opens no space of its own and 
   expect(h1()).toBe("You’re all set, Alex.");
   await click("Open my space");
   expect(assign).toHaveBeenCalledWith("/invitation");
+});
+
+const offerAccount = (quiz: Record<string, unknown> = { kind: "flats", units: "2-5" }) => landlord("complete", { quiz, offer: { units: 3, band: 1, billing: "year", addon: false } });
+async function type(id: string, value: string) {
+  const field = host.querySelector<HTMLInputElement>("#" + id);
+  if (!field) throw new Error(`no field #${id} on "${h1()}"`);
+  await act(async () => {
+    Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")!.set!.call(field, value);
+    field.dispatchEvent(new Event("input", { bubbles: true }));
+  });
+}
+
+it("asks who the workspace is before Stripe's page, once: a person by default, with the name given at sign-up", async () => {
+  auth.getUser.mockResolvedValue({ data: { user: offerAccount() }, error: null });
+  etat = { configured: true, access: "locked", reason: "no_trial", trialOffered: true };
+  identite = { identity: null, complete: false };
+  await act(async () => root.render(<SignupFunnel locale="en" signedIn entry="offer" apiErrors={apiErrors} />));
+  await click("Start my 30 free days");
+  // Nothing is sent to Stripe before the workspace has said who it is.
+  expect(h1()).toBe("Who should your invoices be made out to?");
+  expect(calls.some((call) => call.url === "/api/abonnement/checkout")).toBe(false);
+  expect(assign).not.toHaveBeenCalled();
+  const kinds = [...host.querySelectorAll<HTMLInputElement>('input[name="billing-kind"]')];
+  expect(kinds.map((input) => [input.value, input.checked])).toEqual([["natural", true], ["legal", false]]);
+  expect(host.querySelector('[role="radiogroup"]')?.getAttribute("aria-label")).toBe("You let as");
+  expect(host.querySelector<HTMLInputElement>("#billing-name")?.value).toBe("Alex Example");
+  expect(host.querySelector('label[for="billing-name"]')?.textContent).toBe("Full name");
+  expect(host.querySelector("#billing-vat")).toBeNull();
+  expect(host.querySelector<HTMLSelectElement>("#billing-country")?.value).toBe("LU");
+  // An address left out is said on its own field, and nothing is saved.
+  await submit();
+  expect(host.querySelector('[role="alert"]')?.textContent).toBe("Enter the street and number.");
+  expect(host.querySelector("#billing-street")?.getAttribute("aria-invalid")).toBe("true");
+  expect(calls.some((call) => call.url === "/api/espace/identite" && call.body)).toBe(false);
+  await type("billing-street", "12, rue de la Gare");
+  await type("billing-postal", "1611");
+  await type("billing-city", "Luxembourg");
+  await submit();
+  expect(calls.find((call) => call.url === "/api/espace/identite" && call.body)?.body).toEqual({ kind: "natural", name: "Alex Example", street: "12, rue de la Gare", postalCode: "1611", city: "Luxembourg", country: "LU", vat: "" });
+  // Saved first, then the payment page for the offer that was quoted.
+  expect(calls.filter((call) => call.body && call.url !== "/api/signup/profile").map((call) => call.url)).toEqual(["/api/espace/identite", "/api/abonnement/checkout"]);
+  expect(calls.find((call) => call.url === "/api/abonnement/checkout")?.body).toEqual({ source: "signup", units: 3, band: 1, billing: "year" });
+  expect(assign).toHaveBeenCalledWith("https://checkout.stripe.com/c/pay/cs_test_1");
+});
+
+it("switches to a company with one tap: the company's name, an optional VAT number that goes to Stripe with the payment", async () => {
+  auth.getUser.mockResolvedValue({ data: { user: offerAccount() }, error: null });
+  etat = { configured: true, access: "locked", reason: "no_trial", trialOffered: true };
+  identite = { identity: null, complete: false };
+  await act(async () => root.render(<SignupFunnel locale="en" signedIn entry="offer" cancelled apiErrors={apiErrors} />));
+  // The one-time offer's button asks the same question, and remembers which offer it was pressed on.
+  expect(h1()).toBe("25% off\nyour first year");
+  await click("Start my 30 free days");
+  expect(host.querySelector<HTMLInputElement>("#billing-name")?.value).toBe("Alex Example");
+  await pick("legal");
+  // The person's own name is not a company's: it leaves the field with the switch, and comes back with it.
+  expect(host.querySelector<HTMLInputElement>("#billing-name")?.value).toBe("");
+  await pick("natural");
+  expect(host.querySelector<HTMLInputElement>("#billing-name")?.value).toBe("Alex Example");
+  await pick("legal");
+  expect(host.querySelector('label[for="billing-name"]')?.textContent).toBe("Company name");
+  expect(host.querySelector<HTMLInputElement>("#billing-name")?.getAttribute("autocomplete")).toBe("organization");
+  await type("billing-name", "Immo Example S.à r.l.");
+  await type("billing-street", "4, place de Paris");
+  await type("billing-postal", "2314");
+  await type("billing-city", "Luxembourg");
+  await type("billing-vat", "not a number");
+  await submit();
+  expect(host.querySelector('[role="alert"]')?.textContent).toBe("This VAT number isn’t recognised. Correct it or leave the field empty.");
+  await type("billing-vat", "LU 1234 5678");
+  await submit();
+  expect(calls.find((call) => call.url === "/api/espace/identite" && call.body)?.body).toMatchObject({ kind: "legal", name: "Immo Example S.à r.l.", vat: "LU 1234 5678" });
+  expect(calls.find((call) => call.url === "/api/abonnement/checkout")?.body).toEqual({ source: "signup", units: 3, band: 1, billing: "year", winback: true, vat: "LU 1234 5678" });
+});
+
+it("opens the payment page at once for a workspace that has said who it is, and offers a company first to someone who manages for clients", async () => {
+  auth.getUser.mockResolvedValue({ data: { user: offerAccount() }, error: null });
+  etat = { configured: true, access: "locked", reason: "no_trial", trialOffered: true };
+  await act(async () => root.render(<SignupFunnel locale="en" signedIn entry="offer" apiErrors={apiErrors} />));
+  await click("Start my 30 free days");
+  expect(calls.some((call) => call.url === "/api/espace/identite" && call.body)).toBe(false);
+  expect(assign).toHaveBeenCalledWith("https://checkout.stripe.com/c/pay/cs_test_1");
+  await act(async () => root.unmount());
+  root = createRoot(host);
+  // Another account on another day: the answers this tab kept are not its own.
+  sessionStorage.clear();
+  identite = { identity: null, complete: false };
+  auth.getUser.mockResolvedValue({ data: { user: offerAccount({ kind: "flats", units: "2-5", manageFor: "clients" }) }, error: null });
+  await act(async () => root.render(<SignupFunnel locale="en" signedIn entry="offer" apiErrors={apiErrors} />));
+  await click("Start my 30 free days");
+  expect(host.querySelector<HTMLInputElement>('input[name="billing-kind"][value="legal"]')?.checked).toBe(true);
+  expect(host.querySelector<HTMLInputElement>("#billing-name")?.value).toBe("");
+  // Back returns to the offer.
+  await click("Back");
+  expect(h1()).toBe("Your first 30 days are on us.");
+});
+
+it("never lets details that could not be saved stand between a person and their payment", async () => {
+  auth.getUser.mockResolvedValue({ data: { user: offerAccount() }, error: null });
+  etat = { configured: true, access: "locked", reason: "no_trial", trialOffered: true };
+  identite = { identity: { ...KNOWN, name: "" }, complete: false };
+  identiteSaved = { status: 502, body: { error: "storage_failed" } };
+  vi.spyOn(console, "warn").mockImplementation(() => undefined);
+  await act(async () => root.render(<SignupFunnel locale="en" signedIn entry="offer" apiErrors={apiErrors} />));
+  await click("Start my 30 free days");
+  // What the settings already hold opens the form: only the missing name is asked.
+  expect(host.querySelector<HTMLInputElement>("#billing-street")?.value).toBe("12, rue de la Gare");
+  await submit();
+  expect(assign).toHaveBeenCalledWith("https://checkout.stripe.com/c/pay/cs_test_1");
+  // A field the server will not take is said on that field, and the payment waits.
+  await act(async () => root.unmount());
+  root = createRoot(host);
+  assign.mockClear();
+  identiteSaved = { status: 400, body: { error: "invalid", problem: "postalCode" } };
+  await act(async () => root.render(<SignupFunnel locale="en" signedIn entry="offer" apiErrors={apiErrors} />));
+  await click("Start my 30 free days");
+  await submit();
+  expect(host.querySelector('[role="alert"]')?.textContent).toBe("Enter the postal code.");
+  expect(assign).not.toHaveBeenCalled();
 });

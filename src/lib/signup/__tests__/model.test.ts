@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { countriesFor, normalizePhone } from "../phone";
-import { EMPTY_PREFERENCES, emailGiven, funnelStep, profileInput, providerAccount, resumeStep, safeSignupNext, stageAfter } from "../model";
+import { EMPTY_PREFERENCES, bareAccount, emailGiven, funnelStep, mailLinkArrival, profileInput, providerAccount, resumeStep, safeSignupNext, signupUnfinished, stageAfter } from "../model";
 import { dashboardFromQuiz } from "../dashboard";
 
 describe("phone entry", () => {
@@ -144,5 +144,60 @@ describe("the questions' answers the profile route accepts", () => {
     expect(profileInput.safeParse({ action: "offer", outcome: "paywall", offer: { units: 3, band: 1, billing: "month" } }).success).toBe(false);
     // The plan choice of the former funnel is gone: the offer screen replaces it.
     expect(profileInput.safeParse({ action: "plan", rhythm: "year" }).success).toBe(false);
+  });
+});
+
+describe("a phone account with nothing else (the iPhone app creates the account before it records the sign-up's first stage)", () => {
+  const bare = { phone_confirmed_at: "2026-12-03", email: "", user_metadata: {}, app_metadata: { provider: "phone", providers: ["phone"] } };
+  it("has the whole funnel left to do, although resumeStep reads it as an account from before the funnel", () => {
+    expect(resumeStep(bare)).toBe("existing");
+    expect(bareAccount(bare)).toBe(true);
+    expect(signupUnfinished(bare)).toBe(true);
+    expect(funnelStep(bare, false)).toBe("role");
+  });
+  it("is not an account opened by e-mail, by Apple or Google, or one that has a name, an address or a sign-up record", () => {
+    for (const other of [
+      { ...bare, email: "anne@example.lu", email_confirmed_at: "2025-01-01" },
+      { ...bare, new_email: "anne@example.lu" },
+      { ...bare, phone_confirmed_at: undefined, email: "anne@example.lu" },
+      { ...bare, app_metadata: { provider: "apple", providers: ["apple"] } },
+      { ...bare, user_metadata: { first_name: "Anne" } },
+      { ...bare, user_metadata: { morada_signup: { version: 1, stage: "complete", role: "landlord", password_set_at: "2026-11-01" } }, new_email: "anne@example.lu" },
+    ]) {
+      expect(bareAccount(other)).toBe(false);
+    }
+    // An account from morada.lu, opened by e-mail long before the funnel: its space opens, nothing is asked.
+    expect(signupUnfinished({ ...bare, phone_confirmed_at: undefined, email: "anne@example.lu", email_confirmed_at: "2025-01-01" })).toBe(false);
+  });
+});
+
+describe("the address typed before the password (handed to the account system with it, so one confirmation mail goes out)", () => {
+  const typed = { phone_confirmed_at: "2026-12-03", email: "", app_metadata: { provider: "phone", providers: ["phone"] }, user_metadata: { morada_signup: { version: 1, role: "landlord" as const, stage: "password" as const, email_typed: "alex@example.test" } } };
+  it("opens the password on this surface when the page is read again, where the app's rule alone would ask the address twice", () => {
+    expect(resumeStep(typed)).toBe("email");
+    expect(funnelStep(typed, false)).toBe("create-password");
+    expect(signupUnfinished(typed)).toBe(true);
+  });
+  it("still asks the address when none was typed, and of an invitation's sign-up, which confirms it first", () => {
+    expect(funnelStep({ ...typed, user_metadata: { morada_signup: { version: 1, role: "landlord", stage: "password" } } }, false)).toBe("email");
+    expect(funnelStep(typed, true)).toBe("email");
+  });
+});
+
+describe("arriving from a link the account system mailed", () => {
+  const at = (rest: string) => mailLinkArrival(new URL("https://app.morada.lu/inscription" + rest));
+  it("knows a confirmation that went through from one whose link had expired or had served already", () => {
+    expect(at("#access_token=a.b.c&expires_in=3600&refresh_token=r&token_type=bearer&type=email_change")).toBe("confirmed");
+    expect(at("#error=access_denied&error_code=otp_expired&error_description=Email+link+is+invalid+or+has+expired")).toBe("expired");
+    expect(at("?error=access_denied&error_code=otp_expired&error_description=Email+link+is+invalid+or+has+expired")).toBe("expired");
+    // An older release of the account system said it in words only.
+    expect(at("#error=unauthorized_client&error_code=401&error_description=Email+link+is+invalid+or+has+expired")).toBe("expired");
+  });
+  it("is not a mail link's arrival otherwise: a plain visit, a sign-in with Google that failed, a recovery or a sign-in link", () => {
+    expect(at("")).toBeNull();
+    expect(at("?lang=fr&ref=hero")).toBeNull();
+    expect(at("?oauth=login&error=server_error&error_description=morada_phone_signup_required")).toBeNull();
+    expect(at("#access_token=a.b.c&type=recovery")).toBeNull();
+    expect(at("#access_token=a.b.c&type=magiclink")).toBeNull();
   });
 });

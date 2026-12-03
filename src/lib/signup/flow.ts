@@ -44,14 +44,20 @@ export function afterPlan(state: BillingState | null, invited: boolean): "try" |
  * locked screen sends it to the offer too, and after Checkout it goes
  * straight to its space, since "Bienvenue" is the end of a sign-up it never
  * made. `account` is the screen that names the account signed in.
+ *
+ * The sign-in door (`loginMode`) opens the space for whoever is signed in
+ * already, as any sign-in page does, but only when the server itself read
+ * the session (`serverSession`): a session the browser holds and the server
+ * does not see would be sent back here by the space, and round again.
  */
 export type Arrival = "welcome" | "offer" | "space" | "account";
-export function arrivalFor(input: { entry?: "offer" | "welcome"; funnel: boolean; role: "landlord" | "tenant" | null; invited: boolean; arriving: boolean; loginMode: boolean }): Arrival {
+export function arrivalFor(input: { entry?: "offer" | "welcome"; funnel: boolean; role: "landlord" | "tenant" | null; invited: boolean; arriving: boolean; loginMode: boolean; serverSession?: boolean }): Arrival {
   if (input.entry === "welcome") return input.funnel ? "welcome" : "space";
   if (input.entry === "offer" && input.role !== "tenant" && !input.invited) return "offer";
+  if (!input.arriving || input.entry) return "account";
+  if (input.loginMode) return input.serverSession ? "space" : "account";
   // A landlord whose sign-up is done has nothing left here: the space (which shows the locked screen when it must).
-  if (input.arriving && !input.loginMode && !input.entry && input.funnel && input.role === "landlord") return "space";
-  return "account";
+  return input.funnel && input.role === "landlord" ? "space" : "account";
 }
 
 /** Closing the offer opens the one-time offer, once; after that, the space (which shows the locked screen). */

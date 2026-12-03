@@ -31,13 +31,15 @@ interface State {
   allowed: Set<string>;
   failing: Set<string>;
   onboarded: number;
+  /** The account's profile row, when a test needs another than Anne Weber's. */
+  profile?: Row;
 }
 let state: State;
 
 function fakeDb() {
   const result = (table: string, filters: Row): { data: Row[] | null; error: { code: string; message: string } | null } => {
     if (state.failing.has(table)) return { data: null, error: { code: "57014", message: "timeout" } };
-    if (table === "profiles") return { data: [{ first_name: "Anne", last_name: "Weber" }], error: null };
+    if (table === "profiles") return { data: [state.profile ?? { first_name: "Anne", last_name: "Weber" }], error: null };
     if (table === "crm_members") return { data: state.memberships, error: null };
     if (table === "agencies") return { data: state.agencies.filter((a) => (filters.id as string[]).includes(String(a.id))), error: null };
     return { data: [], error: null };
@@ -92,7 +94,7 @@ beforeEach(() => {
     failing: new Set(),
     onboarded: 0,
   };
-  vi.mocked(getSession).mockResolvedValue({ userId: "user-1", email: "anne@example.lu", accessToken: "token", metadata: {} });
+  vi.mocked(getSession).mockResolvedValue({ userId: "user-1", email: "anne@example.lu", contact: "anne@example.lu", accessToken: "token", metadata: {} });
   vi.mocked(authedClient).mockImplementation(() => fakeDb() as never);
 });
 
@@ -156,6 +158,30 @@ describe("the workspace on screen", () => {
   });
 });
 
+describe("a space the iPhone app opened under its owner's phone number", () => {
+  const phoneSession = { userId: "user-1", email: "", contact: "+352\u00a0621\u00a0492\u00a0315", accessToken: "token", metadata: {}, user: { phone: "352621492315" } as never };
+
+  it("is shown under the person's name, wherever its name is printed or handed on; the stored name is not touched", async () => {
+    state.memberships = [{ agency_id: A, role: "owner" }];
+    state.agencies = [{ id: A, name: "+352621492315", kind: "owner", created_at: "2026-11-03T03:53:40Z" }];
+    vi.mocked(getSession).mockResolvedValue(phoneSession);
+    const identity = await getIdentity();
+    expect(identity?.active).toEqual({ id: A, name: "Anne Weber", kind: "owner", role: "owner" });
+    expect(identity?.contact).toBe("+352\u00a0621\u00a0492\u00a0315");
+    expect(state.agencies[0].name).toBe("+352621492315");
+  });
+
+  it("leaves every other name alone: another number, an agency the account only works for, a real name", async () => {
+    state.memberships = [{ agency_id: A, role: "owner" }, { agency_id: B, role: "manager" }];
+    state.agencies = [
+      { id: A, name: "+352 691 000 000", kind: "owner", created_at: "2026-11-03T03:53:40Z" },
+      { id: B, name: "+352621492315", kind: "manager", created_at: "2026-03-01T10:00:00Z" },
+    ];
+    vi.mocked(getSession).mockResolvedValue(phoneSession);
+    expect((await getIdentity())?.workspaces.map((w) => w.name).sort()).toEqual(["+352 691 000 000", "+352621492315"]);
+  });
+});
+
 describe("the first management space", () => {
   it("is created for an account that has none", async () => {
     state.memberships = [];
@@ -181,6 +207,16 @@ describe("the first management space", () => {
     expect(state.onboarded).toBe(1);
     expect(identity?.workspaces.map((w) => w.id)).toEqual([C]);
     expect(identity?.active?.name).toBe("Anne Weber");
+  });
+
+  it("is never created for an account that has given no name yet: its sign-up comes first, and a space is named after its person", async () => {
+    state.memberships = [];
+    state.agencies = [];
+    state.profile = { first_name: null, last_name: null };
+    // A phone account: no address either, so nothing to name a space after.
+    vi.mocked(getSession).mockResolvedValue({ userId: "user-1", email: "", contact: "+352\u00a0621\u00a0492\u00a0315", accessToken: "token", metadata: {} });
+    expect(await provisionDefaultWorkspace()).toBeNull();
+    expect(state.onboarded).toBe(0);
   });
 
   it("is never created because a read failed", async () => {

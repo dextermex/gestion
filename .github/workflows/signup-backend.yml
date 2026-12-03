@@ -7,7 +7,7 @@ jobs:
   signup:
     name: Phone account, email confirmation and workspace
     runs-on: ubuntu-latest
-    timeout-minutes: 15
+    timeout-minutes: 25
     env:
       CI: "1"
       NEXT_TELEMETRY_DISABLED: "1"
@@ -33,9 +33,22 @@ jobs:
           echo "NEXT_PUBLIC_SUPABASE_URL=$API_URL" >> "$GITHUB_ENV"
           echo "NEXT_PUBLIC_SUPABASE_ANON_KEY=$ANON_KEY" >> "$GITHUB_ENV"
           echo "NEXT_PUBLIC_APP_URL=https://app.morada.lu" >> "$GITHUB_ENV"
+          # The phone sign-up is on, as in production. The site key is Cloudflare's published
+          # test key (not a secret); the browser run answers the widget's script itself.
+          echo "NEXT_PUBLIC_PHONE_SIGNUP_ENABLED=1" >> "$GITHUB_ENV"
+          echo "NEXT_PUBLIC_TURNSTILE_SITE_KEY=1x00000000000000000000AA" >> "$GITHUB_ENV"
+      - name: Install browsers
+        run: npx playwright install --with-deps chromium webkit
       - run: npm run build
-      - name: Verify account creation, persisted profile, delivered confirmation and entry
+      - name: Verify account creation, persisted profile, delivered confirmation and entry, by the routes and in real browsers
         run: npx playwright test -c e2e/signup.config.ts
+      - name: Keep the screenshots when something failed
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: signup-test-results
+          path: test-results
+          retention-days: 14
       - name: Stop the disposable backend
         if: always()
         run: supabase stop --workdir e2e --no-backup

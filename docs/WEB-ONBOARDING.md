@@ -156,6 +156,64 @@ with a cut-out round the target, the headline, the ring, then the checklist.
 person to the first missing step. Both surfaces must use the same function,
 so an account started on one continues on the other.
 
+### A.7 What the web changed on 3 December 2026, and what the app has to match
+
+Found while checking two real sign-ups against the account system's records.
+The web is fixed; the two marked **app** are still open in
+`dextermex/morada-mobile-app`.
+
+- **One confirmation mail, whose link works.** Setting a password makes the
+  account system withdraw every confirmation it had pending, the address's
+  included. The address used to be handed over at the e-mail step, so its
+  mail's link and code were dead by the time the person opened it (the web
+  then sent a second mail; the app sent none). The web now keeps the address
+  on the sign-up record (`morada_signup.email_typed`) and hands it to the
+  account system right after the password, in the same request
+  (`POST /api/signup/profile`, action `password`, which answers
+  `email: "sent" | "exists" | "unsent" | "none"`). An invitation's sign-up,
+  which waits for the confirmation, and an account that already has its
+  password still hand it over at once (`confirm: true`). `resumeStep()` is
+  unchanged; the web's own `funnelStep()` opens the password, not the address
+  a second time, when the page is read again between the two steps.
+  **App:** `saveEmail` still calls `auth.updateUser({ email })` before
+  `savePassword`, so its only mail is dead. Same order to adopt.
+- **The mail again, on request.** `POST /api/signup/profile`, action
+  `email_resend`, sends the confirmation to the pending address (nothing is
+  read from the request). The account screen offers it while an address
+  waits.
+- **A mail link's arrival says what the link did.** `#type=email_change`
+  (confirmed) and `error_code=otp_expired` (expired or used) are read by
+  `mailLinkArrival()` and answered in words; they used to show the message of
+  a failed Google or Apple sign-in. The link's tokens or refusal leave the
+  address at once.
+- **The account is named by its person.** "Georges Decker · +352 621 492 315",
+  never the bare digits, on the account screen, the locked screen and the
+  account menu (`src/lib/account-label.ts`).
+- **The sign-in door opens the space** for an account already signed in, once
+  the server itself read the session (`arrivalFor`, `serverSession`).
+- **Nothing is created before the sign-up is done.** `/app` asks
+  `signupUnfinished()` before it opens a space, and a space is never created
+  for an account without a name.
+  **App:** `sendPhoneCode` creates the account without `morada_signup`, and
+  the stamp that follows (`stampPhoneSignup`) races the store's own
+  `afterAuthChange`: read first, the bare account passes for one "from before
+  the funnel" and `provisionDefaultWorkspace()` opens its space at once, named
+  by its phone number (`displayNameFrom` falls back to it), sometimes twice.
+  Three spaces in production carry a number as their name, one account has
+  two. To adopt: pass `data: { morada_signup: { version: 1, stage: "role" } }`
+  with `signInWithOtp` (as the web does), never name a space by a number, and
+  let one provisioning run at a time. Meanwhile the web shows such a space
+  under its owner's name (`spaceName()`), without changing the stored name.
+- **Who the workspace is, before Stripe.** Between the offer's button and
+  Stripe's page, once: a person or a company (a switch, tapped or dragged),
+  the name, the address, a VAT number for a company. Saved by
+  `POST /api/espace/identite` in the identity columns of
+  `gestion.workspace_settings` and no others, then written on the Stripe
+  customer by the Checkout route (name, address, VAT number, and the address
+  given at sign-up when the customer has none). Known already, nothing is
+  asked. In the app Apple's sheet takes the payment details; the same
+  question is still worth asking there for the documents' sake.
+
 ---
 
 ## Part B. How a payment is recorded, and what the web must do

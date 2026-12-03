@@ -42,7 +42,7 @@ export default async function ReglagesPage() {
   if (identity) {
     rows.push({
       label: d.reglages.signedInAs,
-      value: `${identity.displayName} · ${identity.email}`,
+      value: `${identity.displayName} · ${identity.contact}`,
     });
   }
   if (ORG.autorisationNumber) {

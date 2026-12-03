@@ -1,5 +1,5 @@
 import { expect, test } from "@playwright/test";
-import { accountEmailInShell, autofill, leaveSignedInAccountIfAny, mail, PASSWORD, quietTour, signIn, signOutFromShell, signUp } from "./helpers";
+import { accountEmailInShell, autofill, mail, PASSWORD, quietTour, signIn, signOutFromShell, signUp } from "./helpers";
 
 /**
  * The door, against the real account system: signing
@@ -72,14 +72,14 @@ test("Safari-style autofill (values without input events) still signs in", async
   await signOutFromShell(page);
 });
 
-test("two accounts on one browser: the door names the first and lets the second in cleanly", async ({ page }) => {
+test("two accounts on one browser: the door opens the space of the one signed in, and the second comes in cleanly once she has signed out", async ({ page }) => {
   await signIn(page, alice.email);
-  // Back at the door while signed in: a choice, not a bounce.
+  // Back at the door while signed in: her space, as any sign-in page does. No form, no screen in between.
   await page.goto("/connexion");
-  await expect(page.locator(".signup-intro")).toContainText(alice.email);
-  await expect(page.locator("#signup-email")).toHaveCount(0);
-  // The other account signs in from here, with nothing of Alice's in the form.
-  await leaveSignedInAccountIfAny(page);
+  await expect(page).toHaveURL(/\/app$/, { timeout: 30_000 });
+  expect(await accountEmailInShell(page)).toBe(alice.email);
+  // The other account signs in once she has signed out, with nothing of Alice's in the form.
+  await signOutFromShell(page);
   await expect(page.locator("#signup-email")).toHaveValue("");
   await signUp(page, bruno);
   expect(await accountEmailInShell(page)).toBe(bruno.email);
