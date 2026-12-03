@@ -602,3 +602,21 @@ envois). L'application web écrit dans cette table à l'inscription (case non
 cochée sous l'adresse e-mail) et depuis « Mon compte » ; tant que la table
 n'existe pas, rien n'est enregistré et personne ne reçoit de message
 commercial. À appliquer avec l'accord du propriétaire.
+
+## 0039 · en attente · les droits du rôle de service pour `notify` et `leads`
+
+`0039_service_role_fonctions.sql` n'est pas appliquée. Constat du 3 décembre
+2026, en lecture seule sur le projet hébergé : dans le schéma `gestion`, le rôle
+de service n'a de droits que sur `billing_status`. Les fonctions Edge `notify`
+(toutes les quinze minutes) et `leads` reçoivent un refus sur chacune de leurs
+lectures : `gestion.notifications` et `gestion.lead_alerts` sont vides, aucun
+push, aucun rappel de fin d'essai et aucune alerte de fin d'inscription ne sont
+partis. Le fichier donne au rôle de service la lecture des tables que `notify`
+lit, l'écriture de `notifications`, la mise à jour de `push_devices` et la tenue
+de `lead_alerts`. Il ne touche ni policy, ni structure, ni ligne, ni `public`.
+À appliquer avec l'accord du propriétaire.
+
+Constaté le même jour : les objets de 0037 (`gestion.lead_alerts`, le
+déclencheur `lead_signup_done` sur `auth.users`, la tâche hebdomadaire
+`team-weekly-overview`) et de 0038 (`gestion.marketing_consents`) existent en
+production, bien que les deux sections ci-dessus les disent en attente.
