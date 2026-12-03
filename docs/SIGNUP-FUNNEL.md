@@ -123,14 +123,25 @@ for Apple platforms, which the owner has been told),
 "Nous vous prévenons avant la fin de votre essai" (the
 bell; by e-mail, two days before the end), then the offer: "Vos 30 premiers
 jours sont offerts", three dated rows (today, in 28 days the reminder, in 30
-days the subscription starts), one price line from `offerQuote`
-(`src/lib/signup/offer.ts`) and "Tarif pour 3 lots · Comprendre mon tarif",
-which opens a panel (the lots bracket, the rent band, yearly with "2 mois
-offerts" or quarterly; the price changes at once). "Commencer mes 30 jours
-gratuits" posts `/api/abonnement/checkout` with `{ source: "signup", units, band,
-billing }` and opens Stripe Checkout; a 409 goes to "Bienvenue", any other
-refusal is said on the screen. A workspace that already had its free days
-(`trialOffered: false`) is told the subscription starts today. "Pas maintenant",
+days the subscription starts), then the offer's own choices (`OfferControls`,
+`Onboarding.tsx`): a switch, Mensuel or Annuel with "2 mois offerts"; the
+lots to the unit, one fewer, one more or typed, from the lots the workspace
+already lets to 50; the average rent of the lots counted beyond those. One
+price line from `offerQuote` (`src/lib/signup/offer.ts`) follows every
+change, and on a phone it stays at the foot of the screen with its button.
+The offer is drawn by `offerDraft` (`src/lib/signup/flow.ts`): the lots let
+are priced first, each at its own rent (`rents`, from
+`/api/abonnement/etat`), and a lot that needs a rent nobody gave shows no
+price and holds the button, never the lowest band. "Tarif pour 3 lots ·
+Comprendre mon tarif" opens a panel: the rule, the same lots and rent, and
+that the subscription then follows the lots really let. "Commencer mes 30
+jours gratuits" posts `/api/abonnement/checkout` with `{ source, units, band,
+billing, expected }` (`expected` is the charge shown, in cents) and opens
+Stripe Checkout; a 409 `price_changed` shows the offer again on the rents the
+answer carries, any other 409 goes to "Bienvenue", any other refusal is said
+on the screen. A workspace that already had its free days
+(`trialOffered: false`) is told the subscription starts today, and resumes
+(`source: "resume"`: back to its space after paying). "Pas maintenant",
 or a Checkout cancelled (`/inscription?etape=offre&retour=annule`), opens the
 one-time offer once (a quarter off the first year, `WINBACK_PCT`), whose button
 posts the same route with `winback: true`; "Non merci" leads to `/app`, which

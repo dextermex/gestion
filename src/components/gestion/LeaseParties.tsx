@@ -140,11 +140,13 @@ export default function LeaseParties({
                 <Link href={p.href} className={"block truncate text-sm font-semibold hover:text-brand-700 " + (p.present ? "text-ink" : "text-ink-soft")}>
                   {p.name}
                 </Link>
-                <p className="truncate text-xs text-ink-soft">
-                  {p.datesLabel}
-                  {(p.email || p.phone) && " · "}
-                  <ContactLink email={p.email} phone={p.phone} none="" />
-                </p>
+                <p className="truncate text-xs text-ink-soft">{p.datesLabel}</p>
+                {/* The address on a line of its own: whole, and a tap writes or calls. */}
+                {(p.email || p.phone) && (
+                  <p className="min-w-0 text-xs">
+                    <ContactLink email={p.email} phone={p.phone} none="" />
+                  </p>
+                )}
               </div>
               <Badge className={p.present ? "bg-sky-100 text-sky-800" : "bg-sand-100 text-ink-soft"}>{p.roleLabel}</Badge>
             </div>

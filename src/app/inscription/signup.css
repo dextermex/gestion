@@ -336,7 +336,9 @@ button.signup-recovery:disabled { cursor: default; opacity: 0.6; }
 .signup-trial-rows li[data-first] .signup-trial-dot { background: var(--color-brand-700); }
 .signup-trial-rows strong { color: var(--color-ink); font-size: 15px; font-weight: 650; }
 .signup-price-line { text-align: center; font-size: 15px; line-height: 1.6; color: var(--color-ink); }
-.signup-price-line strong { font-weight: 700; }
+.signup-price-line { text-wrap: balance; }
+/* The amount and its period stay together: "56 € par mois" never breaks after "par". */
+.signup-price-line strong { font-weight: 700; white-space: nowrap; }
 .signup-understand { text-align: center; font-size: 13px; color: var(--signup-muted); margin-top: 4px; }
 .signup-inline-button { display: inline-flex; align-items: center; min-height: 40px; color: var(--color-brand-700); font-weight: 600; text-decoration: underline; text-underline-offset: 3px; }
 .signup-step[data-step="offer"] .signup-primary, .signup-step[data-step="winback"] .signup-primary { margin-top: 18px; }
@@ -371,3 +373,53 @@ button.signup-recovery:disabled { cursor: default; opacity: 0.6; }
   .signup-curve-line { stroke-dashoffset: 0; }
   .signup-curve-fill { opacity: .9; }
 }
+
+/* Two choices with a thumb that slides under the one chosen: tapped, dragged across or moved with the arrow keys (SegmentedSwitch.tsx). */
+.signup-switch { position: relative; display: grid; grid-template-columns: 1fr 1fr; padding: 4px; min-height: 56px; border-radius: 999px; background: var(--signup-field); cursor: pointer; touch-action: pan-y; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; }
+.signup-switch-thumb { position: absolute; top: 4px; bottom: 4px; left: 4px; width: calc(50% - 4px); border-radius: 999px; background: #fff; box-shadow: 0 1px 2px rgb(16 40 46 / .14), 0 4px 14px rgb(16 40 46 / .08); transform: translateX(var(--switch-x, 0)); transition: transform .28s cubic-bezier(.22,1,.36,1); }
+/* Held by a finger, the thumb follows it: no easing between the two. */
+.signup-switch[data-dragging] .signup-switch-thumb { transition: none; }
+.signup-switch-option { position: relative; z-index: 1; display: grid; place-items: center; min-height: 48px; padding: 0 12px; border-radius: 999px; font-size: 15px; font-weight: 600; line-height: 1.3; text-align: center; color: var(--signup-muted); cursor: pointer; transition: color .18s; }
+.signup-switch-option[data-selected="true"] { color: var(--color-ink); }
+.signup-switch-option input { position: absolute; opacity: 0; width: 1px; height: 1px; }
+.signup-switch:has(input:focus-visible) { outline: 3px solid var(--color-brand-600); outline-offset: 3px; }
+.signup-switch[data-disabled] { opacity: .6; cursor: default; }
+@media (prefers-reduced-motion: reduce) { .signup-switch-thumb { transition: none; } }
+/* The billing step: the switch, then the name and the address. */
+.signup-billing .signup-switch { margin-bottom: 6px; }
+.signup-field-row { display: grid; grid-template-columns: minmax(0, 2fr) minmax(0, 3fr); gap: 12px; }
+.signup-field-hint { margin: -4px 4px 2px; }
+.signup-select select { width: 100%; min-height: 64px; border: 1px solid transparent; border-radius: 14px; background: var(--signup-field); padding: 25px 40px 9px 16px; font-size: 17px; font-weight: 500; line-height: 1.45; color: var(--color-ink); outline: none; appearance: none; -webkit-appearance: none; cursor: pointer; transition: border-color .18s, box-shadow .18s, background .18s;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%235b6b70' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E"); background-repeat: no-repeat; background-position: right 14px center; background-size: 18px; }
+.signup-select select:focus { background-color: #fff; border-color: var(--color-brand-700); box-shadow: 0 0 0 3px rgb(16 80 92 / .12); }
+.signup-login-hint { margin: 14px 0 0; }
+/* The account screen: the main action, then each other one on a line of its own. */
+.signup-actions-stack { display: flex; flex-direction: column; align-items: center; gap: 2px; }
+.signup-actions-stack .signup-primary { align-self: stretch; margin-bottom: 8px; }
+.signup-step[data-step="existing"] .signup-email-note { margin: -8px 0 4px; }
+.signup-step[data-step="existing"] .signup-error, .signup-step[data-step="existing"] .signup-status { margin: 14px 0 22px; }
+/* The offer's own choices, above its price: by the month or by the year, the lots to the unit, the rent of the lots not let yet (Onboarding.tsx, OfferControls). */
+.signup-offer-controls { display: grid; gap: 10px; margin: 0 0 16px; }
+.signup-step[data-step="offer"] .signup-trial-rows { margin-bottom: 8px; }
+.signup-switch-option > span { display: grid; justify-items: center; gap: 1px; }
+.signup-switch-option small { font-size: 11px; font-weight: 600; line-height: 1.2; color: var(--color-brand-700); }
+/* The lots: the figure in the field, one fewer and one more beside it, each a full touch target. */
+.signup-lots input { padding-right: 116px; font-variant-numeric: tabular-nums; }
+.signup-lots-steps { position: absolute; top: 50%; right: 10px; display: flex; gap: 8px; transform: translateY(-50%); }
+.signup-lots-steps button { display: grid; place-items: center; width: 44px; height: 44px; border-radius: 50%; background: #fff; color: var(--color-ink); box-shadow: 0 1px 2px rgb(16 40 46 / .14); touch-action: manipulation; user-select: none; -webkit-user-select: none; transition: transform .1s cubic-bezier(.22,1,.36,1), background .15s, opacity .15s; }
+.signup-lots-steps button svg { width: 20px; height: 20px; }
+.signup-lots-steps button:active:not(:disabled) { transform: scale(.94); background: var(--color-brand-50); }
+.signup-lots-steps button:disabled { opacity: .38; box-shadow: none; cursor: default; }
+.signup-lots-steps button:focus-visible { outline: 3px solid var(--color-brand-600); outline-offset: 2px; }
+@media (hover: hover) and (pointer: fine) { .signup-lots-steps button:hover:not(:disabled) { background: var(--color-brand-50); } }
+.signup-offer-note { margin: 0 4px; font-size: 12px; line-height: 1.5; color: var(--signup-muted); }
+.signup-offer-need { text-align: center; font-size: 14px; line-height: 1.55; color: var(--color-ink); }
+.signup-price-panel .signup-offer-controls { margin: 0; }
+.signup-price-panel h2:focus { outline: none; }
+/* The price and its button. On a phone they stay at the foot of the screen while the lots and the rent are set above them, so the figure moves under the finger that changes it. */
+.signup-offer-bar .signup-error { margin-top: 10px; }
+.signup-step[data-step="offer"] .signup-offer-bar .signup-primary { margin-top: 12px; }
+@media (max-width: 640px) and (min-height: 560px) {
+  .signup-offer-bar { position: sticky; bottom: 0; z-index: 2; padding: 26px 0 max(10px, env(safe-area-inset-bottom)); background: linear-gradient(to top, var(--signup-surface) calc(100% - 26px), rgb(255 255 255 / 0)); }
+}
+@media (prefers-reduced-motion: reduce) { .signup-lots-steps button { transition: none; } }

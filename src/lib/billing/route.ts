@@ -29,6 +29,8 @@ export interface BillingRoute {
   snapshot: BillingSnapshot | null;
   /** The signed-in member's address, for the customer Checkout creates. */
   email: string;
+  /** The address the member gave and has yet to confirm (a phone account's): written on a customer that has none. */
+  pendingEmail: string;
   locale: Locale;
   d: Dict;
   origin: string;
@@ -55,7 +57,7 @@ export async function billingRoute(req: NextRequest): Promise<BillingRoute | Nex
   } catch (error) {
     return stripeFailure("read", error);
   }
-  return { ctx, stripe, snapshot, email, locale, d, origin: req.nextUrl.origin };
+  return { ctx, stripe, snapshot, email, pendingEmail: session?.user?.new_email ?? "", locale, d, origin: req.nextUrl.origin };
 }
 
 /**

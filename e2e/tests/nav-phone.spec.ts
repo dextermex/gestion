@@ -44,25 +44,25 @@ test("the language, Créer and account menus list entries a thumb can hit, and C
     expect(await settledHeight(item), `${name} is a thumb's size`).toBeGreaterThanOrEqual(44);
   }
   await page.keyboard.press("Escape");
-  // Créer: the five things one creates; the Document entry, which opened nothing, is gone.
+  // Créer: a menu of the five things one creates (menu items, read as such); the Document entry, which opened nothing, is gone.
   // The menu lives in the bar: Accueil's own round actions (Paiement, Bail, Bien) carry the same names below it.
   const bar = page.getByRole("banner");
   await menus.nth(1).click();
   for (const name of ["Bien", "Bail", "Contact", "Paiement", "Intervention"]) {
-    const item = bar.getByRole("button", { name, exact: true });
+    const item = bar.getByRole("menuitem", { name, exact: true });
     await expect(item).toBeVisible();
     expect(await settledHeight(item), `${name} is a thumb's size`).toBeGreaterThanOrEqual(44);
   }
-  await expect(bar.getByRole("button", { name: "Document", exact: true })).toHaveCount(0);
+  await expect(bar.getByRole("menuitem", { name: "Document", exact: true })).toHaveCount(0);
   // A count asks for the numeric keyboard; the contact form does not offer the manager's own identity.
-  await bar.getByRole("button", { name: "Bail", exact: true }).click();
+  await bar.getByRole("menuitem", { name: "Bail", exact: true }).click();
   const sheet = page.getByRole("dialog");
   await expect(sheet).toBeVisible();
   await expect(sheet.locator("input[name='depositMonths']")).toHaveAttribute("inputmode", "numeric");
   await page.keyboard.press("Escape");
   await expect(sheet).toBeHidden();
   await menus.nth(1).click();
-  await bar.getByRole("button", { name: "Contact", exact: true }).click();
+  await bar.getByRole("menuitem", { name: "Contact", exact: true }).click();
   await expect(sheet).toBeVisible();
   for (const field of ["name", "email", "phone"]) await expect(sheet.locator(`input[name='${field}']`)).toHaveAttribute("autocomplete", "off");
   await page.keyboard.press("Escape");
@@ -116,6 +116,47 @@ test("the search takes the caret as it opens, locks the page, reads its corpus o
   await page.keyboard.press("Escape");
 });
 
+test("a sheet is closed by the back gesture with the page left as it was, and a sheet closed by its button leaves no step behind", async ({ page, context }) => {
+  await enter(page, context, owner, false);
+  await page.goto("/app/biens");
+  await page.locator('a[href="/app/biens/p-beaulieu"]').first().click();
+  await expect(page).toHaveURL(/\/app\/biens\/p-beaulieu$/);
+  await page.evaluate(() => window.scrollTo(0, 120));
+  const modify = page.getByRole("button", { name: "Modifier" }).first();
+  const sheet = page.locator("[data-modify-sheet]");
+  // The gesture closes the sheet: same address, same place on the page as before it opened.
+  await modify.scrollIntoViewIfNeeded();
+  const y = await page.evaluate(() => Math.round(window.scrollY));
+  await modify.click();
+  await expect(sheet).toBeVisible();
+  await swipeBack(page);
+  await expect(sheet).toBeHidden();
+  await expect(page).toHaveURL(/\/app\/biens\/p-beaulieu$/);
+  expect(Math.abs((await page.evaluate(() => Math.round(window.scrollY))) - y)).toBeLessThanOrEqual(2);
+  // The editor an entry opens takes the sheet's place: the gesture closes it, the page stays.
+  await modify.click();
+  await sheet.locator("button").first().click();
+  await expect(page.getByRole("dialog")).toHaveCount(1);
+  await expect(sheet).toBeHidden();
+  await swipeBack(page);
+  await expect(page.getByRole("dialog")).toHaveCount(0);
+  await expect(page).toHaveURL(/\/app\/biens\/p-beaulieu$/);
+  // Closed by its own button, the sheet leaves nothing behind: one gesture returns to Biens.
+  await modify.click();
+  await expect(sheet).toBeVisible();
+  await page.getByRole("dialog").getByRole("button", { name: "Fermer" }).click();
+  await expect(sheet).toBeHidden();
+  await swipeBack(page);
+  await expect(page).toHaveURL(/\/app\/biens$/);
+  // The drawer as well: the gesture closes it on the page it was opened on.
+  await page.getByRole("button", { name: "Ouvrir le menu" }).click();
+  const drawer = page.getByRole("dialog");
+  await expect(drawer).toBeVisible();
+  await swipeBack(page);
+  await expect(drawer).toBeHidden();
+  await expect(page).toHaveURL(/\/app\/biens$/);
+});
+
 test("a conversation opened on the phone is closed by the back gesture, reopened by the forward one, and by its own button", async ({ page, context }) => {
   await enter(page, context, owner, false);
   await page.goto("/app/messages");
@@ -138,13 +179,12 @@ test("a conversation opened on the phone is closed by the back gesture, reopened
   await page.getByRole("button", { name: "Retour aux conversations" }).click();
   await expect(page).not.toHaveURL(/fil=/);
   await expect(rows.first()).toBeVisible();
-  // Demandes: a request opens in its conversation, and the gesture returns to Demandes.
+  // Demandes: their home is Interventions, where the tracking view's old address leads.
   await page.goto("/app/messages?onglet=demandes");
-  const request = page.locator("#messages-panel-requests li > button").first();
-  await expect(request).toBeVisible();
-  await request.click();
-  await expect(page).toHaveURL(/demande=/);
+  await expect(page).toHaveURL(/\/app\/interventions/);
+  // A request still opens in its conversation at its card, and the gesture returns to where it was opened from.
+  await page.goto("/app/messages?demande=t-2");
+  await expect(page.locator('[data-request="t-2"]')).toBeVisible();
   await swipeBack(page);
-  await expect(page).toHaveURL(/onglet=demandes/);
-  await expect(page.locator("#messages-panel-requests")).toBeVisible();
+  await expect(page).toHaveURL(/\/app\/interventions/);
 });

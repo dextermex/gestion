@@ -47,10 +47,19 @@ export async function POST(request: NextRequest) {
     if (body.action === "email") {
       const email = body.email.toLowerCase();
       const already = emailConfirmed(user) && user.email === email;
-      if (!already && user.new_email !== email) {
-        // The account system mails a confirmation to the address typed: counted on the person.
+      // The account system mails its confirmation as soon as it is given the address, and setting a
+      // password afterwards withdraws that confirmation: the mail's link and code stop working. So an
+      // account that still has its password to create keeps the address on its sign-up record, and the
+      // password step hands it over (one mail, whose link works). It goes at once when nothing later
+      // would send it: the account has its password or signs in with Apple or Google, or the caller
+      // waits for the confirmation before going on (an invitation's sign-up).
+      const atOnce = body.confirm === true || !!prior.password_set_at || providerAccount(user);
+      if (!already && (atOnce ? user.new_email !== email : prior.email_typed !== email)) {
+        // A confirmation mail will go to the address typed: counted on the person, once per address given.
         const limited = await refuseOverRate(db.schema("gestion"), RATE.mailAccount, null);
         if (limited) return limited;
+      }
+      if (!already && atOnce && user.new_email !== email) {
         const changed = await updateSignupUser(session.accessToken, { email });
         if (changed.error) {
           const code = changed.error.code;
@@ -63,9 +72,11 @@ export async function POST(request: NextRequest) {
           return NextResponse.json({ error: code === "over_email_send_rate_limit" || code === "over_request_rate_limit" ? "rate_limited" : "save_failed" }, { status: 400 });
         }
       }
-      // The address is recorded and its confirmation mail goes out; the funnel does not wait for it (the owner's rule of
+      // The address is recorded; the funnel does not wait for its confirmation (the owner's rule of
       // October 2026, the iPhone app's). A stage already past the password is never moved back.
-      const signup = { ...prior, stage: stageAfter(prior, "password") };
+      const { email_typed: _earlier, ...kept } = prior;
+      void _earlier;
+      const signup = { ...kept, stage: stageAfter(prior, "password"), ...(!already && !atOnce ? { email_typed: email } : {}) };
       const saved = await updateSignupUser(session.accessToken, { data: { morada_signup: signup } });
       if (saved.error) return NextResponse.json({ error: "save_failed" }, { status: 502 });
       // Where the account goes on from here, by the one rule: the password for a new account, and
@@ -90,6 +101,21 @@ export async function POST(request: NextRequest) {
       return NextResponse.json({ ok: true, next: resumeStep({ ...user, user_metadata: { ...user.user_metadata, morada_signup: signup } }) });
     }
 
+    if (body.action === "email_resend") {
+      // The pending address only: nothing typed, nothing an attacker could aim elsewhere.
+      if (emailConfirmed(user)) return NextResponse.json({ ok: true, confirmed: true });
+      if (!user.new_email) return NextResponse.json({ error: "email_unconfirmed" }, { status: 409 });
+      const limited = await refuseOverRate(db.schema("gestion"), RATE.mailAccount, null);
+      if (limited) return limited;
+      // Asking for the same address again makes the account system mail a fresh confirmation; the earlier one stops working.
+      const again = await updateSignupUser(session.accessToken, { email: user.new_email });
+      if (again.error) {
+        const code = again.error.code;
+        return NextResponse.json({ error: code.includes("rate_limit") ? "rate_limited" : "save_failed" }, { status: code.includes("rate_limit") ? 429 : 502 });
+      }
+      return NextResponse.json({ ok: true });
+    }
+
     // Past the e-mail step only: an address given (confirmed or pending, as Auth holds it), or a
     // stage this route recorded past it (accounts from before the address was required to be held).
     if (!emailGiven(user) && !["email_code", "password", "tailor", "complete"].includes(prior.stage)) return NextResponse.json({ error: "email_unconfirmed" }, { status: 409 });
@@ -101,24 +127,34 @@ export async function POST(request: NextRequest) {
       // Tenants have no tailoring questions; accounts finished before
       // passwords existed stay finished.
       const finished = prior.stage === "complete" || prior.role === "tenant";
-      const saved = await updateSignupUser(session.accessToken, {
-        password: body.password,
-        data: { morada_signup: { ...prior, stage: finished ? "complete" : "tailor", password_set_at: new Date().toISOString(),
-          ...(finished && !prior.completed_at ? { completed_at: new Date().toISOString(), preferences: null } : {}) } },
-      });
+      // The address typed at the e-mail step waits on the sign-up record (see the e-mail action); a
+      // confirmation left pending by an earlier visit, or by the iPhone app, is asked again too.
+      const typed = typeof prior.email_typed === "string" && prior.email_typed ? prior.email_typed : null;
+      const address = typed ?? user.new_email ?? null;
+      const signup = { ...prior, stage: finished ? "complete" : "tailor", password_set_at: new Date().toISOString(),
+        ...(finished && !prior.completed_at ? { completed_at: new Date().toISOString(), preferences: null } : {}) };
+      const saved = await updateSignupUser(session.accessToken, { password: body.password, data: { morada_signup: signup } });
       if (saved.error) {
         const code = saved.error.code;
         return NextResponse.json({ error: ["weak_password", "same_password"].includes(code) ? code : code === "reauthentication_needed" ? "session_expired" : "save_failed" }, { status: code === "reauthentication_needed" ? 401 : 400 });
       }
-      // Setting a password withdraws every confirmation the account system had pending, the one for
-      // the address just given included: the code and the link in that mail stop working. The
-      // confirmation is asked again, so the mail the person opens is one that works. Never a reason
-      // to fail the password: the address is asked again on a later visit if this did not go out.
-      if (user.new_email) {
-        const again = await updateSignupUser(session.accessToken, { email: user.new_email });
-        if (again.error) console.error("signup: the address's confirmation was not re-sent after the password:", again.error.code);
+      // Now, and only now, the account system is given the address: setting the password has just
+      // withdrawn every confirmation pending before it, so the one mail it sends here is the one
+      // whose link and code work. Never a reason to fail the password, which is set: an address
+      // another account holds is said (`exists`, the person gives another), and a mail that could
+      // not go out (`unsent`) leaves the address on the sign-up record, asked again on a later visit.
+      const { email_typed: _typed, ...handed } = signup;
+      void _typed;
+      let email: "sent" | "exists" | "unsent" | "none" = "none";
+      if (address && !(emailConfirmed(user) && user.email === address)) {
+        const sent = await updateSignupUser(session.accessToken, { email: address, data: { morada_signup: handed } });
+        email = !sent.error ? "sent" : sent.error.code === "email_exists" || sent.error.code === "user_already_exists" ? "exists" : "unsent";
+        if (email === "unsent") console.error("signup: the address's confirmation did not go out after the password:", sent.error?.code);
+      } else if (typed) {
+        // The address typed is the one the account already has, confirmed: nothing to send, nothing to keep.
+        await updateSignupUser(session.accessToken, { data: { morada_signup: handed } });
       }
-      return NextResponse.json({ ok: true, stage: finished ? "complete" : "tailor" });
+      return NextResponse.json({ ok: true, stage: finished ? "complete" : "tailor", email });
     }
 
     // An Apple or Google account may finish without a password of its own (the app's second departure).

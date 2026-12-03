@@ -105,6 +105,20 @@ describe("Sidebar disclosure navigation", () => {
     expect(current[0].textContent).toBe("Banque");
     expect(host.querySelector("button")!.getAttribute("aria-current")).toBeNull();
   });
+  it("heads a run of entries with its section's name: text, never a control", async () => {
+    await act(async () => root.render(<SidebarNav items={[
+      { href: "/app", label: "Accueil", icon: "dashboard" },
+      { section: "Au quotidien", href: "/app/loyers", label: "Loyers", icon: "key" },
+      { href: "/app/messages", label: "Messages", icon: "messages" },
+    ]} pathname="/app/loyers" expanded={{}} onToggle={() => {}} />));
+    const heading = host.querySelector(".crm-nav-section")!;
+    expect(heading.textContent).toBe("Au quotidien");
+    expect(heading.getAttribute("role")).toBe("presentation");
+    expect(heading.querySelector("a, button")).toBeNull();
+    // It stands before the entry that opens the run.
+    expect(heading.nextElementSibling?.textContent).toBe("Loyers");
+    expect(host.querySelectorAll(".crm-nav-section")).toHaveLength(1);
+  });
   it("gives desktop and mobile instances independent disclosure relationships", async () => {
     await act(async () => root.render(<><Navigation /><Navigation /></>));
     const controls = [...host.querySelectorAll("button")].map((button) => button.getAttribute("aria-controls"));

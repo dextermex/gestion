@@ -1,4 +1,5 @@
 import { SENTRY_DSN, monitoringOptions } from "@/lib/monitoring";
+import { noteNavigationStart } from "@/lib/navigation-signal";
 
 /**
  * The browser side of error monitoring, loaded by Next.js before the app
@@ -24,7 +25,13 @@ if (SENTRY_DSN !== "") {
     .catch(() => null);
 }
 
-/** Next's hook for client-side navigations, handed on to the SDK once it is here. */
+/**
+ * Next's hook for client-side navigations: told to the screens that must not
+ * move the history while one is under way (a sheet closing as a link in it
+ * opens a page, src/lib/overlay-history.ts), and handed on to the SDK once
+ * it is here.
+ */
 export const onRouterTransitionStart: Sdk["captureRouterTransitionStart"] = (href, navigationType) => {
+  noteNavigationStart(href, navigationType);
   sdk?.captureRouterTransitionStart(href, navigationType);
 };

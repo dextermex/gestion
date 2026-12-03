@@ -115,8 +115,12 @@ export function customerFacts(customer: Stripe.Customer): CustomerFacts {
   };
 }
 
-const rhythmOfPrice = (price: Stripe.Price): Rhythm | null =>
-  price.recurring?.interval === "year" ? "year" : price.recurring?.interval === "month" && price.recurring.interval_count === 3 ? "quarter" : null;
+const rhythmOfPrice = (price: Stripe.Price): Rhythm | null => {
+  const { interval, interval_count: count } = price.recurring ?? {};
+  if (interval === "year") return "year";
+  if (interval !== "month") return null;
+  return count === 3 ? "quarter" : count === 1 ? "month" : null;
+};
 
 export function subscriptionView(sub: Stripe.Subscription): SubscriptionView {
   const items = sub.items.data;
@@ -231,6 +235,61 @@ export async function ensureSnapshot(stripe: Stripe, input: NewCustomer): Promis
   return { customer: customerFacts(created), subscription: null, everSubscribed: false };
 }
 
+/** Who the workspace is, as its settings hold it, for the customer Stripe bills. */
+export interface CustomerIdentity {
+  name: string;
+  address: { line1: string; postal_code: string; city: string; country: string };
+  /** A European VAT number, already checked for its shape ("LU12345678"). */
+  vat?: string | null;
+  /** The address the account gave at sign-up, for a customer that has none yet. */
+  email?: string | null;
+}
+
+/**
+ * The workspace's own details written on its customer before the payment
+ * page opens: the name the invoices carry, the address, a VAT number, and an
+ * e-mail when the customer has none. A separate step from the creation,
+ * whose parameters stay the same from one attempt to the next (its
+ * idempotency key allows no others). Only for a customer that never had a
+ * subscription: afterwards these details are the person's to change in
+ * Stripe's own portal, and nothing here overwrites them.
+ *
+ * Never a reason to refuse a payment: a detail Stripe will not take (a VAT
+ * number it does not recognise) is left for its payment page to ask.
+ * Returns what was written, for the log line and the tests.
+ */
+export async function applyIdentity(stripe: Stripe, snapshot: BillingSnapshot, identity: CustomerIdentity): Promise<{ details: boolean; vat: boolean }> {
+  if (snapshot.everSubscribed) return { details: false, vat: false };
+  const id = snapshot.customer.id;
+  let details = false;
+  try {
+    await stripe.customers.update(id, {
+      name: identity.name.slice(0, 250),
+      address: identity.address,
+      ...(identity.email && !snapshot.customer.email ? { email: identity.email } : {}),
+    });
+    details = true;
+  } catch (error) {
+    const e = error as { type?: string; code?: string };
+    console.error("billing identity not written on the customer:", e?.type ?? "error", e?.code ?? "");
+  }
+  let vat = false;
+  if (identity.vat) {
+    try {
+      const held = await stripe.customers.listTaxIds(id, { limit: 20 });
+      if (held.data.some((t) => t.value.replace(/\s/g, "").toUpperCase() === identity.vat)) vat = true;
+      else {
+        await stripe.customers.createTaxId(id, { type: "eu_vat", value: identity.vat });
+        vat = true;
+      }
+    } catch (error) {
+      const e = error as { type?: string; code?: string };
+      console.error("billing VAT number not written on the customer:", e?.type ?? "error", e?.code ?? "");
+    }
+  }
+  return { details, vat };
+}
+
 // ── The price ──────────────────────────────────────────────────────────────
 
 /** The one product every subscription bills: its price is the portfolio's own. */
@@ -254,13 +313,13 @@ async function ensureProduct(stripe: Stripe): Promise<void> {
   productConfirmed.add(stripe);
 }
 
-/** One charge as Stripe takes it: the amount, every three months or once a year, VAT included. */
+/** One charge as Stripe takes it: the amount, every month, every three months or once a year, VAT included. */
 export function priceData(amount: Cents, rhythm: Rhythm) {
   return {
     currency: "eur",
     product: PRODUCT.id,
     unit_amount: amount,
-    recurring: rhythm === "year" ? { interval: "year" as const } : { interval: "month" as const, interval_count: 3 },
+    recurring: rhythm === "year" ? { interval: "year" as const } : { interval: "month" as const, interval_count: rhythm === "quarter" ? 3 : 1 },
     tax_behavior: PRICES_INCLUDE_VAT ? ("inclusive" as const) : ("exclusive" as const),
   };
 }
@@ -271,7 +330,7 @@ const pricingMeta = (q: Quote) => ({ [META.pricing]: PORTFOLIO_PRICING, [META.rh
 /** The year of subscription the next charge falls in: the trial's end, else the current period's. */
 const nextChargeYear = (sub: SubscriptionView, now: number) => subscriptionYear(sub.paidFrom, sub.periodEnd ?? now);
 
-/** The one-time offer: a quarter off the first year (one yearly charge, or four quarterly ones). */
+/** The one-time offer: a quarter off the first year (one yearly charge; twelve monthly or four quarterly ones should the rhythm change within it). */
 export const WINBACK_COUPON = { id: `morada_winback_${WINBACK_PCT}`, percent_off: WINBACK_PCT, duration: "repeating" as const, duration_in_months: 12 };
 
 const couponConfirmed = new WeakSet<object>();

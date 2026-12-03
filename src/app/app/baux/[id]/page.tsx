@@ -1,13 +1,16 @@
 import Link from "next/link";
+import { documentsOf } from "@/lib/documents/of-property";
 import { notFound } from "next/navigation";
 import { Badge, Card, PageHeader } from "@/components/pro/ui";
-import { Icon } from "@/components/pro/icons";
 import { LegalNote, MetaBadge, Panel } from "@/components/gestion/bits";
 import InvitePanel from "@/components/gestion/InvitePanel";
 import GenerateDocument from "@/components/gestion/GenerateDocument";
 import PaymentsPanel from "@/components/gestion/PaymentsPanel";
 import LeaseParties from "@/components/gestion/LeaseParties";
 import PeriodAdjust from "@/components/gestion/PeriodAdjust";
+import StandingBlock from "@/components/gestion/Standing";
+import BackLink from "@/components/gestion/BackLink";
+import { leaseStanding } from "@/lib/gestion/ledger";
 import { monthShare, prorate } from "@/domain/lease/prorata";
 import { getDemo, isSampleData } from "@/lib/demo";
 import { inviteLabels, partyInvitations } from "@/lib/portal/owner";
@@ -33,6 +36,7 @@ import { computeCapitalInvesti, checkRentCeiling } from "@/domain/indexation/eng
 import { computeSettlement } from "@/domain/deposits/settlement";
 import { rentVat } from "@/domain/fiscal/vat";
 import { getParamValue } from "@/domain/legal/params";
+import { buttonClass } from "@/components/pro/button-class";
 
 // No generateStaticParams: the page reads the locale cookie, so it must be
 // request-rendered — a build-time prerender would bake one language in.
@@ -87,14 +91,24 @@ export default async function BailDetailPage({
   const l = leaseById(id);
   const unit = unitById(l.unitId);
   const property = propertyById(unit.propertyId);
+  /** A tenancy section's way to its portfolio section, narrowed to this property, worded as everywhere else. */
+  const sectionLink = (href: string, label: string) => (
+    <Link href={href} className="text-sm font-semibold text-brand-700 hover:underline max-sm:inline-flex max-sm:min-h-10 max-sm:items-center">
+      {label}
+    </Link>
+  );
   const unitLabel = leaseUnitLabel(l);
   const unitShort = unitLabel.split(" · ")[0];
 
   const deposit = DEPOSITS.find((x) => x.leaseId === l.id);
   const credit = LEASE_CREDITS[l.id] ?? 0;
   const periods = RENT_PERIODS.filter((rp) => rp.leaseId === l.id).slice(-12).reverse();
+  // What the tenancy owes today, every month together (the credit is said with the payments, below).
+  const standing = leaseStanding(l.id, RENT_PERIODS, TODAY);
+  const showStanding = l.status === "active" || l.status === "notice" || standing.overdueCents > 0;
   const edls = EDLS.filter((e) => e.leaseId === l.id);
-  const docs = DOCUMENTS.filter((doc) => doc.relatedLabel !== "" && unitLabel.includes(doc.relatedLabel));
+  // The tenancy's pieces: its own, its interventions' and its lot's (src/lib/documents/of-property.ts).
+  const docs = documentsOf({ DOCUMENTS, LEASES, ENDED_LEASES: [], TICKETS }, { propertyId: unit.propertyId, unitIds: new Set([l.unitId]), leaseId: l.id });
   // The lease's threads: its own, those of its tenants' requests, and (for
   // threads that only carry a human label) the ones naming its unit. A miss
   // only means the tab shows its empty state.
@@ -172,10 +186,11 @@ export default async function BailDetailPage({
   const renewal =
     l.type === "commercial" && l.endDate ? commercialRenewalCalendar(l.startDate, l.endDate) : null;
 
+  // The VAT on today's rent: the option counts from the day it takes effect, never from a fixed date.
   const vatLine = rentVat(
     l.rentCents + l.chargesCents,
     l.vatRegime,
-    "2026-08-01",
+    TODAY,
     l.vatOption?.effectiveFrom ?? null,
   );
 
@@ -236,10 +251,7 @@ export default async function BailDetailPage({
   return (
     <div>
       <div className="mb-2">
-        <Link href="/app/baux" className="inline-flex items-center gap-0.5 text-sm font-semibold text-brand-700 hover:underline max-sm:min-h-10">
-          <Icon name="chevron-left" size={16} />
-          {d.baux.backToList}
-        </Link>
+        <BackLink href="/app/baux" label={d.baux.backToList} backLabel={d.common.back} />
       </div>
       <PageHeader
         title={unitLabel}
@@ -248,12 +260,19 @@ export default async function BailDetailPage({
         }`}
         actions={
           <div className="flex flex-wrap items-center gap-2">
+            {/* The property's own Location tab: the tenancy in its simple form, beside everything else of the property. */}
+            <Link
+              href={`/app/biens/${encodeURIComponent(property.id)}?onglet=location&lot=${encodeURIComponent(unit.id)}`}
+              className="inline-flex min-h-9 items-center rounded-xl px-2 text-sm font-semibold text-brand-700 hover:underline max-sm:min-h-11"
+            >
+              {d.loyers.actUnit}
+            </Link>
             <MetaBadge meta={leaseTypeMeta(d)[l.type]} />
             <MetaBadge meta={leaseStatusMeta(d)[l.status]} />
             {(l.status === "active" || l.status === "notice") && (
               <Link
                 href={`/app/biens/depart?bail=${l.id}`}
-                className="tactile inline-flex min-h-9 items-center rounded-xl border border-sand-200 bg-white px-3.5 py-1.5 text-sm font-semibold text-ink shadow-sm transition hover:border-brand-300 hover:text-brand-700"
+                className={buttonClass("secondary", "sm")}
               >
                 {l.departure ? d.bien.departureResume : d.modify.departure}
               </Link>
@@ -265,7 +284,7 @@ export default async function BailDetailPage({
       {/* The vital signs stay put; the tabs below switch the detail. */}
       <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
         <Card className="p-4">
-          <p className="text-[11px] font-semibold uppercase tracking-wide text-ink-soft">{d.baux.kpiRent}</p>
+          <p className="text-xs font-semibold uppercase tracking-wide text-ink-soft">{d.baux.kpiRent}</p>
           <p className="mt-1 font-display text-2xl font-bold tracking-tight tabular-nums text-ink">
             {euros(l.rentCents, locale)}
           </p>
@@ -277,7 +296,7 @@ export default async function BailDetailPage({
           </p>
         </Card>
         <Card className="p-4">
-          <p className="text-[11px] font-semibold uppercase tracking-wide text-ink-soft">{d.baux.kpiVat}</p>
+          <p className="text-xs font-semibold uppercase tracking-wide text-ink-soft">{d.baux.kpiVat}</p>
           <p className="mt-1 font-display text-2xl font-bold tracking-tight tabular-nums text-ink">
             {vatLine.vatRatePct > 0 ? formatPct(vatLine.vatRatePct, locale) : d.baux.vatExempt}
           </p>
@@ -288,7 +307,7 @@ export default async function BailDetailPage({
           </p>
         </Card>
         <Card className="p-4">
-          <p className="text-[11px] font-semibold uppercase tracking-wide text-ink-soft">{d.baux.kpiDeposit}</p>
+          <p className="text-xs font-semibold uppercase tracking-wide text-ink-soft">{d.baux.kpiDeposit}</p>
           <p className="mt-1 font-display text-2xl font-bold tracking-tight tabular-nums text-ink">
             {l.depositMonths} {d.common.months}
           </p>
@@ -298,7 +317,7 @@ export default async function BailDetailPage({
           </p>
         </Card>
         <Card className="p-4">
-          <p className="text-[11px] font-semibold uppercase tracking-wide text-ink-soft">{d.baux.kpiRf}</p>
+          <p className="text-xs font-semibold uppercase tracking-wide text-ink-soft">{d.baux.kpiRf}</p>
           <p className="mt-1 break-all font-display text-lg font-bold tabular-nums text-brand-800">{l.rfReference}</p>
           <p className="mt-0.5 text-xs text-ink-soft">{d.baux.kpiRfSub}</p>
         </Card>
@@ -308,10 +327,13 @@ export default async function BailDetailPage({
         aria-label={d.baux.tabsAria}
         className="scroll-x mt-6 mb-5 flex gap-0.5 border-b border-sand-200"
       >
+        {/* A change of tab replaces the history entry: "back" leaves the sheet in one move. */}
         {TABS.map((t) => (
           <Link
             key={t}
             href={tabHref(t)}
+            replace
+            scroll={false}
             aria-current={t === tab ? "page" : undefined}
             className={
               "tactile -mb-px inline-flex items-center whitespace-nowrap border-b-2 px-3 py-2.5 text-sm transition duration-150 ease-[cubic-bezier(0.22,1,0.36,1)] focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-brand-600 max-sm:min-h-11 " +
@@ -331,7 +353,7 @@ export default async function BailDetailPage({
           <Panel
             title={d.baux.periodsTitle}
             action={
-              <Link href="/app/loyers" className="text-sm font-semibold text-brand-700 hover:underline max-sm:inline-flex max-sm:min-h-10 max-sm:items-center">
+              <Link href={`/app/loyers?propriete=${encodeURIComponent(unit.propertyId)}&bien=${encodeURIComponent(l.unitId)}`} className="text-sm font-semibold text-brand-700 hover:underline max-sm:inline-flex max-sm:min-h-10 max-sm:items-center">
                 {d.hubs.collections}
               </Link>
             }
@@ -341,6 +363,11 @@ export default async function BailDetailPage({
                 {fmt(d.baux.rentChangeLine, { rent: euros(l.rentChange.rentCents, locale), charges: euros(l.rentChange.chargesCents, locale), month: formatMonth(l.rentChange.from.slice(0, 7), locale) })}
               </p>
             )}
+            {showStanding && (
+              <div className="mb-4">
+                <StandingBlock standing={standing} leaseId={l.id} d={d} locale={locale} />
+              </div>
+            )}
             <ul className="divide-y divide-sand-100">
               {periods.map((rp) => {
                 // A month nothing was paid on can be set by hand; the first and last month of the tenancy, to their days.
@@ -348,7 +375,15 @@ export default async function BailDetailPage({
                 const adjustable = !sample && rp.allocatedCents === 0 && rp.status !== "written_off" && rp.status !== "paid";
                 return (
                   <li key={rp.id} className="flex flex-wrap items-center gap-x-3 gap-y-1 py-2.5 text-sm" data-period={rp.id}>
-                    <p className="min-w-0 flex-1 text-ink">{formatMonth(rp.period, locale)}</p>
+                    <p className="min-w-0 flex-1 text-ink">
+                      {formatMonth(rp.period, locale)}
+                      {/* A month part-paid says what is left of it. */}
+                      {rp.status !== "written_off" && rp.allocatedCents > 0 && rp.allocatedCents < rp.totalCents && (
+                        <span className="block text-xs tabular-nums text-ink-soft">
+                          {fmt(d.loyers.partialOf, { open: euros(rp.totalCents - rp.allocatedCents, locale), total: euros(rp.totalCents, locale) })}
+                        </span>
+                      )}
+                    </p>
                     <p className="tabular-nums text-ink">{euros(rp.totalCents, locale)}</p>
                     <MetaBadge meta={rentMeta[rp.status]} />
                     {adjustable && (
@@ -585,7 +620,7 @@ export default async function BailDetailPage({
             <Panel
               title={d.baux.docsTitle}
               action={
-                <Link href="/app/documents" className="text-sm font-semibold text-brand-700 hover:underline max-sm:inline-flex max-sm:min-h-10 max-sm:items-center">
+                <Link href={`/app/documents?bien=${encodeURIComponent(unit.propertyId)}`} className="text-sm font-semibold text-brand-700 hover:underline max-sm:inline-flex max-sm:min-h-10 max-sm:items-center">
                   {d.hubs.library}
                 </Link>
               }
@@ -631,7 +666,7 @@ export default async function BailDetailPage({
                           </p>
                         )}
                         {(doc.kind || (doc.sealed && doc.sha256)) && (
-                          <p className="truncate text-[11px] tabular-nums text-ink-soft" title={doc.sha256 ?? undefined}>
+                          <p className="truncate text-xs tabular-nums text-ink-soft" title={doc.sha256 ?? undefined}>
                             {doc.kind ? kindLabels[doc.kind] ?? doc.kind : ""}
                             {doc.kind && doc.sealed && doc.sha256 ? " · " : ""}
                             {doc.sealed && doc.sha256 ? `${d.documents.fingerprint} ${shortSha(doc.sha256)}` : ""}
@@ -657,11 +692,11 @@ export default async function BailDetailPage({
       {tab === "garantie" && (
         <div className="grid grid-cols-1 items-start gap-5 lg:grid-cols-2">
           {!deposit ? (
-            <Panel title={d.baux.tabGarantie}>
+            <Panel title={d.baux.tabGarantie} action={sectionLink(`/app/garanties?bien=${encodeURIComponent(unit.propertyId)}`, d.bien.seeDeposits)}>
               <p className="text-sm text-ink-soft">{d.baux.garantieNone}</p>
             </Panel>
           ) : (
-            <Panel title={d.garanties.deposit}>
+            <Panel title={d.garanties.deposit} action={sectionLink(`/app/garanties?bien=${encodeURIComponent(unit.propertyId)}`, d.bien.seeDeposits)}>
               <ul className="space-y-2.5 text-sm">
                 <li className="flex items-center justify-between gap-3">
                   <span className="text-ink-soft">{d.garanties.deposit}</span>
@@ -739,8 +774,9 @@ export default async function BailDetailPage({
 
       {/* ── Indexation ── */}
       {tab === "indexation" && (
-        <div className="grid grid-cols-1 items-start gap-5 lg:grid-cols-2">
-          <Panel title={d.baux.tabIndexation}>
+        // One panel, at a reading width: the portfolio view is its section, one link away.
+        <div className="max-w-3xl">
+          <Panel title={d.baux.tabIndexation} action={sectionLink(`/app/indexation?bien=${encodeURIComponent(unit.propertyId)}`, d.bien.seeIndexation)}>
             {ceiling && (
               <ul className="space-y-2.5 text-sm">
                 <li className="flex items-center justify-between gap-3">
@@ -775,21 +811,13 @@ export default async function BailDetailPage({
               <p className="text-sm text-ink-soft">{d.baux.indexNoCapital}</p>
             )}
           </Panel>
-          <Panel title={d.hubs.indexation}>
-            <Link
-              href="/app/indexation"
-              className="tactile block rounded-xl border border-sand-200 p-4 transition duration-150 ease-[cubic-bezier(0.22,1,0.36,1)] hover:border-brand-200 hover:bg-sand-50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-600"
-            >
-              <p className="text-sm font-semibold text-brand-700">{d.baux.indexAllLink}</p>
-            </Link>
-          </Panel>
         </div>
       )}
 
       {/* ── EDL & entrées/sorties ── */}
       {tab === "edl" && (
         <div className="grid grid-cols-1 items-start gap-5 lg:grid-cols-2">
-          <Panel title={d.baux.edlTitle}>
+          <Panel title={d.baux.edlTitle} action={sectionLink(`/app/edl?bien=${encodeURIComponent(unit.propertyId)}`, d.bien.seeEdl)}>
             {edls.length === 0 ? (
               <p className="text-sm text-ink-soft">{d.baux.edlNone}</p>
             ) : (
@@ -888,7 +916,7 @@ export default async function BailDetailPage({
                         <span className="flex items-center justify-between gap-3">
                           <span className="min-w-0 flex-1 truncate text-sm font-semibold text-ink group-hover:text-brand-700">{c.subject}</span>
                           {c.unread > 0 && (
-                            <span className="flex h-5 min-w-5 items-center justify-center rounded-full bg-accent-600 px-1.5 text-[10px] font-bold tabular-nums text-white">
+                            <span className="flex h-5 min-w-5 items-center justify-center rounded-full bg-accent-600 px-1.5 text-xs font-bold tabular-nums text-white">
                               {c.unread}
                             </span>
                           )}

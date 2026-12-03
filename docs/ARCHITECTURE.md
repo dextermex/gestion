@@ -602,8 +602,10 @@ brackets so a reduction lands on the cheaper ones; a year costs ten months; loya
 5 % off in a subscription's second year and 10 % from its third; VAT included. A vacant
 lot, a parking space or a cellar is not billed, and a subscription bills at least one lot.
 Up to 50 lots the terms are self-service; beyond, or for an agency's own terms, the
-price is built with the team (`TEAM_EMAIL`). Every screen leads with the price per month,
-and Stripe charges per quarter or per year. `src/domain/billing/trial.ts` holds the
+price is built with the team (`TEAM_EMAIL`). Stripe charges by the month (the monthly
+figure, no discount), by the quarter or by the year; the web offers the month and the
+year since 3 December 2026 (owner's instruction; `OFFERED_RHYTHMS`), and a subscription
+that runs by the quarter keeps it. `src/domain/billing/trial.ts` holds the
 rules (owner's decision of 19 and 27 November 2026, the iPhone app's `src/lib/access.ts`):
 a workspace is open only while a subscription runs (Stripe `trialing` or `active`);
 otherwise every page under `/app` is locked, with a reason, `no_trial` (never
@@ -635,15 +637,22 @@ out; deletion asked of the team by e-mail). The tenant space is never locked. Ev
 write route asks the same question (`withOrg("write")`, `gate.ts`, 402
 `subscription_required`, on which the shell reads the page again and so shows the lock).
 `GET /api/abonnement/etat` gives the funnel and the guided entry the same answer
-(`configured`, `access`, `reason`, `trialOffered`).
+(`configured`, `access`, `reason`, `trialOffered`), and, for a locked workspace, the
+rents of the lots it already lets (`rents`, read under the member's own rights), which
+the offer is quoted on. Starting and resuming from the locked screen both lead to that
+offer (`/inscription?etape=offre`): the locked screen itself quotes nothing.
 
 **Stripe.** One customer per workspace, found by the workspace id in its metadata
 (Stripe's search, with the caller's e-mail as an immediate fallback while the search
 catches up; the oldest wins should two exist), created at the workspace's first Checkout
-and never because a page was opened. `POST /api/abonnement/checkout` takes the sign-up's
-offer (`{ source: "signup", units, band, billing, winback? }`, priced by
-`src/lib/signup/offer.ts`) or, from the subscription page, a rhythm priced on the
-portfolio's rents read here. The one-time offer is a coupon the app installs once
+and never because a page was opened. `POST /api/abonnement/checkout` takes the offer
+(`{ source: "signup" | "resume", units, band, billing, winback?, expected? }`) or, from
+the subscription page, a rhythm; either way the portfolio's rents are read here, never
+taken from the browser. The offer is priced on the lots let, each at its own rent, then
+on the band for each lot counted beyond them (`offerQuote`, `src/lib/signup/offer.ts`),
+and never on fewer lots than are let. `expected` is the charge the screen showed: when
+the price worked out here differs, nothing opens (409 `price_changed`, with the rents)
+and the screen shows the right figure first. The one-time offer is a coupon the app installs once
 (`morada_winback_25`, a quarter off for twelve months; no promotion codes with it).
 `/api/abonnement/retour` checks the session is the workspace's own, records
 `morada_mobile.offer` and `trial_started_at` on the account (bookkeeping, never access),

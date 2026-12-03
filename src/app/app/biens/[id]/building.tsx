@@ -1,7 +1,7 @@
-import Link from "next/link";
 import { Badge, Card } from "@/components/pro/ui";
 import { Icon } from "@/components/pro/icons";
 import ModifyMenu from "@/components/gestion/ModifyMenu";
+import BackLink from "@/components/gestion/BackLink";
 import PropertyPhoto from "@/components/gestion/PropertyPhoto";
 import PhotoViewer from "@/components/gestion/PhotoViewer";
 import LotGrid, { type LotCardView } from "@/components/gestion/LotGrid";
@@ -14,7 +14,8 @@ import type { DemoData } from "@/lib/demo";
 import type { Dict } from "@/lib/i18n";
 import { INTL_LOCALE, fmt, plural, type Locale } from "@/lib/i18n/config";
 import { eurosWhole, rentStatusMeta } from "@/lib/types";
-import { Documents, History, Interventions, Overview, TabBar, Technical, modifyLabels, type Tab } from "./sheet";
+import { eurosTight, standingText } from "@/lib/gestion/standing-view";
+import { Documents, History, Interventions, Overview, PropertyFinances, TabBar, Technical, modifyLabels, type Tab } from "./sheet";
 
 /**
  * A building's page: the photograph, the name, four figures that say how
@@ -23,7 +24,7 @@ import { Documents, History, Interventions, Overview, TabBar, Technical, modifyL
  * same one the Biens cards use, so the building can never disagree with
  * its own lots. A lot opens as a sheet of its own; the tenancy lives there.
  */
-export const BUILDING_TABS: readonly Tab[] = ["apercu", "lots", "technique", "interventions", "documents", "historique"];
+export const BUILDING_TABS: readonly Tab[] = ["apercu", "lots", "finances", "technique", "interventions", "documents", "historique"];
 
 const KIND_LABEL: Record<string, (d: Dict) => string> = {
   dwelling: (d) => d.bien.lotKindApartment,
@@ -46,6 +47,10 @@ const COMPOSITION: Record<string, (d: Dict) => [string, string]> = {
 /** The lots as the grid shows them, computed here so the client only renders. */
 export function lotViews(card: PropertyCard, demo: DemoData, d: Dict, locale: Locale): LotCardView[] {
   const meta = rentStatusMeta(d);
+  const owedBadge = (standing: Parameters<typeof standingText>[0]) => {
+    const text = standingText(standing, d, locale);
+    return text.behind ? { label: text.badge, color: meta.late.color } : null;
+  };
   const lines = new Map(card.lots.map((l) => [l.unit.id, l]));
   return sortedUnits(card).map((unit) => {
     const line = lines.get(unit.id) ?? null;
@@ -66,19 +71,24 @@ export function lotViews(card: PropertyCard, demo: DemoData, d: Dict, locale: Lo
       tenant: line ? line.tenantNames.join(", ") : "",
       draftLabel: progress ? fmt(d.biens.draftProgress, { done: progress.done, total: progress.total }) : "",
       rentLabel: line && line.lease ? fmt(d.biens.perMonth, { amount: eurosWhole(line.monthlyCents, locale) }) : "",
-      status: line?.status ? { label: meta[line.status].label, color: meta[line.status].color } : null,
+      // A lot that is behind says how much, every month together: the month's status alone hides the months before it.
+      status: owedBadge(line?.standing ?? null) ?? (line?.status ? { label: meta[line.status].label, color: meta[line.status].color } : null),
       lettable: isLettable(unit),
     };
   });
 }
 
-function KpiTile({ icon, value, label, tone = "brand" }: { icon: React.ReactNode; value: string; label: string; tone?: "brand" | "bad" }) {
+function KpiTile({ icon, value, label, tone = "brand", className = "" }: { icon: React.ReactNode; value: string; label: string; tone?: "brand" | "bad"; className?: string }) {
   return (
-    <Card className="flex items-center gap-3 p-3.5">
-      <span className={"flex h-9 w-9 shrink-0 items-center justify-center rounded-xl " + (tone === "bad" ? "bg-red-100 text-red-700" : "bg-brand-50 text-brand-700")}>{icon}</span>
-      <div className="min-w-0">
-        <p className="truncate font-display text-lg font-bold tabular-nums leading-tight text-ink">{value}</p>
-        <p className="text-xs leading-snug text-ink-soft">{label}</p>
+    // A narrow tile (beside the photo on a small laptop, two abreast on a phone) puts its icon above the figure, so a
+    // long word ("Belegungsquote") or amount is never cut; from 11rem it sits beside it.
+    <Card className={`@container p-3.5 ${className}`}>
+      <div className="flex flex-col items-start gap-2 @min-[11rem]:flex-row @min-[11rem]:items-center @min-[11rem]:gap-3">
+        <span className={"flex h-9 w-9 shrink-0 items-center justify-center rounded-xl " + (tone === "bad" ? "bg-red-100 text-red-700" : "bg-brand-50 text-brand-700")}>{icon}</span>
+        <div className="min-w-0">
+          <p className="truncate font-display text-lg font-bold tabular-nums leading-tight text-ink">{value}</p>
+          <p className="text-xs leading-snug text-ink-soft">{label}</p>
+        </div>
       </div>
     </Card>
   );
@@ -114,19 +124,16 @@ export default function BuildingSheet({
   return (
     <div>
       <div className="mb-3">
-        <Link href="/app/biens" className="inline-flex items-center gap-0.5 text-sm font-semibold text-brand-700 hover:underline max-sm:min-h-10">
-          <Icon name="chevron-left" size={16} />
-          {d.biens.backToList}
-        </Link>
+        <BackLink href="/app/biens" label={d.biens.backToList} backLabel={d.common.back} />
       </div>
 
-      {/* On a phone: the facts first, one full-width Modifier, the figures, then the photograph as a wide strip when there is one. */}
+      {/* On a phone: the facts first, one full-width Modifier, the figures with what is owed leading, then the photograph as a wide strip when there is one (e2e/tests/property-phone.spec.ts). */}
       <div className="mb-5 grid grid-cols-1 gap-5 lg:grid-cols-[minmax(0,22rem)_1fr]">
-        <div className="relative aspect-[4/3] w-full overflow-hidden rounded-2xl max-sm:aspect-[16/9]" data-cover>
+        <div className={`relative aspect-[4/3] w-full overflow-hidden rounded-2xl max-sm:order-last max-sm:aspect-[16/9] ${p.photoUrl ? "" : "max-sm:hidden"}`} data-cover>
           <PropertyPhoto url={p.photoUrl} kind="building" alt={fmt(d.biens.photoAlt, { property: p.name })} rounded="rounded-2xl" />
           {p.photoUrl && <PhotoViewer url={p.photoUrl} title={p.name} label={d.bien.viewPhotos} closeLabel={d.common.close} />}
         </div>
-        <div className="min-w-0 max-sm:flex max-sm:flex-col">
+        <div className="@container min-w-0 max-sm:flex max-sm:flex-col">
           <Badge className="bg-brand-100 text-brand-800 max-sm:self-start">
             <Icon name="properties" size={12} />
             {d.bien.badgeBuilding}
@@ -143,7 +150,7 @@ export default function BuildingSheet({
           </p>
           {summary && <p className="mt-2 text-sm leading-relaxed text-ink-soft max-sm:order-4">{summary}</p>}
 
-          <div className="mt-4 grid grid-cols-2 gap-3 max-sm:order-6 xl:grid-cols-4">
+          <div className="mt-4 grid grid-cols-2 gap-3 max-sm:order-6 @3xl:grid-cols-4">
             <KpiTile
               icon={<Icon name="properties" size={18} />}
               value={plural(locale, stats.lots, d.biens.lotOne, d.biens.lotMany)}
@@ -151,12 +158,18 @@ export default function BuildingSheet({
             />
             <KpiTile icon={<Icon name="team" size={18} />} value={rate} label={d.bien.kpiOccupancyRate} />
             <KpiTile icon={<Icon name="euro" size={18} />} value={eurosWhole(stats.monthlyCents, locale)} label={d.bien.kpiMonthlyRent} />
-            <KpiTile
-              icon={<Icon name="alert" size={18} />}
-              value={String(stats.late)}
-              label={plural(locale, stats.late, d.bien.kpiLateOne, d.bien.kpiLateMany)}
-              tone={stats.late > 0 ? "bad" : "brand"}
-            />
+            {/* What is unpaid past its due date across the lots, every month together: the count of this month's late rents said nothing of the amount. */}
+            {card.owed.overdueCents > 0 ? (
+              <KpiTile
+                icon={<Icon name="alert" size={18} />}
+                value={eurosTight(card.owed.overdueCents, locale)}
+                label={plural(locale, card.owed.tenanciesBehind, d.bien.kpiOwedOne, d.bien.kpiOwedMany)}
+                tone="bad"
+                className="max-sm:order-first"
+              />
+            ) : (
+              <KpiTile icon={<Icon name="alert" size={18} />} value={String(stats.late)} label={plural(locale, stats.late, d.bien.kpiLateOne, d.bien.kpiLateMany)} tone={stats.late > 0 ? "bad" : "brand"} className="max-sm:order-first" />
+            )}
           </div>
         </div>
       </div>
@@ -220,9 +233,10 @@ export default function BuildingSheet({
           }
         />
       )}
+      {tab === "finances" && <PropertyFinances card={card} demo={demo} d={d} locale={locale} real={real} />}
       {tab === "technique" && <Technical card={card} demo={demo} d={d} locale={locale} />}
-      {tab === "interventions" && <Interventions card={card} demo={demo} d={d} locale={locale} />}
-      {tab === "documents" && <Documents card={card} demo={demo} d={d} locale={locale} />}
+      {tab === "interventions" && <Interventions card={card} demo={demo} d={d} locale={locale} real={real} />}
+      {tab === "documents" && <Documents card={card} demo={demo} d={d} locale={locale} real={real} />}
       {tab === "historique" && <History card={card} demo={demo} d={d} locale={locale} />}
     </div>
   );

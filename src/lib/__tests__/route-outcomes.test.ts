@@ -64,8 +64,8 @@ beforeEach(() => {
   permissions = new Set(["gestion.properties.edit", "gestion.tenants.edit", "gestion.leases.edit", "gestion.finance.edit", "gestion.settings.edit"]);
   answers = {};
   calls = [];
-  vi.mocked(getSession).mockResolvedValue({ userId: "user-1", email: "anne@example.lu", accessToken: "token" });
-  vi.mocked(getIdentity).mockResolvedValue({ userId: "user-1", email: "anne@example.lu", displayName: "Anne", workspaces: [ORG], active: ORG });
+  vi.mocked(getSession).mockResolvedValue({ userId: "user-1", email: "anne@example.lu", contact: "anne@example.lu", accessToken: "token" });
+  vi.mocked(getIdentity).mockResolvedValue({ userId: "user-1", email: "anne@example.lu", contact: "anne@example.lu", displayName: "Anne", workspaces: [ORG], active: ORG });
   vi.mocked(authedClient).mockReturnValue({ schema: () => gestion() } as never);
 });
 

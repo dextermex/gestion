@@ -4,6 +4,7 @@ import { useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { Button } from "@/components/pro/ui";
+import { buttonClass } from "@/components/pro/button-class";
 import { useApiProblems } from "@/components/gestion/ApiErrors";
 import { signInHref } from "@/lib/api-errors";
 
@@ -102,7 +103,7 @@ export default function DraftDossierActions({
         {!obsolete && (
           <Link
             href={`/app/biens/locataire?bail=${encodeURIComponent(leaseId)}`}
-            className="tactile inline-flex min-h-9 items-center rounded-xl bg-brand-600 px-3.5 py-1.5 text-sm font-semibold text-white transition hover:bg-brand-700"
+            className={buttonClass("primary", "sm", "tactile pointer-coarse:min-h-11")}
           >
             {labels.resume}
           </Link>

@@ -23,7 +23,7 @@ let token = "";
 const MANAGER_SEEDS = [
   "/app", "/app/biens", "/app/biens/nouveau", "/app/baux", "/app/loyers", "/app/finance", "/app/banque", "/app/charges", "/app/rapports",
   "/app/fiscalite", "/app/emprunts", "/app/acquisitions", "/app/financement/simulateur", "/app/interventions", "/app/workflows", "/app/messages",
-  "/app/messages?onglet=demandes", "/app/contacts", "/app/documents", "/app/contrats", "/app/edl", "/app/garanties", "/app/indexation",
+  "/app/contacts", "/app/documents", "/app/contrats", "/app/edl", "/app/garanties", "/app/indexation",
   "/app/assurances", "/app/compteurs", "/app/calculateurs", "/app/conformite", "/app/aml", "/app/reglages", "/app/utilisateurs",
   "/app/integrations", "/app/abonnement", "/app/compte",
 ];

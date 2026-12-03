@@ -19,7 +19,7 @@ export interface FilterLabels {
   groups: Array<{ value: string; label: string }>;
 }
 
-export default function DocumentFilters({ group, q, purge, labels, shelf = true }: { group: string; q: string; purge: boolean; labels: FilterLabels; /** The shelf as a select; off where the page shows the shelves as folders. */ shelf?: boolean }) {
+export default function DocumentFilters({ group, q, purge, labels, shelf = true, property = "" }: { group: string; q: string; purge: boolean; labels: FilterLabels; /** The shelf as a select; off where the page shows the shelves as folders. */ shelf?: boolean; /** The property the register is narrowed to: kept by every search and reset. */ property?: string }) {
   const router = useRouter();
   const [text, setText] = useState(q);
 
@@ -30,6 +30,7 @@ export default function DocumentFilters({ group, q, purge, labels, shelf = true 
     if (shelf) params.set("groupe", shelf);
     if (words) params.set("q", words);
     if (purge) params.set("vue", "purge");
+    if (property) params.set("bien", property);
     const qs = params.toString();
     router.push(`/app/documents${qs ? `?${qs}` : ""}`);
   };
@@ -57,11 +58,11 @@ export default function DocumentFilters({ group, q, purge, labels, shelf = true 
           autoCapitalize="none"
           autoCorrect="off"
           spellCheck={false}
-          className="ui-field crm-filter w-full rounded-full border border-sand-300 bg-white py-2 pl-10 pr-4 text-sm text-ink placeholder:text-ink-soft max-sm:min-h-11 max-sm:text-base focus:outline-none"
+          className="ui-field crm-filter crm-filter-control w-full text-ink placeholder:text-ink-soft focus:outline-none"
         />
       </div>
       {shelf && (
-        <Select value={group} onChange={(e) => go({ group: e.target.value })} aria-label={labels.group} className="crm-filter crm-filters-select">
+        <Select value={group} onChange={(e) => go({ group: e.target.value })} aria-label={labels.group} className="crm-filter crm-filters-select crm-filter-control">
           <option value="">{labels.all}</option>
           {labels.groups.map((g) => (
             <option key={g.value} value={g.value}>
@@ -75,7 +76,7 @@ export default function DocumentFilters({ group, q, purge, labels, shelf = true 
           type="button"
           onClick={() => {
             setText("");
-            router.push("/app/documents");
+            router.push(property ? `/app/documents?bien=${encodeURIComponent(property)}` : "/app/documents");
           }}
           className="inline-flex min-h-10 items-center text-sm font-semibold text-brand-700 hover:underline"
         >

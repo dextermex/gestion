@@ -9,7 +9,7 @@ import { isPdfName } from "@/lib/portal/pieces";
 export default function PieceThumb({ name, url }: { name: string; url: string | null }) {
   if (!url) {
     return (
-      <p className="truncate p-2 text-[11px] text-ink-soft" title={name}>
+      <p className="truncate p-2 text-xs text-ink-soft" title={name}>
         {name}
       </p>
     );
@@ -18,7 +18,7 @@ export default function PieceThumb({ name, url }: { name: string; url: string | 
     return (
       <a href={url} target="_blank" rel="noreferrer" title={name} data-piece="pdf" className="flex aspect-square w-full flex-col items-center justify-center gap-1.5 p-2 text-center text-brand-700 transition hover:bg-sand-100 focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-brand-600">
         <Icon name="documents" size={24} className="shrink-0" />
-        <span className="line-clamp-2 w-full break-all text-[11px] font-semibold leading-tight text-ink">{name}</span>
+        <span className="line-clamp-2 w-full break-all text-xs font-semibold leading-tight text-ink">{name}</span>
       </a>
     );
   }

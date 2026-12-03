@@ -148,8 +148,10 @@ body {
 
 .font-display {
   font-family: var(--font-display);
-  /* Avoid single-word orphans on multi-line display headings */
-  text-wrap: balance;
+  /* Avoid single-word orphans on multi-line display headings. The style only:
+     the shorthand (text-wrap) would also reset the wrap mode, and a title meant
+     to stay on one line (`truncate`, `whitespace-nowrap`) would wrap instead. */
+  text-wrap-style: balance;
 }
 
 /* Consistent, on-brand keyboard focus for anything focusable that doesn't
@@ -539,6 +541,7 @@ summary {
 .crm-nav-children[hidden] { display: none; }
 .crm-nav-child { display: flex; align-items: center; gap: 0.5rem; min-height: 2.4rem; margin-top: 0.125rem; padding: 0.5rem 0.65rem; border-radius: 0.7rem; color: var(--color-ink-soft); font-size: 0.8125rem; line-height: 1.4; transition: background 150ms, color 150ms; }
 .crm-nav-child[aria-current="page"] { color: var(--color-brand-800); background: var(--color-brand-100); font-weight: 650; }
+.crm-nav-section { padding: 0.95rem 0.75rem 0.3rem; font-size: 0.75rem; font-weight: 650; letter-spacing: 0.07em; text-transform: uppercase; color: var(--color-ink-soft); user-select: none; }
 .crm-nav-count { display: inline-flex; flex-shrink: 0; align-items: center; justify-content: center; min-width: 1.3rem; height: 1.3rem; padding: 0 0.375rem; border-radius: 0.4rem; background: var(--color-accent-50); color: var(--color-accent-800); font-size: 0.6875rem; font-weight: 650; font-variant-numeric: tabular-nums; }
 .crm-sidebar-footer { margin: 0 0.75rem; padding-left: 0; padding-right: 0; }
 .crm-sidebar-footer > div:last-child { padding-top: 0.5rem; }
@@ -689,6 +692,7 @@ summary {
   .crm-nav-parent { min-height: 2.5rem; padding-block: 0.5rem; }
   .crm-nav-child { min-height: 2.125rem; padding-block: 0.375rem; }
   .crm-nav-children { margin-bottom: 0.25rem; }
+  .crm-nav-section { padding-top: 0.8rem; }
 }
 /* Let dense records scroll within their table instead of breaking dates and
    currency into unreadable columns at laptop widths. */
@@ -1432,6 +1436,8 @@ summary {
      12px; notes, timestamps and legal bases at 13px. */
   .crm-main :is(.text-\[9px\], .text-\[10px\], .text-\[11px\]) { font-size: .75rem; }
   .crm-main .text-\[11px\]:not(.uppercase), .crm-main .text-xs { font-size: .8125rem; line-height: 1.5; }
+  /* Eyebrows (uppercase captions) stay at 12px: the laptop's labels are 12px since every 10-11px label went to text-xs. */
+  .crm-main .text-xs.uppercase { font-size: .75rem; }
   .crm-main .ui-badge { font-size: .75rem; }
   .crm-main .table-scroll th { font-size: .75rem; }
 
@@ -1455,3 +1461,33 @@ summary {
 /* A property without a photograph (PropertyPhoto.tsx): the glass house on the sky ground, never an empty grey frame. */
 .property-cover { background: linear-gradient(160deg, #fafdff 0%, #e1f0ff 60%, #cfe5f8 100%); }
 .property-cover .property-cover-art { width: min(62%, 15rem); height: auto; margin-bottom: -4%; }
+
+/* ── Filters: one shape for every control that narrows a list ──────────────
+   A property, a month, a shelf, a search: the pill of the chips beside it,
+   44px, a hairline on white, never a 56px form field; 16px text wherever a
+   phone could zoom into it. Shared by QuerySelect, the register's and the
+   bank's filters, Loyers' list and the lots' search. */
+.crm-shell .crm-filter-control,
+.crm-shell .ui-field.crm-filter-control {
+  min-height: 2.75rem;
+  padding-top: .5rem;
+  padding-bottom: .5rem;
+  border: 1px solid var(--color-sand-200);
+  border-radius: 999px;
+  background: rgb(255 255 255 / .85);
+  font-size: .9375rem;
+  line-height: 1.3;
+}
+.crm-shell select.crm-filter-control { padding-left: 1rem; padding-right: 2.25rem; font-weight: 600; }
+.crm-shell input.crm-filter-control { padding-left: 2.75rem; padding-right: 1rem; }
+.crm-shell .crm-filter-control:focus,
+.crm-shell .crm-filter-control:focus-visible { border-color: var(--color-brand-600); box-shadow: 0 0 0 3px rgb(31 124 142 / .15); outline: none; }
+@media (max-width: 40rem), (pointer: coarse) {
+  .crm-shell .crm-filter-control, .crm-shell .ui-field.crm-filter-control { font-size: 1rem; }
+}
+
+/* ── Headings: one family and one weight per level in the manager's space ──
+   Every page title and section heading on the system/Inter stack (the
+   wordmark keeps Bricolage), whether or not it carries `.font-display`. */
+.crm-shell h1, .crm-shell h2, .crm-shell h3, body:has(.crm-shell) .ui-modal h2 { font-family: var(--font-display); }
+.crm-shell h2, body:has(.crm-shell) .ui-modal h2 { font-weight: 600; }

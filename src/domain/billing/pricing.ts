@@ -12,7 +12,12 @@
  *    When rents fall in several bands, the dearest lots fill the first
  *    brackets, so a reduction always lands on the cheaper lots. Adding a lot
  *    never raises the price of the others.
- *  - Charged by the quarter, or by the year at ten months (two months off).
+ *  - Charged by the month, or by the year at ten months (two months off):
+ *    the two rhythms every screen offers (the owner's direction of
+ *    3 December 2026, the iPhone app's since October). A month is the
+ *    grid's own monthly figure, charged every month: no new price. The
+ *    quarter, the first launch's other rhythm, stays valid for a
+ *    subscription that has it and is no longer offered.
  *    Every screen leads with the price per month.
  *  - Each renewal year lowers the price: 5 % off in the second year of a
  *    subscription, 10 % from the third.
@@ -37,13 +42,16 @@ export const PRICES_INCLUDE_VAT = true;
 /** The most lots the published terms take; beyond, the price is built with the team. */
 export const MAX_LOTS = 50;
 
-export const RHYTHMS = ["quarter", "year"] as const;
+export const RHYTHMS = ["month", "quarter", "year"] as const;
 export type Rhythm = (typeof RHYTHMS)[number];
-export const DEFAULT_RHYTHM: Rhythm = "quarter";
+/** The rhythms a new choice is offered in, the shorter first: by the month or by the year. */
+export const OFFERED_RHYTHMS: readonly Rhythm[] = ["month", "year"];
+/** The rhythm a screen opens on before anything was chosen: the year, the one that costs least. */
+export const DEFAULT_RHYTHM: Rhythm = "year";
 /** Months one charge covers. */
-export const RHYTHM_MONTHS: Record<Rhythm, number> = { quarter: 3, year: 12 };
+export const RHYTHM_MONTHS: Record<Rhythm, number> = { month: 1, quarter: 3, year: 12 };
 /** Months one charge costs: a year costs ten. */
-export const PAID_MONTHS: Record<Rhythm, number> = { quarter: 3, year: 10 };
+export const PAID_MONTHS: Record<Rhythm, number> = { month: 1, quarter: 3, year: 10 };
 
 export interface RentBand {
   /** Monthly rent excluding charges, exclusive upper bound; null for the last band. */
@@ -146,7 +154,7 @@ export interface Quote {
   fullMonthly: Cents;
   /** The same as shownMonthly, per lot billed (an average). */
   shownPerLot: Cents;
-  /** What the yearly rhythm saves over a year against four quarters: two months. */
+  /** What the yearly rhythm saves over a year against twelve months (or four quarters): two months. */
   yearlySaving: Cents;
   /** Whether the published terms take the portfolio (MAX_LOTS at most). */
   fits: boolean;

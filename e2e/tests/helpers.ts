@@ -97,6 +97,9 @@ export async function quietTour(page: Page): Promise<void> {
 
 export async function signIn(page: Page, email: string, next = "/app"): Promise<void> {
   await quietTour(page);
+  // The door opens the space of whoever is signed in already (it used to name the account and wait): the account this
+  // browser still holds is left first, which is what signing out does to this browser.
+  await page.context().clearCookies({ name: /^morada_auth(\.\d+)?$/ });
   await page.goto(`/connexion?next=${encodeURIComponent(next)}`);
   speakAsThePage(page);
   await leaveSignedInAccountIfAny(page);
@@ -107,7 +110,7 @@ export async function signIn(page: Page, email: string, next = "/app"): Promise<
   await page.waitForURL((url) => url.pathname.startsWith(next.split("?")[0]), { timeout: 60_000 });
 }
 
-/** The door shows a signed-in account as a choice: take the other one. */
+/** Where the door still names a signed-in account (a session the server did not read, a mail link's arrival): take the other one. */
 export async function leaveSignedInAccountIfAny(page: Page): Promise<void> {
   const other = page.getByRole("button", { name: "Utiliser un autre compte" });
   if (await other.isVisible().catch(() => false)) {

@@ -44,7 +44,8 @@ export type MeterKind = "electricity" | "gas" | "water_cold" | "water_hot" | "he
 
 const RENT_COLORS: Record<RentStatus, string> = {
   paid: "bg-emerald-100 text-emerald-800",
-  partial: "bg-amber-100 text-amber-800",
+  // Orange, not amber: part-paid reads apart from "late" (red) and from what is not yet due.
+  partial: "bg-orange-100 text-orange-800",
   pending: "bg-sky-100 text-sky-800",
   upcoming: "bg-sand-100 text-ink-soft",
   late: "bg-red-100 text-red-700",

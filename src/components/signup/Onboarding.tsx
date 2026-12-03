@@ -1,16 +1,17 @@
 "use client";
 
 import Image from "next/image";
-import { useEffect, useRef } from "react";
+import { useEffect, useRef, useState } from "react";
 import { fmt, plural, type Locale } from "@/lib/i18n/config";
 import type { SignupCopy } from "@/lib/i18n/signup";
-import { RENT_BANDS, TRIAL_DAYS, type Rhythm } from "@/domain/billing/pricing";
+import { MAX_LOTS, RENT_BANDS, TRIAL_DAYS } from "@/domain/billing/pricing";
 import { price } from "@/lib/billing/format";
-import { unitsFromAnswer, WINBACK_PCT, type Offer, type UnitsAnswer } from "@/lib/signup/offer";
+import { clampUnits, WINBACK_PCT, type Offer } from "@/lib/signup/offer";
 import { EMOJI, optionsOf, type Challenge, type QuizAnswers, type QuizStep } from "@/lib/signup/quiz";
 import { HORIZONS, WATCHES, WIDGETS, type Horizon, type Watch, type Widget } from "@/lib/signup/dashboard";
-import { REMINDER_DAY, priceLine, winbackLine } from "@/lib/signup/flow";
+import { REMINDER_DAY, priceLine, winbackLine, type OfferDraft } from "@/lib/signup/flow";
 import { averageStars, type Testimonial } from "@/lib/signup/reviews";
+import SegmentedSwitch from "./SegmentedSwitch";
 
 /**
  * The screens of the sign-up after the account, the iPhone app's
@@ -199,20 +200,29 @@ export function TrialRows({ c }: { c: SignupCopy }) {
   </li>)}</ol>;
 }
 
-/** "Essayez 30 jours gratuitement, puis 420 € par an (35 € par mois)", or the price alone when the free days were used. */
-export function priceSentence(c: SignupCopy, locale: Locale, offer: Offer, trial: boolean): { lead: string; amount: string; tail: string } {
+/** "par an", "par mois" or "par trimestre": the period one charge covers. */
+export const periodLabel = (c: SignupCopy, billing: Offer["billing"]) =>
+  billing === "year" ? c.onboarding.offer.periodYear : billing === "month" ? c.onboarding.offer.periodMonth : c.onboarding.offer.periodQuarter;
+
+/**
+ * "Essayez 30 jours gratuitement, puis 420 € par an (35 € par mois)", or the price alone when the free days were
+ * used. By the month the charge is the month, so nothing follows it. `letRents` are the rents of the lots the
+ * workspace already lets: they are priced first, each at its own rent.
+ */
+export function priceSentence(c: SignupCopy, locale: Locale, offer: Offer, trial: boolean, letRents: readonly number[] = []): { lead: string; amount: string; tail: string } {
   const k = c.onboarding.offer;
-  const { perPeriod, monthly } = priceLine(offer);
+  const { perPeriod, monthly } = priceLine(offer, letRents);
   return {
     lead: trial ? fmt(k.tryThen, { days: TRIAL_DAYS }) : "",
-    amount: `${price(perPeriod, locale)} ${offer.billing === "year" ? k.periodYear : k.periodQuarter}`,
-    tail: fmt(k.monthlyEq, { amount: price(monthly, locale) }),
+    amount: `${price(perPeriod, locale)} ${periodLabel(c, offer.billing)}`,
+    tail: offer.billing === "month" ? "" : fmt(k.monthlyEq, { amount: price(monthly, locale) }),
   };
 }
 
-export function PriceLine({ c, locale, offer, trial }: { c: SignupCopy; locale: Locale; offer: Offer; trial: boolean }) {
-  const line = priceSentence(c, locale, offer, trial);
-  return <p className="signup-price-line" data-price-line>{line.lead && <>{line.lead} </>}<strong>{line.amount}</strong> {line.tail}</p>;
+/** The price, said again to a screen reader each time a choice changes it. */
+export function PriceLine({ c, locale, offer, trial, letRents }: { c: SignupCopy; locale: Locale; offer: Offer; trial: boolean; letRents?: readonly number[] }) {
+  const line = priceSentence(c, locale, offer, trial, letRents);
+  return <p className="signup-price-line" data-price-line aria-live="polite">{line.lead && <>{line.lead} </>}<strong>{line.amount}</strong>{line.tail && <> {line.tail}</>}</p>;
 }
 
 /** "Tarif pour 3 lots · Comprendre mon tarif": the lots quoted and the way into the panel. */
@@ -221,50 +231,114 @@ export function UnderstandLink({ c, locale, units, open, onOpen }: { c: SignupCo
   return <p className="signup-understand">{fmt(k.priceFor, { units: plural(locale, units, k.lots.one, k.lots.many) })} · <button type="button" className="signup-inline-button" aria-haspopup="dialog" aria-expanded={open} onClick={onOpen}>{k.understand}</button></p>;
 }
 
-const ADJUST_UNITS: Exclude<UnitsAnswer, "0">[] = ["1", "2-5", "6-10", "11-20", "21-50"];
+/**
+ * The lots counted, to the unit: one fewer, one more, or typed. Never under
+ * the lots the workspace already lets (those are billed whatever is typed),
+ * never over the published terms.
+ */
+export function LotsField({ c, id, value, least, onChange, disabled = false }: { c: SignupCopy; id: string; value: number; least: number; onChange: (lots: number) => void; disabled?: boolean }) {
+  const k = c.onboarding.offer;
+  // What is being typed, until the field is left: "1" on the way to "12" is not an answer yet.
+  const [typed, setTyped] = useState<string | null>(null);
+  const step = (by: number) => { setTyped(null); onChange(clampUnits(value + by, least)); };
+  return <div className="signup-field signup-lots">
+    <input id={id} name={id} type="text" inputMode="numeric" pattern="[0-9]*" autoComplete="off" maxLength={2} disabled={disabled}
+      role="spinbutton" aria-valuemin={least} aria-valuemax={MAX_LOTS} aria-valuenow={value}
+      value={typed ?? String(value)}
+      onChange={(event) => {
+        const digits = event.target.value.replace(/\D/g, "").slice(0, 2);
+        setTyped(digits);
+        const n = Number.parseInt(digits, 10);
+        if (Number.isFinite(n) && n >= least && n <= MAX_LOTS) onChange(n);
+      }}
+      onBlur={() => {
+        if (typed === null) return;
+        const n = Number.parseInt(typed, 10);
+        if (Number.isFinite(n)) onChange(clampUnits(n, least));
+        setTyped(null);
+      }}
+      onKeyDown={(event) => {
+        if (event.key === "ArrowUp") { event.preventDefault(); step(1); }
+        if (event.key === "ArrowDown") { event.preventDefault(); step(-1); }
+      }} />
+    <label htmlFor={id}>{k.adjustLots}</label>
+    <div className="signup-lots-steps">
+      <button type="button" aria-label={k.lotsFewer} disabled={disabled || value <= least} onClick={() => step(-1)} data-lots="fewer">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" aria-hidden="true"><path d="M6 12h12" /></svg>
+      </button>
+      <button type="button" aria-label={k.lotsMore} disabled={disabled || value >= MAX_LOTS} onClick={() => step(1)} data-lots="more">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" aria-hidden="true"><path d="M12 6v12M6 12h12" /></svg>
+      </button>
+    </div>
+  </div>;
+}
+
+/** The average rent of the lots counted beyond those already let: the system's own list, "Choisir" until one is picked. */
+export function RentField({ c, id, band, onChange, disabled = false }: { c: SignupCopy; id: string; band: number | null; onChange: (band: number) => void; disabled?: boolean }) {
+  const k = c.onboarding.offer;
+  return <div className="signup-field signup-select">
+    <select id={id} name={id} value={band === null ? "" : String(band)} disabled={disabled} aria-invalid={band === null || undefined}
+      onChange={(event) => { if (event.target.value !== "") onChange(Number(event.target.value)); }}>
+      {band === null && <option value="" disabled>{k.rentChoose}</option>}
+      {c.onboarding.quiz.rent.options.map((label, b) => <option key={label} value={b}>{label}</option>)}
+    </select>
+    <label htmlFor={id}>{k.adjustRent}</label>
+  </div>;
+}
 
 /**
- * "Comprendre mon tarif": how the price is made and the answers it comes
- * from, each a choice that changes the price at once (the lots bracket, the
- * rent band and, on the offer, yearly or quarterly with "2 mois offerts" on
- * the year). A native dialog, opened on the open transition only.
+ * What the price is made of, each a choice that changes it at once: by the
+ * month or by the year (on the offer), the lots to the unit, and the average
+ * rent of the lots counted beyond those the workspace already lets. The
+ * rent is not asked when every lot counted is let already: those are priced
+ * at their own rents.
  */
-export function PricePanel({ c, locale, open, onClose, units, band, billing, onUnits, onBand, onBilling, result, resultLabel }: {
+export function OfferControls({ c, locale, idPrefix, draft, letCount, billing, onBilling, onLots, onBand, disabled = false }: {
+  c: SignupCopy; locale: Locale; idPrefix: string; draft: OfferDraft; letCount: number;
+  billing?: "month" | "year"; onBilling?: (billing: "month" | "year") => void;
+  onLots: (lots: number) => void; onBand: (band: number) => void; disabled?: boolean;
+}) {
+  const k = c.onboarding.offer;
+  return <div className="signup-offer-controls" data-offer-controls={idPrefix}>
+    {billing && onBilling && <SegmentedSwitch name={`${idPrefix}-billing`} label={k.rhythm} value={billing} onChange={onBilling} disabled={disabled}
+      options={[{ value: "month", label: k.plans.month }, { value: "year", label: k.plans.year, note: k.twoMonths }]} />}
+    <LotsField c={c} id={`${idPrefix}-lots`} value={draft.offer.units} least={draft.least} onChange={onLots} disabled={disabled} />
+    {draft.usesBand && <RentField c={c} id={`${idPrefix}-rent`} band={draft.band} onChange={onBand} disabled={disabled} />}
+    {letCount > 0 && <p className="signup-offer-note" data-let-lots>{plural(locale, letCount, k.letLots.one, k.letLots.many)}</p>}
+  </div>;
+}
+
+/**
+ * "Comprendre mon tarif": how the price is made (a price per lot by its
+ * rent, less from the sixth lot), the same lots and rent choices as the
+ * screen, and that the subscription then follows the lots really let. A
+ * native dialog, opened on the open transition only.
+ */
+export function PricePanel({ c, locale, open, onClose, draft, letCount, onLots, onBand, result, resultLabel }: {
   c: SignupCopy; locale: Locale; open: boolean; onClose: () => void;
-  units: number; band: number; billing?: Rhythm;
-  onUnits: (answer: UnitsAnswer) => void; onBand: (band: number) => void; onBilling?: (billing: Rhythm) => void;
+  draft: OfferDraft; letCount: number; onLots: (lots: number) => void; onBand: (band: number) => void;
+  /** The price as the screen shows it; empty while it cannot be worked out. */
   result: string; resultLabel: string;
 }) {
   const k = c.onboarding.offer;
   const dialog = useRef<HTMLDialogElement>(null);
+  const heading = useRef<HTMLHeadingElement>(null);
   useEffect(() => {
-    if (open && !dialog.current?.open) dialog.current?.showModal();
+    if (open && !dialog.current?.open) {
+      dialog.current?.showModal();
+      // The title takes the focus, not the first field: opening an explanation must not raise a phone's keyboard.
+      heading.current?.focus();
+    }
     if (!open && dialog.current?.open) dialog.current.close();
   }, [open]);
   return <dialog ref={dialog} className="signup-confirm-dialog signup-price-panel" aria-labelledby="price-panel-title" onCancel={(event) => { event.preventDefault(); onClose(); }}
     onClick={(event) => { if (event.target === dialog.current) onClose(); }}>
-    <h2 id="price-panel-title" className="font-display font-bold">{k.scalesTitle}</h2>
-    <p className="signup-panel-rule">{fmt(k.perUnitLine, { perUnit: price(RENT_BANDS[Math.min(band, RENT_BANDS.length - 1)].perLot, locale) })}</p>
-    <fieldset className="signup-panel-group">
-      <legend>{k.adjustLots}</legend>
-      <div className="signup-chips">{ADJUST_UNITS.map((a) => <label key={a} className="signup-chip" data-on={unitsFromAnswer(a) === units}>
-        <input type="radio" name="panel-units" checked={unitsFromAnswer(a) === units} onChange={() => onUnits(a)} />{c.onboarding.quiz.units.options[a]}
-      </label>)}</div>
-    </fieldset>
-    <fieldset className="signup-panel-group">
-      <legend>{k.adjustRent}</legend>
-      <div className="signup-chips">{c.onboarding.quiz.rent.options.map((label, b) => <label key={label} className="signup-chip" data-on={b === band}>
-        <input type="radio" name="panel-band" checked={b === band} onChange={() => onBand(b)} />{label}
-      </label>)}</div>
-    </fieldset>
-    {billing && onBilling && <fieldset className="signup-panel-group">
-      <legend>{k.rhythm}</legend>
-      <div className="signup-chips">{(["year", "quarter"] as const).map((r) => <label key={r} className="signup-chip" data-on={r === billing} data-rhythm={r}>
-        <input type="radio" name="panel-billing" checked={r === billing} onChange={() => onBilling(r)} />{r === "year" ? `${k.plans.year} · ${k.twoMonths}` : k.plans.quarter}
-      </label>)}</div>
-    </fieldset>}
+    <h2 id="price-panel-title" ref={heading} tabIndex={-1} className="font-display font-bold">{k.scalesTitle}</h2>
+    {draft.band !== null && <p className="signup-panel-rule">{fmt(k.perUnitLine, { perUnit: price(RENT_BANDS[Math.min(draft.band, RENT_BANDS.length - 1)].perLot, locale) })}</p>}
+    <OfferControls c={c} locale={locale} idPrefix="panel" draft={draft} letCount={letCount} onLots={onLots} onBand={onBand} />
+    <p className="signup-panel-rule">{k.follows}</p>
     <div className="signup-panel-foot">
-      <div><small>{resultLabel}</small><strong data-panel-result>{result}</strong></div>
+      <div><small>{resultLabel}</small><strong data-panel-result>{result || k.rentNeeded}</strong></div>
       <button type="button" className="signup-panel-done" onClick={onClose}>{k.done}</button>
     </div>
     <p className="signup-panel-note">{k.launchNote}</p>
@@ -272,9 +346,9 @@ export function PricePanel({ c, locale, open, onClose, units, band, billing, onU
 }
 
 /** The one-time offer's card: the yearly plan with a quarter off its first year, the full price struck through. */
-export function WinbackCard({ c, locale, offer, trial }: { c: SignupCopy; locale: Locale; offer: Offer; trial: boolean }) {
+export function WinbackCard({ c, locale, offer, trial, letRents }: { c: SignupCopy; locale: Locale; offer: Offer; trial: boolean; letRents?: readonly number[] }) {
   const k = c.onboarding.winback;
-  const line = winbackLine(offer);
+  const line = winbackLine(offer, letRents);
   return <div className="signup-winback-card">
     <div className="signup-winback-head"><span>{k.plan}</span>{trial && <span className="signup-zero">{c.onboarding.offer.noPayment}</span>}</div>
     <p className="signup-winback-price"><strong>{price(line.monthly, locale)}</strong><span>{k.perMonth}</span><s>{price(line.fullMonthly, locale)}</s></p>

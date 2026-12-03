@@ -1,5 +1,6 @@
 import { devices, expect, test, type Page } from "@playwright/test";
 import { createHouse, inviteTenant, letLot, mail, signIn, signOutFromShell, signOutFromTenantSpace, signUp, createAccountFromInvitation } from "./helpers";
+import { swipeBack } from "./phone";
 
 /**
  * Messages on a phone. The desk's inbox behaves like a messaging app
@@ -136,10 +137,10 @@ test.describe("on the phone", () => {
     await rows(page).filter({ hasText: tenant.last }).click();
     const name = `${tenant.first} ${tenant.last}`;
     await expect(chatHeading(page, name)).toBeVisible();
-    // The list, the title and the tabs have stepped aside.
+    // The list, the title and the line about requests have stepped aside.
     await expect(rows(page).first()).toBeHidden();
     await expect(page.getByRole("heading", { level: 1, name: "Messages" })).toBeHidden();
-    await expect(page.getByRole("tab", { name: /Demandes/ })).toBeHidden();
+    await expect(page.locator("[data-requests-home]")).toBeHidden();
     await expect(page.locator("#messages-body").getByText(firstWord)).toBeVisible();
     const card = page.locator(`[data-request="${requestId}"]`);
     await expect(card).toContainText(requestTitle);
@@ -195,38 +196,43 @@ test.describe("on the phone", () => {
     await expect(rows(page).nth(1)).toContainText(second.last);
   });
 
-  test("Demandes on the phone: the list first, a tap opens the conversation at the request, back returns to Demandes", async ({ page }) => {
+  test("Demandes on the phone: at home in Interventions, a tap opens the request, its status changes there, its conversation a link away", async ({ page }) => {
     await signIn(page, owner.email);
+    // The tracking view's old address leads to the requests' home.
     await page.goto("/app/messages?onglet=demandes");
-    // A list of requests, not a table, and no conversation until one is tapped.
-    await expect(page.getByRole("table")).toBeHidden();
-    await expect(page.locator("#messages-body")).toHaveCount(0);
-    const row = page.locator("#messages-panel-requests li > button").filter({ hasText: requestTitle });
+    await expect(page).toHaveURL(/\/app\/interventions/);
+    const desk = page.locator("[data-requests-desk]");
+    // A list of requests a thumb can hit, not a table.
+    await expect(desk.getByRole("table")).toBeHidden();
+    const row = desk.locator("li > button").filter({ hasText: requestTitle });
     await expect(row).toBeVisible();
     await expect(row).toContainText(`${tenant.first} ${tenant.last}`);
     await expect(row).toContainText("À traiter");
+    // A tap opens the request as a sheet; the status changes from there.
     await row.click();
-    await expect(page).toHaveURL(new RegExp(`demande=${requestId}`));
+    const sheet = page.locator(`[data-request-sheet="${requestId}"]`);
+    await expect(sheet).toBeVisible();
+    const patched = page.waitForResponse((r) => r.url().includes(`/api/demandes/${requestId}`) && r.request().method() === "PATCH");
+    await sheet.locator("#request-status").selectOption("in_progress");
+    expect((await patched).ok(), "the status change is accepted").toBe(true);
+    // Its conversation, a link away, with the request's card where the tenant sent it.
+    await sheet.locator("[data-request-thread]").click();
+    await expect(page).toHaveURL(new RegExp(`/app/messages\\?demande=${requestId}`));
     const name = `${tenant.first} ${tenant.last}`;
     await expect(chatHeading(page, name)).toBeVisible();
     const card = page.locator(`[data-request="${requestId}"]`);
-    await expect(card).toBeVisible();
+    await expect(card).toContainText("En cours");
     await expectChatFillsScreen(page, name);
-    // "Voir la demande" opens the details as a sheet; the status changes from there.
+    // "Voir la demande" opens the same details from the conversation.
     await card.getByRole("button", { name: "Voir la demande" }).click();
     const dialog = page.getByRole("dialog");
-    await expect(dialog).toBeVisible();
-    const patched = page.waitForResponse((r) => r.url().includes(`/api/demandes/${requestId}`) && r.request().method() === "PATCH");
-    await dialog.locator("#request-status").selectOption("in_progress");
-    expect((await patched).ok(), "the status change is accepted").toBe(true);
+    await expect(dialog.locator("#request-status")).toHaveValue("in_progress");
     await page.keyboard.press("Escape");
     await expect(dialog).toBeHidden();
-    await expect(card).toContainText("En cours");
-    // Back leads to Demandes, where the request now reads "En cours".
-    await page.getByRole("button", { name: "Retour aux demandes" }).click();
-    await expect(page).toHaveURL(/onglet=demandes/);
-    await expect(page.locator("#messages-panel-requests li > button").filter({ hasText: requestTitle })).toContainText("En cours");
-    await expect(page.locator("#messages-body")).toHaveCount(0);
+    // The back gesture returns to the requests' home.
+    await swipeBack(page);
+    await expect(page).toHaveURL(/\/app\/interventions/);
+    await expect(page.locator("[data-requests-desk]")).toBeVisible();
   });
 
   test("a long conversation opens on its newest message, the composer in reach, and scrolls on its own", async ({ page }) => {

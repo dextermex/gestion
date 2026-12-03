@@ -2,6 +2,7 @@ import Link from "next/link";
 import { Icon, type IconName } from "@/components/pro/icons";
 import { Badge, Card } from "@/components/pro/ui";
 import type { Meta } from "@/lib/types";
+import { buttonClass } from "@/components/pro/button-class";
 
 export function MetaBadge({ meta }: { meta: Meta }) {
   return <Badge className={meta.color}>{meta.label}</Badge>;
@@ -118,7 +119,7 @@ export function CollapsiblePanel({
 /** Inline legal-basis note — every enforced rule names its statute. */
 export function LegalNote({ children }: { children: React.ReactNode }) {
   return (
-    <p className="mt-2 flex items-start gap-1.5 text-[11px] leading-relaxed text-ink-soft">
+    <p className="mt-2 flex items-start gap-1.5 text-xs leading-relaxed text-ink-soft">
       <svg className="mt-0.5 h-3 w-3 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth="2" aria-hidden>
         <path strokeLinecap="round" strokeLinejoin="round" d="M12 3 4 6v5c0 5 3.4 8.4 8 10 4.6-1.6 8-5 8-10V6l-8-3Z" />
       </svg>
@@ -140,7 +141,7 @@ export function Pagination({
   labels: { prev: string; next: string; pageOf: string };
 }) {
   if (pages <= 1) return null;
-  const link = "inline-flex min-h-10 items-center rounded-xl border border-sand-200 bg-white px-3 py-1.5 text-xs font-semibold text-ink-soft hover:border-brand-300 hover:text-brand-700";
+  const link = buttonClass("secondary", "sm");
   return (
     <nav className="mt-4 flex items-center justify-between gap-3" aria-label={labels.pageOf} data-pagination>
       {page > 1 ? (

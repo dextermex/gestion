@@ -84,6 +84,7 @@ export default function DocumentUpload({
   labels,
   recognition,
   locale,
+  defaultRelated = "",
 }: {
   classes: Array<{ value: string; label: string }>;
   properties: Array<{ id: string; label: string }>;
@@ -95,18 +96,21 @@ export default function DocumentUpload({
   /** The deployment carries a reader: a chosen file can be read, when asked, before it is named. */
   recognition: boolean;
   locale: Locale;
+  /** What the piece hangs off when the screen is about it ("property:<id>", "lease:<id>"): a property's page files it there. */
+  defaultRelated?: string;
 }) {
   const router = useRouter();
   const fileInput = useRef<HTMLInputElement>(null);
   const analysis = useRef<AbortController | null>(null);
   // What the person wrote themselves: a proposal never replaces it.
-  const touched = useRef({ name: false, klass: false, related: false });
+  // What the screen attached the piece to counts as said: a reading's proposal does not move it.
+  const touched = useRef({ name: false, klass: false, related: defaultRelated !== "" });
   const [open, setOpen] = useState(false);
   const [file, setFile] = useState<File | null>(null);
   const [name, setName] = useState("");
   const [klass, setKlass] = useState(classes[0]?.value ?? "other");
   /** What the piece hangs off: "", "property:<id>" or "lease:<id>". */
-  const [related, setRelated] = useState("");
+  const [related, setRelated] = useState(defaultRelated);
   /** A piece of a tenancy its tenants may read. */
   const [shared, setShared] = useState(false);
   const [reading, setReading] = useState<Reading>("idle");
@@ -125,11 +129,11 @@ export default function DocumentUpload({
     stopReading();
     setFile(null);
     setName("");
-    setRelated("");
+    setRelated(defaultRelated);
     setShared(false);
     setReading("idle");
     setFacts(null);
-    touched.current = { name: false, klass: false, related: false };
+    touched.current = { name: false, klass: false, related: defaultRelated !== "" };
     if (fileInput.current) fileInput.current.value = "";
   };
 
@@ -446,7 +450,7 @@ export default function DocumentUpload({
             {error}
           </p>
         )}
-        {!writable && sampleNote && <p className="mt-3 text-[11px] text-amber-900/80">{sampleNote}</p>}
+        {!writable && sampleNote && <p className="mt-3 text-xs text-amber-900/80">{sampleNote}</p>}
       </Modal>
     </>
   );

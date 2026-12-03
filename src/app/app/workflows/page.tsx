@@ -33,10 +33,10 @@ function Stepper({ states, current, d }: { states: string[]; current: string; d:
       {/* The active step gets the whole row to say its name — a label pinned
           under its own segment truncated after four letters. */}
       <div className="mt-1.5 flex items-baseline justify-between gap-2">
-        <span className="min-w-0 text-[11px] font-bold text-brand-800">
+        <span className="min-w-0 text-xs font-bold text-brand-800">
           {workflowStateLabel(d, states[idx] ?? current)}
         </span>
-        <span className="shrink-0 text-[10px] font-medium tabular-nums text-ink-soft">
+        <span className="shrink-0 text-xs font-medium tabular-nums text-ink-soft">
           {idx + 1}/{states.length}
         </span>
       </div>
@@ -108,7 +108,7 @@ export default async function WorkflowsPage() {
           <div className="table-scroll table-stack">
             <table className="w-full text-sm">
               <thead>
-                <tr className="border-b border-sand-100 bg-sand-50/60 text-left text-[11px] uppercase tracking-wide text-ink-soft">
+                <tr className="border-b border-sand-100 bg-sand-50/60 text-left text-xs uppercase tracking-wide text-ink-soft">
                   <th className="px-4 py-2.5 font-semibold">{d.workflows.colRef}</th>
                   <th className="px-3 py-2.5 font-semibold">{d.workflows.colUnit}</th>
                   <th className="px-3 py-2.5 text-right font-semibold">{d.workflows.colSla}</th>

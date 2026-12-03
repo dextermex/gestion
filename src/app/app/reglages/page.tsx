@@ -42,7 +42,7 @@ export default async function ReglagesPage() {
   if (identity) {
     rows.push({
       label: d.reglages.signedInAs,
-      value: `${identity.displayName} · ${identity.email}`,
+      value: `${identity.displayName} · ${identity.contact}`,
     });
   }
   if (ORG.autorisationNumber) {
@@ -101,12 +101,36 @@ export default async function ReglagesPage() {
     return actor.slice(0, 8);
   };
 
+  const sections = [
+    { id: "bailleur", label: d.reglages.lessorTitle },
+    { id: "modeles", label: d.reglages.templatesTitle },
+    { id: "espace", label: d.reglages.workspaceTitle },
+    { id: "parametres", label: fmt(d.conformite.paramsTitle, { n: params.length }) },
+    { id: "registres", label: d.reglages.registriesTitle },
+    { id: "emails", label: d.reglages.mailTitle },
+    { id: "journal", label: d.reglages.journalTitle },
+  ];
+
   return (
     <div>
       <PageHeader title={d.reglages.title} subtitle={d.reglages.subtitle} />
 
+      {/* A long page in sections: each one a stop of its own, reached from this index. */}
+      <nav aria-label={d.reglages.sectionsAria} className="scroll-x mb-5 flex gap-2" data-settings-index>
+        {sections.map((x) => (
+          <a
+            key={x.id}
+            href={`#${x.id}`}
+            className="inline-flex min-h-10 shrink-0 items-center rounded-full border border-sand-200 bg-white px-3.5 text-sm font-semibold text-ink-soft transition hover:border-brand-300 hover:text-brand-700 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-600 pointer-coarse:min-h-11"
+          >
+            {x.label}
+          </a>
+        ))}
+      </nav>
+
       <div className="grid grid-cols-1 items-start gap-5 lg:grid-cols-2">
         <div className="flex flex-col gap-5">
+          <div id="bailleur" className="scroll-mt-24">
           <Panel title={d.reglages.lessorTitle}>
             <p className="mb-4 text-sm leading-relaxed text-ink-soft">{d.reglages.lessorBody}</p>
             {!LESSOR.complete && !sample && (
@@ -170,6 +194,7 @@ export default async function ReglagesPage() {
           </Panel>
 
           {/* Contrats links straight to the templates. */}
+          </div>
           <div id="modeles" className="scroll-mt-24">
           <Panel title={d.reglages.templatesTitle}>
             <p className="mb-3 text-sm leading-relaxed text-ink-soft">{d.reglages.templatesBody}</p>
@@ -197,6 +222,7 @@ export default async function ReglagesPage() {
         </div>
 
         <div className="flex flex-col gap-5">
+          <div id="espace" className="scroll-mt-24">
           <Panel title={d.reglages.workspaceTitle}>
             <dl className="divide-y divide-sand-100">
               {rows.map((r) => (
@@ -209,16 +235,20 @@ export default async function ReglagesPage() {
             {ORG.autorisationNumber !== "" && <LegalNote>{d.conformite.orgLegal}</LegalNote>}
           </Panel>
 
+          </div>
+          <div id="parametres" className="scroll-mt-24">
           <Panel title={fmt(d.conformite.paramsTitle, { n: params.length })}>
             <p className="text-sm leading-relaxed text-ink-soft">{d.conformite.paramsBody}</p>
             <div className="mt-3 rounded-xl bg-sand-50 p-3.5">
               <p className="text-xs font-semibold text-ink">
                 {fmt(d.conformite.paramsUncertain, { n: uncertain.length })}
               </p>
-              <p className="mt-1 text-[11px] leading-relaxed text-ink-soft">{d.conformite.paramsFoot}</p>
+              <p className="mt-1 text-xs leading-relaxed text-ink-soft">{d.conformite.paramsFoot}</p>
             </div>
           </Panel>
 
+          </div>
+          <div id="registres" className="scroll-mt-24">
           <Panel title={d.reglages.registriesTitle}>
             <div className="space-y-3">
               {registries.map((r) => (
@@ -234,12 +264,14 @@ export default async function ReglagesPage() {
             </div>
           </Panel>
 
+          </div>
+          <div id="emails" className="scroll-mt-24">
           <Panel title={d.reglages.mailTitle}>
             <p className="mb-3 text-sm leading-relaxed text-ink-soft">{d.reglages.mailBody}</p>
             <p className={"rounded-lg px-3 py-2 text-xs font-semibold " + (mailOn ? "bg-emerald-50 text-emerald-800" : "bg-amber-50 text-amber-800")} data-mail-configured={mailOn ? "yes" : "no"}>
               {mailOn ? fmt(d.reglages.mailConfigured, { from: sample ? LESSOR.email : mailFrom() }) : d.reglages.mailNotConfigured}
             </p>
-            <h3 className="mt-4 text-[11px] font-semibold uppercase tracking-wide text-ink-soft">{d.reglages.deliveriesTitle}</h3>
+            <h3 className="mt-4 text-xs font-semibold uppercase tracking-wide text-ink-soft">{d.reglages.deliveriesTitle}</h3>
             {DELIVERIES.length === 0 ? (
               <p className="mt-2 text-sm text-ink-soft" data-deliveries-empty>
                 {d.reglages.deliveriesNone}
@@ -263,6 +295,8 @@ export default async function ReglagesPage() {
             )}
           </Panel>
 
+          </div>
+          <div id="journal" className="scroll-mt-24">
           <Panel title={d.reglages.journalTitle}>
             <p className="mb-3 text-sm leading-relaxed text-ink-soft">{d.reglages.journalBody}</p>
             {AUDIT.length === 0 ? (
@@ -283,6 +317,7 @@ export default async function ReglagesPage() {
               </ul>
             )}
           </Panel>
+          </div>
         </div>
       </div>
     </div>

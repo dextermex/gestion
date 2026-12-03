@@ -5,6 +5,7 @@ import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { AnimatePresence, MotionConfig, motion, useReducedMotion } from "motion/react";
 import { useDismiss } from "@/lib/useDismiss";
+import { useOverlayHistory } from "@/lib/overlay-history";
 import { Button, Field, InlineError, Input, Modal, Select } from "@/components/pro/ui";
 import { Icon, type IconName } from "@/components/pro/icons";
 import NavigationProgress from "@/components/NavigationProgress";
@@ -22,7 +23,7 @@ import type { Dict } from "@/lib/i18n/fr";
 import { LOCALES, LOCALE_LABELS, fmt, type Locale } from "@/lib/i18n/config";
 import type { SearchHit } from "@/lib/demo/search";
 import type { DatasetId } from "@/lib/demo";
-import { CREATE_EVENT } from "@/components/gestion/HeroCreate";
+import { CREATE_EVENT, type CreateDetail } from "@/components/gestion/HeroCreate";
 import { ApiProblemNote } from "@/components/gestion/ApiErrors";
 import DateField from "@/components/gestion/DateField";
 import { networkProblem, readApiProblem, type ApiProblem } from "@/lib/api-errors";
@@ -48,7 +49,7 @@ export interface ShellData {
   userName: string;
   userEmail: string;
   badges: { review: number; unread: number };
-  unitOptions: Array<{ id: string; label: string }>;
+  unitOptions: Array<{ id: string; label: string; propertyId?: string }>;
   leaseOptions: Array<{ id: string; label: string }>;
   /** The quick "Bail" sheet: lots that can be let and have no lease in force, contacts recorded as tenants. */
   vacantUnitOptions: Array<{ id: string; label: string }>;
@@ -66,8 +67,8 @@ export interface ShellData {
    The sidebar names the main sections; each one folds its sub-sections
    directly underneath. The whole group row toggles disclosure; everyday
    sections are open on arrival, and the rail stays identical on every
-   screen. A section lights up for every path inside it, so /app/banque
-   highlights Finances and /app/baux/b-12 highlights Patrimoine. */
+   screen. A section lights up for every path inside it, so /app/baux/b-12
+   highlights Baux and /app/financement/simulateur highlights Investir. */
 
 type NavChild = { href: string; label: string; badge?: number };
 type NavItem = {
@@ -75,6 +76,8 @@ type NavItem = {
   label: string;
   icon: IconName;
   badge?: number;
+  /** The heading of the run of items this one opens ("Au quotidien", "Patrimoine", "Plus"). */
+  section?: string;
   children?: NavChild[];
   /** Paths that belong to this section without being listed in it. The
    *  rental dossier, the meter sheet and the deposit ledger now open from
@@ -83,45 +86,24 @@ type NavItem = {
   also?: string[];
 };
 
-function destinations(d: Dict, badges: { review: number; unread: number }, workspaceKind: string, sample: boolean): NavItem[] {
+export function destinations(d: Dict, badges: { review: number; unread: number }, workspaceKind: string, sample: boolean): NavItem[] {
   // AML/KYC is a cabinet obligation: on an owner-kind workspace the entry
   // simply does not exist. The screen has no backend on an account's own
   // data yet, so the rail lists it on a sample cabinet only: nobody is led
   // to a screen with nothing behind it.
   const cabinet = workspaceKind !== "owner" && sample;
-  // One flat list, as a landlord names things: the places of every day
-  // first, each a single line; only what really has several rooms (the
-  // books, the documents, the settings) opens on sub-entries. A bail, a
-  // compteur, une garantie, un EDL, une assurance and l'indexation belong
-  // to a property and open from it: the routes stay, the rail does not
-  // list them.
+  // By how often a landlord needs it: the work of every day first, then the
+  // portfolio (each property, its leases, its people, its papers), then the
+  // rest, folded. Every page has its place; a property's page holds what is
+  // that property's, and each section here holds the same across them all.
   return [
     { href: "/app", label: d.nav.home, icon: "dashboard" },
-    {
-      href: "/app/biens",
-      label: d.hubs.portfolio,
-      icon: "properties",
-      also: ["/app/baux", "/app/compteurs", "/app/indexation", "/app/garanties", "/app/edl", "/app/assurances", "/app/workflows"],
-    },
-    { href: "/app/loyers", label: d.nav.rents, icon: "key" },
-    {
-      href: "/app/finance",
-      label: d.nav.finances,
-      also: ["/app/financement"],
-      icon: "euro",
-      badge: badges.review || undefined,
-      children: [
-        { href: "/app/finance", label: d.nav.cash },
-        { href: "/app/banque", label: d.hubs.banking, badge: badges.review || undefined },
-        { href: "/app/charges", label: d.hubs.statements },
-        { href: "/app/rapports", label: d.nav.reportsNav },
-        { href: "/app/fiscalite", label: d.hubs.reports },
-        { href: "/app/emprunts", label: d.nav.mortgages },
-        { href: "/app/acquisitions", label: d.nav.acquisitions },
-      ],
-    },
-    { href: "/app/interventions", label: d.hubs.interventions, icon: "tasks" },
+    { section: d.nav.groupDaily, href: "/app/loyers", label: d.nav.rents, icon: "key" },
     { href: "/app/messages", label: d.hubs.messages, icon: "messages", badge: badges.unread || undefined },
+    { href: "/app/interventions", label: d.hubs.interventions, icon: "tasks" },
+    { href: "/app/banque", label: d.hubs.banking, icon: "bank", badge: badges.review || undefined },
+    { section: d.nav.groupAssets, href: "/app/biens", label: d.hubs.portfolio, icon: "properties" },
+    { href: "/app/baux", label: d.hubs.leases, icon: "contract" },
     { href: "/app/contacts", label: d.hubs.people, icon: "contacts" },
     {
       href: "/app/documents",
@@ -132,18 +114,45 @@ function destinations(d: Dict, badges: { review: number; unread: number }, works
         { href: "/app/contrats", label: d.hubs.contracts },
       ],
     },
-    { href: "/app/calculateurs", label: d.nav.calculatorsNav, icon: "percent" },
-    cabinet
-      ? {
-          href: "/app/conformite",
-          label: d.dash.vigilanceTitle,
-          icon: "shield-check",
-          children: [
-            { href: "/app/conformite", label: d.hubs.compliance },
-            { href: "/app/aml", label: d.hubs.aml },
-          ],
-        }
-      : { href: "/app/conformite", label: d.dash.vigilanceTitle, icon: "shield-check" },
+    {
+      section: d.nav.groupMore,
+      href: "/app/finance",
+      label: d.nav.finances,
+      icon: "euro",
+      children: [
+        { href: "/app/finance", label: d.nav.financeOverview },
+        { href: "/app/charges", label: d.hubs.statements },
+        { href: "/app/fiscalite", label: d.hubs.reports },
+        { href: "/app/rapports", label: d.nav.reportsNav },
+      ],
+    },
+    {
+      href: "/app/conformite",
+      label: d.nav.obligations,
+      icon: "shield-check",
+      children: [
+        { href: "/app/conformite", label: d.nav.deadlines },
+        { href: "/app/garanties", label: d.hubs.deposits },
+        { href: "/app/indexation", label: d.hubs.indexation },
+        { href: "/app/edl", label: d.hubs.edl },
+        { href: "/app/assurances", label: d.hubs.assurances },
+        { href: "/app/compteurs", label: d.hubs.meters },
+        { href: "/app/workflows", label: d.nav.workflows },
+        ...(cabinet ? [{ href: "/app/aml", label: d.hubs.aml }] : []),
+      ],
+    },
+    {
+      href: "/app/emprunts",
+      label: d.nav.invest,
+      icon: "trending-up",
+      // The purchase simulator opens from the loans, the purchase projects and the calculators.
+      also: ["/app/financement"],
+      children: [
+        { href: "/app/emprunts", label: d.nav.mortgages },
+        { href: "/app/acquisitions", label: d.nav.acquisitions },
+        { href: "/app/calculateurs", label: d.nav.calculatorsNav },
+      ],
+    },
     {
       href: "/app/reglages",
       label: d.nav.settings,
@@ -169,10 +178,9 @@ function within(pathname: string, i: NavItem): boolean {
   return inSection(pathname, matchesOf(i));
 }
 
-/** Everything ⌘K can route to: home, every sub-section, Workflows, and the
- *  registers that moved into the property context. Simplifying the rail took
- *  nothing off the map — these still answer to their name in the palette. */
-function navigable(nav: NavItem[], d: Dict): Array<{ href: string; label: string }> {
+/** Everything ⌘K can route to: every destination of the rail, which gives
+ *  every page its place, each answering to its name in the palette. */
+function navigable(nav: NavItem[]): Array<{ href: string; label: string }> {
   const seen = new Set<string>();
   const out: Array<{ href: string; label: string }> = [];
   const add = (href: string, label: string) => {
@@ -183,13 +191,6 @@ function navigable(nav: NavItem[], d: Dict): Array<{ href: string; label: string
   for (const i of nav) {
     for (const entry of i.children ?? [{ href: i.href, label: i.label }]) add(entry.href, entry.label);
   }
-  add("/app/workflows", d.nav.workflows);
-  add("/app/baux", d.hubs.leases);
-  add("/app/compteurs", d.hubs.meters);
-  add("/app/indexation", d.hubs.indexation);
-  add("/app/garanties", d.hubs.deposits);
-  add("/app/edl", d.hubs.edl);
-  add("/app/assurances", d.hubs.assurances);
   return out;
 }
 
@@ -259,12 +260,25 @@ export default function GestionShell({
     return () => window.removeEventListener("pageshow", onShow);
   }, [router]);
   const [createKind, setCreateKind] = useState<CreateKind | null>(null);
+  // The tenancy a screen named when it opened the payment sheet (a property's sheet, a lease's): the sheet starts on it.
+  const [createLease, setCreateLease] = useState<string | null>(null);
+  // The lot or the property a screen named when it opened the intervention sheet: the sheet starts there.
+  const [createPlace, setCreatePlace] = useState<{ unitId: string | null; propertyId: string | null }>({ unitId: null, propertyId: null });
+  // Each opening is a sheet of its own: one opened again while the last is still closing starts blank,
+  // on its own lot, instead of keeping what the last one held.
+  const [createSeq, setCreateSeq] = useState(0);
   // A screen's own action row (Hero.tsx) opens the same creation sheets as "+ Nouveau".
   useEffect(() => {
     const open = (e: Event) => {
-      const kind = (e as CustomEvent<string>).detail as CreateKind;
+      const detail = (e as CustomEvent<CreateDetail>).detail;
+      const kind = (typeof detail === "string" ? detail : detail.kind) as CreateKind;
       if (kind === "property") router.push("/app/biens/nouveau");
-      else if (QUICK_KINDS.has(kind)) setCreateKind(kind);
+      else if (QUICK_KINDS.has(kind)) {
+        setCreateLease(typeof detail === "string" ? null : (detail.leaseId ?? null));
+        setCreatePlace(typeof detail === "string" ? { unitId: null, propertyId: null } : { unitId: detail.unitId ?? null, propertyId: detail.propertyId ?? null });
+        setCreateSeq((n) => n + 1);
+        setCreateKind(kind);
+      }
     };
     window.addEventListener(CREATE_EVENT, open);
     return () => window.removeEventListener(CREATE_EVENT, open);
@@ -275,7 +289,7 @@ export default function GestionShell({
     () => destinations(d, shell.badges, shell.workspaceKind, shell.sampleCabinet !== null),
     [d, shell.badges, shell.workspaceKind, shell.sampleCabinet],
   );
-  const NAVIGABLE = useMemo(() => navigable(NAV, d), [NAV, d]);
+  const NAVIGABLE = useMemo(() => navigable(NAV), [NAV]);
 
   // The rail opens flat; a group shows its rooms once the person is in it or
   // opens it. Explicit choices last for this visit.
@@ -397,7 +411,7 @@ export default function GestionShell({
             {/* The badge marks sample data, so it must not sit next to a real
                 workspace name. */}
             {shell.sampleCabinet && (
-              <span className="rounded-full bg-amber-100 px-2.5 py-1 text-[11px] font-bold uppercase tracking-wide text-amber-800">
+              <span className="rounded-full bg-amber-100 px-2.5 py-1 text-xs font-bold uppercase tracking-wide text-amber-800">
                 {d.common.demo}
               </span>
             )}
@@ -439,7 +453,7 @@ export default function GestionShell({
                 <path strokeLinecap="round" d="m20 20-3.5-3.5" />
               </svg>
               {d.common.search}
-              <kbd className="rounded-md border border-sand-200 bg-sand-50 px-1.5 py-0.5 text-[10px] font-semibold text-ink-soft">
+              <kbd className="rounded-md border border-sand-200 bg-sand-50 px-1.5 py-0.5 text-xs font-semibold text-ink-soft">
                 ⌘K
               </kbd>
             </button>
@@ -458,7 +472,11 @@ export default function GestionShell({
             <QuickAddMenu
               items={QUICK_ADD}
               label={d.shell.newButton}
-              onPick={(k) => (k === "property" ? router.push("/app/biens/nouveau") : setCreateKind(k))}
+              onPick={(k) => {
+                if (k === "property") return router.push("/app/biens/nouveau");
+                setCreateSeq((n) => n + 1);
+                setCreateKind(k);
+              }}
             />
             <UserMenu email={shell.userEmail} name={shell.userName} d={d} signedIn={shell.signedIn} />
           </ScrollHeader>
@@ -508,15 +526,26 @@ export default function GestionShell({
           onCreate={(k) => {
             setPaletteOpen(false);
             if (k === "property") router.push("/app/biens/nouveau");
-            else setCreateKind(k);
+            else {
+              setCreateSeq((n) => n + 1);
+              setCreateKind(k);
+            }
           }}
           reduced={Boolean(reduced)}
         />
 
         <CreateDialog
+          key={createSeq}
           kind={createKind}
-          onClose={() => setCreateKind(null)}
+          onClose={() => {
+            setCreateKind(null);
+            setCreateLease(null);
+            setCreatePlace({ unitId: null, propertyId: null });
+          }}
           onCreate={setCreateKind}
+          presetLeaseId={createLease}
+          presetUnitId={createPlace.unitId}
+          presetPropertyId={createPlace.propertyId}
           d={d}
           real={real}
           unitOptions={shell.unitOptions}
@@ -652,15 +681,25 @@ function Dropdown({
   open,
   children,
   widthClass = "w-48",
+  role,
+  label,
+  onKeyDown,
 }: {
   open: boolean;
   children: React.ReactNode;
   widthClass?: string;
+  /** "menu" for a list of actions: its entries are then menu items. */
+  role?: "menu";
+  label?: string;
+  onKeyDown?: (e: React.KeyboardEvent<HTMLDivElement>) => void;
 }) {
   return (
     <AnimatePresence>
       {open && (
         <motion.div
+          role={role}
+          aria-label={label}
+          onKeyDown={onKeyDown}
           className={`crm-dropdown absolute right-0 top-11 z-40 origin-top-right rounded-2xl border border-sand-200 bg-white p-1.5 shadow-lg ${widthClass}`}
           initial={{ opacity: 0, scale: 0.96, y: -4 }}
           animate={{ opacity: 1, scale: 1, y: 0 }}
@@ -739,10 +778,43 @@ function QuickAddMenu({
 }) {
   const [open, setOpen] = useState(false);
   const ref = useDismiss<HTMLDivElement>(open, () => setOpen(false));
+  const trigger = useRef<HTMLButtonElement>(null);
+  // Opened from the keyboard, the first entry takes the focus; the arrows, Home and End move it, Escape closes on the button.
+  const [focusFirst, setFocusFirst] = useState(false);
+  useEffect(() => {
+    if (!open || !focusFirst) return;
+    ref.current?.querySelector<HTMLElement>('[role="menuitem"]')?.focus();
+    setFocusFirst(false);
+  }, [open, focusFirst, ref]);
+  const onMenuKey = (e: React.KeyboardEvent<HTMLDivElement>) => {
+    const entries = [...(ref.current?.querySelectorAll<HTMLElement>('[role="menuitem"]') ?? [])];
+    const at = entries.indexOf(document.activeElement as HTMLElement);
+    const go = (i: number) => {
+      e.preventDefault();
+      entries[(i + entries.length) % entries.length]?.focus();
+    };
+    if (e.key === "ArrowDown") go(at + 1);
+    else if (e.key === "ArrowUp") go(at - 1);
+    else if (e.key === "Home") go(0);
+    else if (e.key === "End") go(entries.length - 1);
+    else if (e.key === "Escape") {
+      e.preventDefault();
+      setOpen(false);
+      trigger.current?.focus();
+    } else if (e.key === "Tab") setOpen(false);
+  };
   return (
     <div className="relative" ref={ref}>
       <button
+        ref={trigger}
         onClick={() => setOpen((v) => !v)}
+        onKeyDown={(e) => {
+          if (e.key === "ArrowDown" || ((e.key === "Enter" || e.key === " ") && !open)) {
+            e.preventDefault();
+            setOpen(true);
+            setFocusFirst(true);
+          }
+        }}
         className="tactile flex min-h-9 items-center gap-1.5 rounded-full bg-brand-700 px-3.5 py-1.5 text-sm font-semibold text-white transition hover:bg-brand-800 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-600 max-sm:min-h-11"
         aria-haspopup="true"
         aria-expanded={open}
@@ -753,15 +825,18 @@ function QuickAddMenu({
         </svg>
         <span className="hidden sm:inline">{label}</span>
       </button>
-      <Dropdown open={open}>
+      <Dropdown open={open} role="menu" label={label} onKeyDown={onMenuKey}>
         {items.map((i) => (
           <button
             key={i.kind}
+            type="button"
+            role="menuitem"
+            tabIndex={-1}
             onClick={() => {
               setOpen(false);
               onPick(i.kind);
             }}
-            className="quick-add-item flex min-h-12 w-full items-center gap-3 rounded-xl px-3 py-2 text-left text-sm font-medium text-ink hover:bg-sand-50"
+            className="quick-add-item flex min-h-12 w-full items-center gap-3 rounded-xl px-3 py-2 text-left text-sm font-medium text-ink hover:bg-sand-50 focus-visible:bg-sand-50 focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-brand-600"
           >
             <Icon name={i.kind === "property" ? "properties" : i.kind === "lease" ? "contract" : i.kind === "contact" ? "contacts" : i.kind === "payment" ? "euro" : "tasks"} size={21}/>{i.label}
           </button>
@@ -881,6 +956,8 @@ function CommandPalette({
   const [q, setQ] = useState("");
   const [active, setActive] = useState(0);
   const inputRef = useRef<HTMLInputElement>(null);
+  // "Back" closes the search, as Escape does.
+  useOverlayHistory(open, onClose);
   const listRef = useRef<HTMLDivElement>(null);
 
   // The field takes the caret as the palette appears, in the same breath as
@@ -1019,7 +1096,7 @@ function CommandPalette({
         <div id="palette-list" role="listbox" ref={listRef} className="max-h-[50dvh] overflow-y-auto overscroll-contain p-2">
           {hits.length > 0 && (
             <>
-              <p className="px-2 pb-1 pt-2 text-[11px] font-semibold uppercase tracking-wide text-ink-soft">
+              <p className="px-2 pb-1 pt-2 text-xs font-semibold uppercase tracking-wide text-ink-soft">
                 {d.shell.results}
               </p>
               {hits.map((h) => {
@@ -1035,7 +1112,7 @@ function CommandPalette({
                     onMouseMove={() => setActive(idx)}
                     className={rowClass(idx === clampedActive)}
                   >
-                    <span className="rounded-md bg-brand-50 px-1.5 py-0.5 text-[10px] font-bold uppercase text-brand-700">
+                    <span className="rounded-md bg-brand-50 px-1.5 py-0.5 text-xs font-bold uppercase text-brand-700">
                       {TYPE_LABEL[h.type]}
                     </span>
                     <span className="min-w-0 flex-1">
@@ -1049,7 +1126,7 @@ function CommandPalette({
           )}
           {createMatches.length > 0 && (
             <>
-              <p className="px-2 pb-1 pt-2 text-[11px] font-semibold uppercase tracking-wide text-ink-soft">
+              <p className="px-2 pb-1 pt-2 text-xs font-semibold uppercase tracking-wide text-ink-soft">
                 {d.shell.actions}
               </p>
               {createMatches.map((c) => {
@@ -1071,7 +1148,7 @@ function CommandPalette({
               })}
             </>
           )}
-          <p className="px-2 pb-1 pt-2 text-[11px] font-semibold uppercase tracking-wide text-ink-soft">
+          <p className="px-2 pb-1 pt-2 text-xs font-semibold uppercase tracking-wide text-ink-soft">
             {d.shell.navigation}
           </p>
           {navMatches.map((i) => {
@@ -1130,14 +1207,23 @@ export function CreateDialog({
   leaseOptions,
   vacantUnitOptions,
   tenantOptions,
+  presetLeaseId = null,
+  presetUnitId = null,
+  presetPropertyId = null,
 }: {
   kind: CreateKind | null;
   onClose: () => void;
   /** Opens another creation sheet in place of this one (the contact a lease is waiting for). */
   onCreate: (kind: CreateKind) => void;
+  /** The tenancy the payment sheet opens on, when the screen behind it is about one. */
+  presetLeaseId?: string | null;
+  /** The lot the intervention sheet opens on, when the screen behind it is one. */
+  presetUnitId?: string | null;
+  /** The property whose lots the intervention sheet offers, when the screen behind it is one. */
+  presetPropertyId?: string | null;
   d: Dict;
   real: boolean;
-  unitOptions: Array<{ id: string; label: string }>;
+  unitOptions: Array<{ id: string; label: string; propertyId?: string }>;
   leaseOptions: Array<{ id: string; label: string }>;
   /** Lots that can be let and have no lease in force: all the "Bail" sheet offers. */
   vacantUnitOptions: Array<{ id: string; label: string }>;
@@ -1265,6 +1351,10 @@ export function CreateDialog({
     payment: d.shell.quickAddPayment,
     ticket: d.shell.quickAddTicket,
   };
+
+  // An intervention asked for from a property is one of its lots; from anywhere else, any lot.
+  const ofProperty = presetPropertyId ? unitOptions.filter((u) => u.propertyId === presetPropertyId) : [];
+  const ticketUnits = ofProperty.length > 0 ? ofProperty : unitOptions;
 
   // The record a sheet needs before it can be filled in, if it is not there yet.
   const missing: "property" | "contact" | "lease" | null =
@@ -1427,7 +1517,7 @@ export function CreateDialog({
           {kind === "payment" && (
             <>
               <Field label={d.shell.fieldUnit}>
-                <Select name="leaseId" required defaultValue={leaseOptions[0]?.id}>
+                <Select name="leaseId" required defaultValue={leaseOptions.some((l) => l.id === presetLeaseId) ? presetLeaseId! : leaseOptions[0]?.id}>
                   {leaseOptions.map((l) => (
                     <option key={l.id} value={l.id}>
                       {l.label}
@@ -1450,8 +1540,8 @@ export function CreateDialog({
           {kind === "ticket" && (
             <>
               <Field label={d.shell.fieldUnit}>
-                <Select name="unitId" required defaultValue={unitOptions[0]?.id}>
-                  {unitOptions.map((u) => (
+                <Select name="unitId" required defaultValue={ticketUnits.some((u) => u.id === presetUnitId) ? presetUnitId! : ticketUnits[0]?.id}>
+                  {ticketUnits.map((u) => (
                     <option key={u.id} value={u.id}>
                       {u.label}
                     </option>
@@ -1472,7 +1562,7 @@ export function CreateDialog({
               {d.common.cancel}
             </Button>
             <Button type="submit" disabled={saving}>
-              {kind === "lease" && leaseStep === 0 ? d.common.next : d.shell.submitCreate}
+              {kind === "lease" && leaseStep === 0 ? d.common.next : kind === "payment" ? d.shell.submitPayment : d.shell.submitCreate}
             </Button>
           </div>
         </form>

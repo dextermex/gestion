@@ -9,7 +9,8 @@ export function ContactLink({ email, phone, none, className = "" }: { email?: st
   const base = "font-semibold text-brand-700 hover:underline max-sm:inline-flex max-sm:min-h-10 max-sm:items-center " + className;
   if (email) {
     return (
-      <a href={`mailto:${email}`} className={base}>
+      // A long address breaks where it must on a narrow phone rather than run off the screen.
+      <a href={`mailto:${email}`} className={base + " max-w-full break-all"}>
         {email}
       </a>
     );

@@ -1,4 +1,6 @@
 import Link from "next/link";
+import { decompteBalance } from "@/lib/gestion/charges";
+import PropertyFilter, { lotsOf, withProperty } from "@/components/gestion/PropertyFilter";
 import { Badge, PageHeader, EmptyState } from "@/components/pro/ui";
 import { LegalNote, MetaBadge, Panel } from "@/components/gestion/bits";
 import { ChargeDecompteForm, ChargePeriodActions } from "@/components/gestion/ChargeDecompte";
@@ -16,17 +18,25 @@ import { existingOf, generateLabels } from "@/lib/documents/labels";
  * the balance that follows. The sample cabinet's is the syndic statement
  * mapped to Apt 3B; a real account enters its own and issues it from here.
  */
-export default async function ChargesPage({ searchParams }: { searchParams: Promise<{ periode?: string }> }) {
+export default async function ChargesPage({ searchParams }: { searchParams: Promise<{ periode?: string; bien?: string }> }) {
   const { locale, d } = await getI18n();
-  const { CHARGE_PERIODS, ENDED_LEASES, LEASES, ORG, RENT_PERIODS, TODAY, generatedFor, leaseTenantNames, leaseUnitLabel } = await getDemo();
-  const { periode } = await searchParams;
+  const { CHARGE_PERIODS: everyPeriod, ENDED_LEASES, LEASES: everyLease, ORG, PROPERTIES, UNITS, RENT_PERIODS, TODAY, generatedFor, leaseTenantNames, leaseUnitLabel } = await getDemo();
+  const { periode, bien } = await searchParams;
+  // Narrowed to a property (`?bien=`): its lots' tenancies and their statements.
+  const property = PROPERTIES.find((p) => p.id === bien) ?? null;
+  const lots = lotsOf(UNITS, property?.id ?? null);
+  const unitOfLease = (leaseId: string) => everyLease.find((l) => l.id === leaseId)?.unitId ?? ENDED_LEASES.find((l) => l.id === leaseId)?.unitId ?? null;
+  const LEASES = lots ? everyLease.filter((l) => lots.has(l.unitId)) : everyLease;
+  const CHARGE_PERIODS = lots ? everyPeriod.filter((cp) => lots.has(unitOfLease(cp.leaseId) ?? "")) : everyPeriod;
+  const filter = <PropertyFilter d={d} properties={PROPERTIES} current={property?.id ?? null} hrefFor={(id) => withProperty("/app/charges", { periode }, id)} propertyTab="finances" />;
   const sample = await isSampleData();
   const writable = !sample;
   const sampleNote = sample ? fmt(d.shell.sampleBanner, { cabinet: ORG.shortName }) : null;
 
-  if (LEASES.length === 0 && CHARGE_PERIODS.length === 0)
+  if (everyLease.length === 0 && everyPeriod.length === 0)
     return (
       <div>
+        <PageHeader title={d.charges.title} subtitle={d.charges.subtitle} />
         <EmptyState title={fmt(d.common.emptyTitle, { section: d.hubs.statements })} body={d.common.emptyBody} />
       </div>
     );
@@ -57,7 +67,7 @@ export default async function ChargesPage({ searchParams }: { searchParams: Prom
   const selectedFacts = selected ? leaseFacts(selected.leaseId) : null;
   const syndicLine = selected?.lines.find((l) => l.source === "syndic_decompte" && l.tantiemes !== null && l.tantiemesTotal !== null) ?? null;
   const blockedCents = selected ? selected.lines.filter((l) => l.blocked).reduce((a, l) => a + l.lotShareCents, 0) : 0;
-  const balance = selected ? selected.actualCents - selected.advancesBilledCents : 0;
+  const balance = selected ? decompteBalance(selected.actualCents, selected.advancesBilledCents) : 0;
 
   const liveLeases = LEASES.filter((l) => l.status === "active" || l.status === "notice").map((l) => ({
     id: l.id,
@@ -73,6 +83,7 @@ export default async function ChargesPage({ searchParams }: { searchParams: Prom
   return (
     <div>
       <PageHeader title={d.charges.title} subtitle={d.charges.subtitle} />
+      {filter}
 
       <div className="grid grid-cols-1 items-start gap-5 lg:grid-cols-5">
         <div className="space-y-5 lg:col-span-3">
@@ -94,7 +105,7 @@ export default async function ChargesPage({ searchParams }: { searchParams: Prom
             <div className="table-scroll table-fold">
               <table className="w-full text-sm">
                 <thead>
-                  <tr className="border-b border-sand-100 bg-sand-50/60 text-left text-[11px] uppercase tracking-wide text-ink-soft">
+                  <tr className="border-b border-sand-100 bg-sand-50/60 text-left text-xs uppercase tracking-wide text-ink-soft">
                     <th className="px-3 py-2.5 font-semibold">{d.charges.colItem}</th>
                     <th className="px-3 py-2.5 text-right font-semibold max-sm:hidden">{d.charges.colBuilding}</th>
                     <th className="px-3 py-2.5 text-right font-semibold">{d.charges.colLotShare}</th>
@@ -109,7 +120,7 @@ export default async function ChargesPage({ searchParams }: { searchParams: Prom
                           {line.label}
                         </p>
                         {line.blocked && (
-                          <p className="text-[11px] text-red-700">
+                          <p className="text-xs text-red-700">
                             {blockLabel[line.category] ?? categoryLabel[line.category] ?? line.category} · {d.charges.blockNever}
                           </p>
                         )}
@@ -149,19 +160,19 @@ export default async function ChargesPage({ searchParams }: { searchParams: Prom
 
             <div className="mt-4 grid grid-cols-1 gap-3 sm:grid-cols-3">
               <div className="rounded-xl bg-sand-50 p-3">
-                <p className="text-[11px] font-semibold uppercase tracking-wide text-ink-soft">{fmt(d.charges.advances, { year: selected.year })}</p>
+                <p className="text-xs font-semibold uppercase tracking-wide text-ink-soft">{fmt(d.charges.advances, { year: selected.year })}</p>
                 <p className="mt-0.5 font-display text-lg font-bold tabular-nums text-ink">
                   {euros(selected.advancesBilledCents, locale)}
                 </p>
               </div>
               <div className="rounded-xl bg-sand-50 p-3">
-                <p className="text-[11px] font-semibold uppercase tracking-wide text-ink-soft">{d.charges.actual}</p>
+                <p className="text-xs font-semibold uppercase tracking-wide text-ink-soft">{d.charges.actual}</p>
                 <p className="mt-0.5 font-display text-lg font-bold tabular-nums text-ink">
                   {euros(selected.actualCents, locale)}
                 </p>
               </div>
               <div className={"rounded-xl p-3 " + (balance > 0 ? "bg-amber-50" : "bg-emerald-50")}>
-                <p className="text-[11px] font-semibold uppercase tracking-wide text-ink-soft">
+                <p className="text-xs font-semibold uppercase tracking-wide text-ink-soft">
                   {balance > 0 ? d.charges.balanceDue : d.charges.balanceRefund}
                 </p>
                 <p
@@ -195,13 +206,13 @@ export default async function ChargesPage({ searchParams }: { searchParams: Prom
               <ul className="divide-y divide-sand-100">
                 {periods.map((p) => {
                   const facts = leaseFacts(p.leaseId);
-                  const due = p.actualCents - p.advancesBilledCents;
+                  const due = decompteBalance(p.actualCents, p.advancesBilledCents);
                   return (
                     <li key={p.id} className="py-3" data-charge-period={p.id}>
                       <div className="flex items-center gap-3">
                         <div className="min-w-0 flex-1">
                           <Link
-                            href={`/app/charges?periode=${encodeURIComponent(p.id)}`}
+                            href={withProperty("/app/charges", { periode: p.id }, property?.id ?? null)}
                             className="block truncate text-sm font-semibold text-ink hover:text-brand-700 max-sm:leading-10"
                           >
                             {fmt(d.charges.decompteTitle, { year: p.year, unit: facts.label })}

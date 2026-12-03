@@ -3,6 +3,7 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import Link from "next/link";
+import BackLink from "@/components/gestion/BackLink";
 import { useRouter } from "next/navigation";
 import { AnimatePresence, motion, useReducedMotion } from "motion/react";
 import { Button, Field, Input, Textarea } from "@/components/pro/ui";
@@ -15,6 +16,7 @@ import type { Dict } from "@/lib/i18n/fr";
 import { todayISO } from "@/lib/clock";
 import DateField from "@/components/gestion/DateField";
 import { networkProblem, readApiProblem, signInHref } from "@/lib/api-errors";
+import { buttonClass } from "@/components/pro/button-class";
 
 /**
  * The état des lieux, walked rather than filled in.
@@ -353,7 +355,16 @@ export default function EdlWizard({
   const overlay = (
     <div className="journey-shell fixed inset-0 z-[60] overflow-y-auto bg-sand-50">
       <div className="journey-topbar sticky top-0 z-10 flex h-14 items-center gap-3 border-b border-sand-100 bg-white/90 px-4 backdrop-blur sm:px-6">
-        {step === 0 || step === doneStep ? (
+        {step === 0 && !returnTo ? (
+          // Out of the wizard the way the person came in: the entry is popped, not doubled.
+          <BackLink
+            href={backToProperty}
+            label={d.location.backToProperty}
+            backLabel={d.common.back}
+            icon={<BackIcon />}
+            className="flex items-center gap-1.5 text-sm font-semibold text-ink-soft hover:text-ink max-sm:min-h-11"
+          />
+        ) : step === 0 || step === doneStep ? (
           <Link
             href={returnTo ?? backToProperty}
             className="flex items-center gap-1.5 text-sm font-semibold text-ink-soft hover:text-ink max-sm:min-h-11"
@@ -473,7 +484,7 @@ export default function EdlWizard({
                               onChange={(e) => setItem(rooms[step - 1].key, cat, { notes: e.target.value })}
                             />
                             <div className="mt-2 flex flex-wrap items-center gap-2">
-                              <label className="inline-flex min-h-9 cursor-pointer items-center rounded-lg border border-sand-200 bg-white px-3 text-xs font-semibold text-brand-700 hover:border-brand-300 focus-within:outline-2 focus-within:outline-offset-2 focus-within:outline-brand-600 max-sm:min-h-11 max-sm:text-sm">
+                              <label className={buttonClass("secondary", "sm", "cursor-pointer focus-within:outline-2 focus-within:outline-offset-2 focus-within:outline-brand-600")}>
                                 {d.edlWizard.addPhoto}
                                 <input
                                   type="file"
@@ -488,7 +499,7 @@ export default function EdlWizard({
                                 />
                               </label>
                               {(photos[photoKey(rooms[step - 1].key, cat)]?.length ?? 0) > 0 && (
-                                <span className="text-[11px] text-ink-soft" data-photo-count={cat}>
+                                <span className="text-xs text-ink-soft" data-photo-count={cat}>
                                   {d.edlWizard.photoCount.replace("{n}", String(photos[photoKey(rooms[step - 1].key, cat)].length))}
                                 </span>
                               )}

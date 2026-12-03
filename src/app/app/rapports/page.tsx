@@ -6,13 +6,15 @@ import { getI18n } from "@/lib/i18n";
 import { plural } from "@/lib/i18n/config";
 
 /**
- * Rapports: every report the books can already give, by family, each
- * opening the screen that produces it from the workspace's own rows. A
- * report that is not built yet is listed as such and leads nowhere; none
- * is promised by a card that opens an empty page. The tax pack is one of
- * them: it is a link only where the account has a prepared exercise.
+ * Rapports: the true reports and exports first (the tax pack, the year's
+ * result, the charge statements, the statements and ledgers to come), then
+ * the shortcuts, by family, each opening the screen that follows the
+ * subject from the workspace's own rows. A report that is not built yet is
+ * listed as such and leads nowhere; none is promised by a card that opens an
+ * empty page. The tax pack is a link only where the account has a prepared
+ * exercise.
  */
-const GROUPS = ["financier", "loyers", "charges", "biens"] as const;
+const GROUPS = ["exports", "financier", "loyers", "charges", "biens"] as const;
 type Group = (typeof GROUPS)[number];
 
 export default async function RapportsPage({ searchParams }: { searchParams: Promise<{ famille?: string }> }) {
@@ -24,15 +26,23 @@ export default async function RapportsPage({ searchParams }: { searchParams: Pro
 
   const all: Array<{ key: Group; title: string; items: ToolGroup["items"] }> = [
     {
+      key: "exports",
+      title: r.gExports,
+      items: [
+        { key: "taxPack", icon: "contract", href: FISCAL_YEARS.length > 0 ? "/app/fiscalite?vue=detail" : undefined, ...r.items.taxPack },
+        { key: "yearResult", icon: "analytics", href: "/app/finance?vue=resultat", ...r.items.yearResult },
+        { key: "chargeStatements", icon: "documents", href: "/app/charges", ...r.items.chargeStatements },
+        { key: "statement", icon: "documents", ...r.items.statement },
+        { key: "tenantLedger", icon: "contacts", ...r.items.tenantLedger },
+      ],
+    },
+    {
       key: "financier",
       title: r.gFin,
       items: [
-        { key: "yearResult", icon: "analytics", href: "/app/finance?vue=resultat", ...r.items.yearResult },
         { key: "cashflow", icon: "trending-up", href: "/app/finance", ...r.items.cashflow },
         { key: "bank", icon: "bank", href: "/app/banque", ...r.items.bank },
         { key: "taxSummary", icon: "percent", href: "/app/fiscalite", ...r.items.taxSummary },
-        { key: "taxPack", icon: "contract", href: FISCAL_YEARS.length > 0 ? "/app/fiscalite?vue=detail" : undefined, ...r.items.taxPack },
-        { key: "statement", icon: "documents", ...r.items.statement },
       ],
     },
     {
@@ -43,7 +53,6 @@ export default async function RapportsPage({ searchParams }: { searchParams: Pro
         { key: "rentLate", icon: "alert", href: "/app/loyers?vue=impayes", ...r.items.rentLate },
         { key: "rentRoll", icon: "key", href: "/app/baux", ...r.items.rentRoll },
         { key: "rentReview", icon: "percent", href: "/app/indexation", ...r.items.rentReview },
-        { key: "tenantLedger", icon: "contacts", ...r.items.tenantLedger },
       ],
     },
     {
@@ -51,8 +60,7 @@ export default async function RapportsPage({ searchParams }: { searchParams: Pro
       title: r.gCosts,
       items: [
         { key: "costsByCategory", icon: "gauge", href: "/app/finance?vue=charges", ...r.items.costsByCategory },
-        { key: "toPay", icon: "clock", href: "/app/finance", ...r.items.toPay },
-        { key: "chargeStatements", icon: "documents", href: "/app/charges", ...r.items.chargeStatements },
+        { key: "toPay", icon: "clock", href: "/app/finance?vue=charges", ...r.items.toPay },
         { key: "mileage", icon: "pin", ...r.items.mileage },
       ],
     },

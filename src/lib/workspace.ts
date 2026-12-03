@@ -3,6 +3,7 @@ import { cache } from "react";
 import { cookies } from "next/headers";
 import { authedClient, getSession, type Session } from "@/lib/supabase/server";
 import { WORKSPACE_COOKIE } from "@/lib/workspace-cookie";
+import { spaceName } from "@/lib/account-label";
 
 /**
  * Who the signed-in user is, and which workspaces they may manage.
@@ -26,7 +27,10 @@ export interface Workspace {
 
 export interface Identity {
   userId: string;
+  /** The confirmed address; empty for a phone account that has not confirmed one. */
   email: string;
+  /** What the account signs in with, as a person reads it (address, else phone number): for display. */
+  contact: string;
   displayName: string;
   workspaces: Workspace[];
   active: Workspace | null;
@@ -153,15 +157,23 @@ export const getIdentity = cache(async (): Promise<Identity | null> => {
   const db = authedClient(session.accessToken);
   const resolved = await resolveWorkspaces(db, session.userId, false);
   const displayName = displayNameFrom(resolved.profile, session.email);
+  const workspaces = namedSpaces(resolved.workspaces, session, displayName);
   return {
     userId: session.userId,
     email: session.email,
+    contact: session.contact,
     displayName,
-    workspaces: resolved.workspaces,
-    active: pickActive(resolved.workspaces, await chosenWorkspace()),
+    workspaces,
+    active: pickActive(workspaces, await chosenWorkspace()),
     ...(resolved.read ? {} : { membershipUnread: true }),
   };
 });
+
+/** A space that carries its owner's own phone number as its name is shown under the person's name (src/lib/account-label.ts). */
+function namedSpaces(workspaces: Workspace[], session: Session, person: string): Workspace[] {
+  const phone = session.user?.phone ?? null;
+  return workspaces.map((w) => (w.role === "owner" ? { ...w, name: spaceName(w.name, phone, person) } : w));
+}
 
 /**
  * First entry of an account that has no management space: give it one,
@@ -195,6 +207,12 @@ export async function provisionDefaultWorkspace(): Promise<Identity | null> {
   }
   if (existing.workspaces.length === 0) {
     const name = displayNameFrom(existing.profile, session.email);
+    // A space is named after its person: an account that has given no name yet (a sign-up left
+    // before the name step) has its sign-up to finish first, and nothing is created for it.
+    if (name.trim() === "") {
+      console.error("[workspace] nothing created: the account has no name yet");
+      return null;
+    }
     const { error } = await db.rpc("gestion_onboard", { p_name: name, p_kind: "owner" });
     if (error) {
       // Named in the server log so a blank first visit can be traced; the
@@ -216,12 +234,15 @@ export async function provisionDefaultWorkspace(): Promise<Identity | null> {
     return null;
   }
 
+  const displayName = displayNameFrom(resolved.profile, session.email);
+  const workspaces = namedSpaces(resolved.workspaces, session, displayName);
   return {
     userId: session.userId,
     email: session.email,
-    displayName: displayNameFrom(resolved.profile, session.email),
-    workspaces: resolved.workspaces,
-    active: pickActive(resolved.workspaces, await chosenWorkspace()),
+    contact: session.contact,
+    displayName,
+    workspaces,
+    active: pickActive(workspaces, await chosenWorkspace()),
   };
 }
 

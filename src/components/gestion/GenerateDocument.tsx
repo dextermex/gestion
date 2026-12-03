@@ -8,6 +8,7 @@ import type { DocumentKind } from "@/lib/documents/kinds";
 import { describeMissing, missingOf, type MissingLabels } from "@/lib/documents/missing";
 import { callJson } from "./call";
 import { useApiProblems } from "./ApiErrors";
+import { buttonClass } from "@/components/pro/button-class";
 
 /**
  * One document of the workspace, from one record: the control that asks
@@ -178,12 +179,12 @@ export default function GenerateDocument({
         <>
           <a
             href={`/api/documents/${encodeURIComponent(doc.documentId)}/fichier`}
-            className="inline-flex min-h-9 items-center rounded-lg border border-sand-200 bg-white px-3 text-xs font-semibold text-brand-700 hover:border-brand-300 hover:underline"
+            className={buttonClass("secondary", "sm")}
             data-doc-open={doc.documentId}
           >
             {label} · {labels.open}
           </a>
-          {doc.producedLabel && <span className="text-[11px] text-ink-soft">{doc.producedLabel}</span>}
+          {doc.producedLabel && <span className="text-xs text-ink-soft">{doc.producedLabel}</span>}
           <Button size="sm" variant="ghost" loading={sending} onClick={send} data-doc-send={doc.documentId}>
             {sentBefore ? labels.sendAgain : labels.send}
           </Button>
@@ -197,17 +198,17 @@ export default function GenerateDocument({
         </Button>
       )}
       {note && (
-        <span role="status" className="text-[11px] font-semibold text-emerald-800">
+        <span role="status" className="text-xs font-semibold text-emerald-800">
           {note}
         </span>
       )}
       {error && (
-        <span role="alert" className="text-[11px] font-semibold text-red-700">
+        <span role="alert" className="text-xs font-semibold text-red-700">
           {error}
         </span>
       )}
       {error && fixIn && (
-        <Link href={fixIn} className="inline-flex min-h-9 items-center text-[11px] font-semibold text-brand-700 hover:underline">
+        <Link href={fixIn} className="inline-flex min-h-9 items-center text-xs font-semibold text-brand-700 hover:underline pointer-coarse:min-h-11">
           {labels.openSettings}
         </Link>
       )}

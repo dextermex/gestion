@@ -26,6 +26,8 @@ export interface BillInput {
   direction: BillDirection;
   supplierContactId: string | null;
   unitId: string | null;
+  /** The property a bill for no lot in particular belongs to (entered from that property's page); the lot's own property wins. */
+  propertyId: string | null;
   category: BillCategory;
   subject: string;
   docNo: string;
@@ -72,6 +74,7 @@ export function parseBillInput(form: Record<string, unknown>): BillInput | { pro
     direction: form.direction === "income" ? "income" : "expense",
     supplierContactId: str(form.supplierContactId, 64) || null,
     unitId: str(form.unitId, 64) || null,
+    propertyId: str(form.propertyId, 64) || null,
     category,
     subject,
     docNo: str(form.docNo, 40),

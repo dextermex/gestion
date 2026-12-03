@@ -1,4 +1,5 @@
 import Link from "next/link";
+import PropertyFilter, { lotsOf, withProperty } from "@/components/gestion/PropertyFilter";
 import { Badge, Card, PageHeader, EmptyState } from "@/components/pro/ui";
 import { LegalNote, MetaBadge, Panel } from "@/components/gestion/bits";
 import { DepositLineActions, DepositReceive, DepositSettlementActions } from "@/components/gestion/DepositActions";
@@ -14,9 +15,16 @@ import { computeSettlement } from "@/domain/deposits/settlement";
 /** A restitution is in progress from the moment the keys are back until the last cent has left. */
 const inProgress = (status: DepositStatus) => status === "release_pending" || status === "partially_released" || status === "disputed";
 
-export default async function GarantiesPage() {
+export default async function GarantiesPage({ searchParams }: { searchParams: Promise<{ bien?: string }> }) {
+  const params = await searchParams;
   const { locale, d } = await getI18n();
-  const { DEPOSITS, ENDED_LEASES, LEASES, ORG, TODAY, generatedFor, leaseTenantNames, leaseUnitLabel } = await getDemo();
+  const { DEPOSITS: everyDeposit, ENDED_LEASES, LEASES, ORG, PROPERTIES, UNITS, TODAY, generatedFor, leaseTenantNames, leaseUnitLabel } = await getDemo();
+  // Narrowed to a property (`?bien=`): the guarantees of its lots' tenancies, running or ended.
+  const property = PROPERTIES.find((p) => p.id === params.bien) ?? null;
+  const lots = lotsOf(UNITS, property?.id ?? null);
+  const unitOfLease = (leaseId: string) => LEASES.find((l) => l.id === leaseId)?.unitId ?? ENDED_LEASES.find((l) => l.id === leaseId)?.unitId ?? null;
+  const DEPOSITS = lots ? everyDeposit.filter((x) => lots.has(unitOfLease(x.leaseId) ?? "")) : everyDeposit;
+  const filter = <PropertyFilter d={d} properties={PROPERTIES} current={property?.id ?? null} hrefFor={(id) => withProperty("/app/garanties", {}, id)} propertyTab="location" />;
   const sample = await isSampleData();
   const writable = !sample;
   const sampleNote = sample ? fmt(d.shell.sampleBanner, { cabinet: ORG.shortName }) : null;
@@ -25,9 +33,10 @@ export default async function GarantiesPage() {
 
   // A real account with nothing in it: say so rather than reach for a
   // showcase record that no longer exists.
-  if (DEPOSITS.length === 0)
+  if (everyDeposit.length === 0)
     return (
       <div>
+        <PageHeader title={d.garanties.title} subtitle={d.garanties.subtitle} />
         <EmptyState title={fmt(d.common.emptyTitle, { section: d.hubs.deposits })} body={d.common.emptyBody} />
       </div>
     );
@@ -95,6 +104,7 @@ export default async function GarantiesPage() {
   return (
     <div>
       <PageHeader title={d.garanties.title} subtitle={d.garanties.subtitle} />
+      {filter}
 
       <div className="grid grid-cols-1 items-start gap-5 lg:grid-cols-5">
         {settlements.length > 0 && (
@@ -112,7 +122,7 @@ export default async function GarantiesPage() {
 
             <div className="mt-4 grid grid-cols-1 gap-3 sm:grid-cols-3">
               <div className="rounded-xl bg-sand-50 p-3">
-                <p className="text-[11px] font-semibold uppercase tracking-wide text-ink-soft">
+                <p className="text-xs font-semibold uppercase tracking-wide text-ink-soft">
                   {d.garanties.deposit}
                 </p>
                 <p className="mt-0.5 font-display text-lg font-bold tabular-nums text-ink">
@@ -120,7 +130,7 @@ export default async function GarantiesPage() {
                 </p>
               </div>
               <div className="rounded-xl bg-sand-50 p-3">
-                <p className="text-[11px] font-semibold uppercase tracking-wide text-ink-soft">
+                <p className="text-xs font-semibold uppercase tracking-wide text-ink-soft">
                   {d.garanties.validRetentions}
                 </p>
                 <p className="mt-0.5 font-display text-lg font-bold tabular-nums text-ink">
@@ -128,7 +138,7 @@ export default async function GarantiesPage() {
                 </p>
               </div>
               <div className="rounded-xl bg-sand-50 p-3">
-                <p className="text-[11px] font-semibold uppercase tracking-wide text-ink-soft">
+                <p className="text-xs font-semibold uppercase tracking-wide text-ink-soft">
                   {d.garanties.dueToTenant}
                 </p>
                 <p className="mt-0.5 font-display text-lg font-bold tabular-nums text-emerald-700">

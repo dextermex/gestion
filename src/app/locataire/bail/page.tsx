@@ -7,6 +7,7 @@ import { getI18n } from "@/lib/i18n";
 import { fmt, ordinalDay } from "@/lib/i18n/config";
 import { getTenantView } from "@/lib/portal/space";
 import { depositStatusMeta, edlStatusMeta, euros, formatDate, leaseTypeMeta } from "@/lib/types";
+import { buttonClass } from "@/components/pro/button-class";
 
 /**
  * "Mon bail": the dossier the owner keeps, read as the tenant may read it.
@@ -82,7 +83,7 @@ export default async function TenantLeasePage() {
                   <p className="text-xs text-ink-soft">{formatDate(doc.createdAt, locale)}</p>
                 </div>
                 {doc.url && (
-                  <a href={doc.url} target="_blank" rel="noreferrer" className="inline-flex min-h-11 shrink-0 items-center gap-2 rounded-xl border border-sand-200 bg-white px-3.5 text-sm font-semibold text-brand-700 transition hover:border-brand-300">
+                  <a href={doc.url} target="_blank" rel="noreferrer" className={buttonClass("secondary", "sm", "shrink-0")}>
                     {d.tenant.docOpen}
                   </a>
                 )}
@@ -180,7 +181,7 @@ export default async function TenantLeasePage() {
           {!ended && (
             <Link
               href="/locataire/demandes?nouvelle=attestation"
-              className="tactile mt-4 inline-flex min-h-11 items-center gap-2 rounded-xl bg-brand-600 px-4 text-sm font-semibold text-white transition hover:bg-brand-700 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-600"
+              className={buttonClass("primary", "md", "mt-4")}
             >
               <Icon name="upload" size={18} className="shrink-0" />
               {d.tenant.sendCertificate}

@@ -74,7 +74,7 @@ describe("an archived property", () => {
     expect(lease.status).toBe("ended");
     expect(demo.leaseUnitLabel(lease)).toBe("Maison · Maison Weber");
     expect(demo.unitById(lease.unitId).label).toBe("Maison");
-    expect(demo.ENDED_LEASES).toEqual([{ id: rental.leaseId, label: "Maison · Maison Weber", tenant: "Anna Weber", rentCents: 125000 }]);
+    expect(demo.ENDED_LEASES).toEqual([{ id: rental.leaseId, label: "Maison · Maison Weber", tenant: "Anna Weber", rentCents: 125000, unitId: lease.unitId }]);
   });
 
   it("takes a dossier in preparation off the screens with its lot", async () => {

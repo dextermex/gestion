@@ -45,6 +45,12 @@ export interface DocumentFilter {
   words?: readonly string[];
   /** Only the pieces whose retention ends within the horizon. */
   purgeSoon?: boolean;
+  /**
+   * One property's pieces (those of the property, its lots, their tenancies
+   * and their interventions), read whole: a property's register is bounded,
+   * and the page narrows and pages it as it does the sample cabinet's.
+   */
+  propertyId?: string;
 }
 
 export const DEFAULT_MONTHS_BACK = 24;

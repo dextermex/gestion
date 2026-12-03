@@ -156,6 +156,105 @@ with a cut-out round the target, the headline, the ring, then the checklist.
 person to the first missing step. Both surfaces must use the same function,
 so an account started on one continues on the other.
 
+### A.7 What the web changed on 3 December 2026, and what the app has to match
+
+Found while checking two real sign-ups against the account system's records.
+The web is fixed. Each point marked **App** says where
+`dextermex/morada-mobile-app` stands: the first two are still open there, the
+last one is built and waits to be pushed.
+
+- **One confirmation mail, whose link works.** Setting a password makes the
+  account system withdraw every confirmation it had pending, the address's
+  included. The address used to be handed over at the e-mail step, so its
+  mail's link and code were dead by the time the person opened it (the web
+  then sent a second mail; the app sent none). The web now keeps the address
+  on the sign-up record (`morada_signup.email_typed`) and hands it to the
+  account system right after the password, in the same request
+  (`POST /api/signup/profile`, action `password`, which answers
+  `email: "sent" | "exists" | "unsent" | "none"`). An invitation's sign-up,
+  which waits for the confirmation, and an account that already has its
+  password still hand it over at once (`confirm: true`). `resumeStep()` is
+  unchanged; the web's own `funnelStep()` opens the password, not the address
+  a second time, when the page is read again between the two steps.
+  **App:** `saveEmail` still calls `auth.updateUser({ email })` before
+  `savePassword`, so its only mail is dead. Same order to adopt.
+- **The mail again, on request.** `POST /api/signup/profile`, action
+  `email_resend`, sends the confirmation to the pending address (nothing is
+  read from the request). The account screen offers it while an address
+  waits.
+- **A mail link's arrival says what the link did.** `#type=email_change`
+  (confirmed) and `error_code=otp_expired` (expired or used) are read by
+  `mailLinkArrival()` and answered in words; they used to show the message of
+  a failed Google or Apple sign-in. The link's tokens or refusal leave the
+  address at once.
+- **The account is named by its person.** "Georges Decker · +352 621 492 315",
+  never the bare digits, on the account screen, the locked screen and the
+  account menu (`src/lib/account-label.ts`).
+- **The sign-in door opens the space** for an account already signed in, once
+  the server itself read the session (`arrivalFor`, `serverSession`).
+- **Nothing is created before the sign-up is done.** `/app` asks
+  `signupUnfinished()` before it opens a space, and a space is never created
+  for an account without a name.
+  **App:** `sendPhoneCode` creates the account without `morada_signup`, and
+  the stamp that follows (`stampPhoneSignup`) races the store's own
+  `afterAuthChange`: read first, the bare account passes for one "from before
+  the funnel" and `provisionDefaultWorkspace()` opens its space at once, named
+  by its phone number (`displayNameFrom` falls back to it), sometimes twice.
+  Three spaces in production carry a number as their name, one account has
+  two. To adopt: pass `data: { morada_signup: { version: 1, stage: "role" } }`
+  with `signInWithOtp` (as the web does), never name a space by a number, and
+  let one provisioning run at a time. Meanwhile the web shows such a space
+  under its owner's name (`spaceName()`), without changing the stored name.
+- **Who the workspace is, before Stripe.** Between the offer's button and
+  Stripe's page, once: a person or a company (a switch, tapped or dragged),
+  the name, the address, a VAT number for a company. Saved by
+  `POST /api/espace/identite` in the identity columns of
+  `gestion.workspace_settings` and no others, then written on the Stripe
+  customer by the Checkout route (name, address, VAT number, and the address
+  given at sign-up when the customer has none). Known already, nothing is
+  asked.
+  **App:** Apple's sheet takes the payment and needs nothing from us, so
+  there the question comes after it, never before: once the trial has
+  started, before "Bienvenue", and it can be left for Profile. Same identity,
+  same columns, without the VAT number (Apple issues the invoice, and the
+  row has no column for it). The app has no server of ours in between: it
+  writes `gestion.workspace_settings` under the person's own token, in the
+  route's own two steps, with the rules of `src/lib/billing/identity.ts`
+  copied. Built on 3 December 2026 (`app/(onboarding)/lessor.tsx`,
+  `app/settings/lessor.tsx`, `src/lib/lessor.ts`), not pushed to the app's
+  repository yet. The fourth test of `e2e/signup/account.spec.ts` proves both
+  writes against the real policies: each surface reads what the other
+  saved, and another account can neither read nor change the row, whatever
+  id it names.
+- **The offer quotes the person's own lots, by the month or by the year.**
+  Two real trials had started at one lot in the lowest rent band, by the
+  year, one of them for a workspace letting nine properties: an account that
+  reached the offer without the answers (an older account, the locked
+  screen) was quoted the least a subscription bills, and the rhythm could
+  only be changed inside "Comprendre mon tarif". On the offer screen itself
+  there is now a switch (Mensuel, or Annuel with "2 mois offerts"), the lots
+  to the unit (one fewer, one more, or typed, 1 to 50) and the average rent
+  of the lots. The price is worked out in this order: the lots the workspace
+  already lets, each at its own rent (`GET /api/abonnement/etat` sends
+  them, `rents`), then the rent band for each lot counted beyond those: the
+  band chosen on the screen, else the band most of the let lots fall in,
+  else the one answered. Never fewer lots than are let; and without a rent
+  for a lot that needs one, no price is shown and the button waits (never
+  the lowest band in its place). `POST /api/abonnement/checkout` reads the
+  rents again, prices the offer the same way and carries `expected`, the
+  charge the screen showed: priced otherwise, nothing opens and the screen
+  shows the new figure first (409 `price_changed`). Stripe is charged by the
+  month, the quarter or the year as chosen (an inline price; quarterly is no
+  longer offered on the web and stays valid where it runs). The locked
+  screen's "resume" leads to the same offer instead of opening a payment
+  page priced on one lot. After Checkout the subscription still follows the
+  lots really let, each at its own rent (ARCHITECTURE.md, "Subscriptions");
+  the panel says so.
+  **App:** it already offers Mensuel and Annuel, with the lots and the rent
+  band in its own "Comprendre mon tarif" panel (screen 29). Whether it prices
+  the lots a workspace already lets at their own rents was not checked from
+  here: to look at when an existing workspace subscribes from the phone.
+
 ---
 
 ## Part B. How a payment is recorded, and what the web must do

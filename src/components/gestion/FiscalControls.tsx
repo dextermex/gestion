@@ -32,7 +32,7 @@ export default function FiscalControls({
   const href = (owner: string, year: number) => `/app/fiscalite?proprietaire=${encodeURIComponent(owner)}&exercice=${year}${detail ? "&vue=detail" : ""}`;
   return (
     <div className="crm-fiscal-controls">
-      <Select value={ownerId} onChange={(e) => router.push(href(e.target.value, taxYear))} aria-label={labels.owner} className="crm-filter crm-fiscal-owner">
+      <Select value={ownerId} onChange={(e) => router.push(href(e.target.value, taxYear))} aria-label={labels.owner} className="crm-filter crm-fiscal-owner crm-filter-control">
         {owners.map((o) => (
           <option key={o.id} value={o.id}>
             {o.name}

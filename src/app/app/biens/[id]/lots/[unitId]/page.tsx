@@ -8,7 +8,7 @@ import { propertyMenu } from "@/lib/gestion/property-menu";
 import { dossierOf } from "@/lib/gestion/dossier";
 import { getDatasetId, getDemo } from "@/lib/demo";
 import { buildPortfolio, findCard, isLettable, lotCard } from "@/lib/gestion/portfolio";
-import { euros, eurosWhole, formatDate, rentStatusMeta } from "@/lib/types";
+import { euros, eurosWhole, formatDate } from "@/lib/types";
 import { getI18n } from "@/lib/i18n";
 import { fmt, plural } from "@/lib/i18n/config";
 import {
@@ -17,7 +17,9 @@ import {
   History,
   Interventions,
   OccupancyPill,
+  OwedStat,
   Overview,
+  PropertyFinances,
   Rental,
   TabBar,
   Technical,
@@ -63,8 +65,8 @@ export default async function LotPage({
   const lettable = isLettable(unit);
 
   const visible: readonly Tab[] = lettable
-    ? ["apercu", "location", "technique", "interventions", "documents", "historique"]
-    : ["apercu", "technique", "interventions", "documents", "historique"];
+    ? ["apercu", "location", "finances", "technique", "interventions", "documents", "historique"]
+    : ["apercu", "finances", "technique", "interventions", "documents", "historique"];
   const tab: Tab = (visible as readonly string[]).includes(onglet ?? "") ? (onglet as Tab) : "apercu";
   const base = `/app/biens/${p.id}/lots/${unit.id}`;
   const menu = propertyMenu(card, demo, d, locale);
@@ -96,9 +98,9 @@ export default async function LotPage({
         <span className="text-ink">{unit.label}</span>
       </div>
 
-      {/* On a phone: the facts first, one full-width Modifier, the figures, then the photograph as a wide strip when there is one. */}
+      {/* On a phone: the facts first, one full-width Modifier, the figures with what is owed leading, then the photograph as a wide strip when there is one (e2e/tests/property-phone.spec.ts). */}
       <div className="mb-5 grid grid-cols-1 gap-5 lg:grid-cols-[minmax(0,22rem)_1fr]">
-        <div className="aspect-[4/3] w-full overflow-hidden rounded-2xl max-sm:aspect-[16/9]" data-cover>
+        <div className={`aspect-[4/3] w-full overflow-hidden rounded-2xl max-sm:order-last max-sm:aspect-[16/9] ${(unit.photoUrl ?? p.photoUrl) ? "" : "max-sm:hidden"}`} data-cover>
           <PropertyPhoto
             url={unit.photoUrl ?? p.photoUrl}
             kind={unit.kind === "commercial" || unit.kind === "office" ? "commercial" : "apartment"}
@@ -106,7 +108,7 @@ export default async function LotPage({
             rounded="rounded-2xl"
           />
         </div>
-        <div className="min-w-0 max-sm:flex max-sm:flex-col">
+        <div className="@container min-w-0 max-sm:flex max-sm:flex-col">
           <div className="flex flex-wrap items-center gap-2 max-sm:order-1">
             <Badge className="bg-brand-100 text-brand-800">{d.bien.badgeLot}</Badge>
             <Badge>{kindLabel}</Badge>
@@ -133,7 +135,7 @@ export default async function LotPage({
           )}
 
           {lettable && (
-            <div className="mt-4 grid grid-cols-2 gap-3 max-sm:order-6 xl:grid-cols-4">
+            <div className="mt-4 grid grid-cols-2 gap-3 max-sm:order-6 @3xl:grid-cols-4">
               <HeroStat
                 icon="user"
                 label={d.bien.tenant}
@@ -152,7 +154,8 @@ export default async function LotPage({
                 value={fmt(d.biens.perMonth, { amount: eurosWhole(line.monthlyCents, locale) })}
                 sub={!line.vacant ? `${euros(line.lease!.rentCents, locale)} + ${euros(line.lease!.chargesCents, locale)}` : undefined}
               />
-              <HeroStat icon="calendar" label={d.bien.thisMonth} value={line.status ? rentStatusMeta(d)[line.status].label : d.common.none} />
+              {/* What the tenant owes, every month together; this month's status when nothing is behind. */}
+              <OwedStat line={line} d={d} locale={locale} />
               <HeroStat icon="clock" label={d.bien.nextDue} value={card.nextDue ? formatDate(card.nextDue, locale) : d.common.none} />
             </div>
           )}
@@ -163,9 +166,10 @@ export default async function LotPage({
 
       {tab === "apercu" && <Overview card={card} demo={demo} d={d} locale={locale} real={real} base={base} />}
       {tab === "location" && lettable && <Rental card={card} demo={demo} d={d} locale={locale} real={real} />}
+      {tab === "finances" && <PropertyFinances card={card} demo={demo} d={d} locale={locale} real={real} base={base} />}
       {tab === "technique" && <Technical card={card} demo={demo} d={d} locale={locale} />}
-      {tab === "interventions" && <Interventions card={card} demo={demo} d={d} locale={locale} />}
-      {tab === "documents" && <Documents card={card} demo={demo} d={d} locale={locale} />}
+      {tab === "interventions" && <Interventions card={card} demo={demo} d={d} locale={locale} real={real} />}
+      {tab === "documents" && <Documents card={card} demo={demo} d={d} locale={locale} real={real} />}
       {tab === "historique" && <History card={card} demo={demo} d={d} locale={locale} />}
     </div>
   );

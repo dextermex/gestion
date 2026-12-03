@@ -157,7 +157,7 @@ export function CapitalEditor({
             {error}
           </p>
         )}
-        {!writable && sampleNote && <p className="mt-3 text-[11px] text-amber-900/80">{sampleNote}</p>}
+        {!writable && sampleNote && <p className="mt-3 text-xs text-amber-900/80">{sampleNote}</p>}
       </Modal>
     </>
   );
@@ -214,7 +214,7 @@ export function AdjustmentSteps({
 
   const dateField = (label: string, min?: string) => (
     <label className="block">
-      <span className="mb-1 block text-[11px] font-semibold uppercase tracking-wide text-ink-soft">{label}</span>
+      <span className="mb-1 block text-xs font-semibold uppercase tracking-wide text-ink-soft">{label}</span>
       <DateField value={date} min={min} max={todayISO} onChange={setDate} placeholder={labels.datePlaceholder} className="w-44 max-sm:w-full" disabled={busy} />
     </label>
   );
@@ -284,7 +284,7 @@ export function AdjustmentSteps({
           {error}
         </p>
       )}
-      {!writable && sampleNote && <p className="mt-2 max-w-56 text-[11px] text-amber-900/80">{sampleNote}</p>}
+      {!writable && sampleNote && <p className="mt-2 max-w-56 text-xs text-amber-900/80">{sampleNote}</p>}
     </div>
   );
 }

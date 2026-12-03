@@ -146,9 +146,9 @@ export default function InvitePanel({
                 <p className={"text-xs font-semibold " + (outcome.mailed ? "text-emerald-800" : "text-amber-800")}>
                   {outcome.mailed ? fmt(labels.mailed, { email: outcome.email }) : labels.notMailed}
                 </p>
-                <p className="mt-2 text-[11px] font-semibold text-ink-soft">{labels.linkLabel}</p>
+                <p className="mt-2 text-xs font-semibold text-ink-soft">{labels.linkLabel}</p>
                 <div className="mt-1 flex items-center gap-2">
-                  <code className="min-w-0 flex-1 truncate rounded-lg bg-white px-2.5 py-1.5 text-[11px] font-semibold text-brand-800">{outcome.link}</code>
+                  <code className="min-w-0 flex-1 truncate rounded-lg bg-white px-2.5 py-1.5 text-xs font-semibold text-brand-800">{outcome.link}</code>
                   <button
                     type="button"
                     onClick={() => copy(p.contactId, outcome.link)}
@@ -230,7 +230,7 @@ export default function InvitePanel({
   if (compact) {
     return (
       <div className="mt-5 border-t border-sand-100 pt-4">
-        <p className="mb-3 text-[11px] font-semibold uppercase tracking-wide text-ink-soft">{labels.title}</p>
+        <p className="mb-3 text-xs font-semibold uppercase tracking-wide text-ink-soft">{labels.title}</p>
         {sample && <p className="mb-3 text-xs text-ink-soft">{labels.sample}</p>}
         {rows}
       </div>

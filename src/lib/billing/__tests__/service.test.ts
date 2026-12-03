@@ -5,7 +5,7 @@ import { quote } from "@/domain/billing/pricing";
 import type { BillingRow } from "@/domain/billing/trial";
 import { offerQuote } from "@/lib/signup/offer";
 import {
-  META, PRODUCT, WINBACK_COUPON, checkoutBelongs, checkoutBranding, checkoutReturn, chooseRhythm, createCheckout, customerFacts, ensureSnapshot, findCustomer,
+  META, PRODUCT, WINBACK_COUPON, applyIdentity, checkoutBelongs, checkoutBranding, checkoutReturn, chooseRhythm, createCheckout, customerFacts, ensureSnapshot, findCustomer,
   nextQuote, pickSubscription, portalUrl, priceEffect, snapshotOf, stepLoyalty, subscriptionView, syncPrice, type BillingSnapshot, type CheckoutInput,
 } from "@/lib/billing/service";
 import { decideAccess, recordedRows, type AccessDeps } from "@/lib/billing/access";
@@ -119,7 +119,66 @@ describe("finding and creating the workspace's customer", () => {
     const { stripe, calls } = standIn((c) => c.path === "/v1/customers/search" ? { body: search([customer()]) } : c.path === "/v1/subscriptions" ? { body: list([]) } : undefined);
     await ensureSnapshot(stripe, { orgId: ORG, orgName: "Cabinet Test", email: "owner@example.lu", userId: "u1", locale: "fr" });
     expect(calls.some((c) => c.method === "POST")).toBe(false);
-    expect(customerFacts(customer({ metadata: { ...customer().metadata, [META.locale]: "lu", [META.rhythm]: "weekly" } }) as unknown as Stripe.Customer)).toMatchObject({ locale: "lu", rhythm: "quarter" });
+    expect(customerFacts(customer({ metadata: { ...customer().metadata, [META.locale]: "lu", [META.rhythm]: "weekly" } }) as unknown as Stripe.Customer)).toMatchObject({ locale: "lu", rhythm: "year" });
+    expect(customerFacts(customer({ metadata: { ...customer().metadata, [META.rhythm]: "month" } }) as unknown as Stripe.Customer).rhythm).toBe("month");
+  });
+});
+
+describe("who the workspace is, written on its customer before the payment page opens", () => {
+  const fresh: BillingSnapshot = { customer: { id: "cus_A", created: NOW, email: null, rhythm: "year", locale: "fr" }, subscription: null, everSubscribed: false };
+  const identity = { name: "Immo Decker S.à r.l.", address: { line1: "4, place de Paris", postal_code: "2314", city: "Luxembourg", country: "LU" } };
+
+  it("writes the name, the address and, for a customer that has none, the address the account gave at sign-up", async () => {
+    const { stripe, calls } = standIn((c) => (c.method === "POST" && c.path === "/v1/customers/cus_A" ? { body: customer() } : undefined));
+    expect(await applyIdentity(stripe, fresh, { ...identity, email: "georges@example.lu" })).toEqual({ details: true, vat: false });
+    expect(calls).toHaveLength(1);
+    expect(Object.fromEntries(calls[0].form)).toEqual({
+      name: "Immo Decker S.à r.l.", "address[line1]": "4, place de Paris", "address[postal_code]": "2314", "address[city]": "Luxembourg", "address[country]": "LU", email: "georges@example.lu",
+    });
+    // A customer that has its address keeps it: the one Stripe's own page took is the person's to change there.
+    const withEmail = { ...fresh, customer: { ...fresh.customer, email: "owner@example.lu" } };
+    const second = standIn((c) => (c.path === "/v1/customers/cus_A" ? { body: customer() } : undefined));
+    await applyIdentity(second.stripe, withEmail, { ...identity, email: "georges@example.lu" });
+    expect(second.calls[0].form.has("email")).toBe(false);
+  });
+
+  it("adds a company's VAT number once, as a European one, and leaves one Stripe already holds", async () => {
+    const taxId = { id: "txi_1", object: "tax_id", type: "eu_vat", value: "LU12345678" };
+    const first = standIn((c) => {
+      if (c.method === "POST" && c.path === "/v1/customers/cus_A") return { body: customer() };
+      if (c.method === "GET" && c.path === "/v1/customers/cus_A/tax_ids") return { body: list([]) };
+      if (c.method === "POST" && c.path === "/v1/customers/cus_A/tax_ids") return { body: taxId };
+      return undefined;
+    });
+    expect(await applyIdentity(first.stripe, fresh, { ...identity, vat: "LU12345678" })).toEqual({ details: true, vat: true });
+    const created = first.calls.find((c) => c.method === "POST" && c.path.endsWith("/tax_ids"));
+    expect(Object.fromEntries(created!.form)).toEqual({ type: "eu_vat", value: "LU12345678" });
+    const again = standIn((c) => {
+      if (c.method === "POST" && c.path === "/v1/customers/cus_A") return { body: customer() };
+      if (c.method === "GET" && c.path === "/v1/customers/cus_A/tax_ids") return { body: list([taxId]) };
+      return undefined;
+    });
+    expect(await applyIdentity(again.stripe, fresh, { ...identity, vat: "LU12345678" })).toEqual({ details: true, vat: true });
+    expect(again.calls.some((c) => c.method === "POST" && c.path.endsWith("/tax_ids"))).toBe(false);
+  });
+
+  it("never throws: a number Stripe will not take, or a customer it cannot update, is left for its payment page to ask", async () => {
+    vi.spyOn(console, "error").mockImplementation(() => undefined);
+    const refused = standIn((c) => {
+      if (c.method === "POST" && c.path === "/v1/customers/cus_A") return { body: customer() };
+      if (c.method === "GET" && c.path === "/v1/customers/cus_A/tax_ids") return { body: list([]) };
+      if (c.method === "POST" && c.path === "/v1/customers/cus_A/tax_ids") return { status: 400, body: { error: { type: "invalid_request_error", code: "tax_id_invalid", message: "Invalid value for eu_vat." } } };
+      return undefined;
+    });
+    expect(await applyIdentity(refused.stripe, fresh, { ...identity, vat: "LU00000000" })).toEqual({ details: true, vat: false });
+    const down = standIn(() => ({ status: 500, body: { error: { type: "api_error", message: "down" } } }));
+    expect(await applyIdentity(down.stripe, fresh, identity)).toEqual({ details: false, vat: false });
+  });
+
+  it("touches nothing on a customer that has had a subscription: those details are changed in Stripe's own portal", async () => {
+    const { stripe, calls } = standIn(() => undefined);
+    expect(await applyIdentity(stripe, { ...fresh, everSubscribed: true }, { ...identity, vat: "LU12345678", email: "georges@example.lu" })).toEqual({ details: false, vat: false });
+    expect(calls).toEqual([]);
   });
 });
 
@@ -131,6 +190,9 @@ describe("reading the subscription", () => {
     });
     expect(view({}, { [META.reminders]: "d7" }).reminders).toEqual(["d7"]);
     expect(view({}, {}, { price: price({ unit_amount: 100_000, recurring: { interval: "year", interval_count: 1 } }) })).toMatchObject({ rhythm: "year", charged: 100_000 });
+    // A price charged every month is the monthly rhythm; any other count of months is nobody's, and the mark stands in.
+    expect(view({}, {}, { price: price({ unit_amount: 4_200, recurring: { interval: "month", interval_count: 1 } }) })).toMatchObject({ rhythm: "month", charged: 4_200 });
+    expect(view({}, { [META.rhythm]: "year" }, { price: price({ unit_amount: 4_200, recurring: { interval: "month", interval_count: 2 } }) }).rhythm).toBe("year");
     expect(view({ trial_end: null })).toMatchObject({ paidFrom: NOW - DAY });
   });
 
@@ -269,6 +331,21 @@ describe("Checkout", () => {
     expect(f.get(`metadata[${META.rhythm}]`)).toBe("year");
     expect(f.get("subscription_data[trial_period_days]")).toBe("30");
     expect(f.get("cancel_url")).toBe("https://app.morada.lu/inscription?etape=offre&retour=annule");
+  });
+
+  it("charges every month when the person chose the month: the grid's monthly figure, a monthly price, nothing else changed", async () => {
+    const { stripe, calls } = standIn(priced);
+    const offer = { units: 5, band: 1, billing: "month" as const };
+    await createCheckout(stripe, input({ quote: offerQuote(offer), offer, source: "signup" }));
+    const f = form(calls);
+    // Five lots in the second band (14 € a lot): 70 € every month.
+    expect(f.get("line_items[0][price_data][unit_amount]")).toBe("7000");
+    expect(f.get("line_items[0][price_data][recurring][interval]")).toBe("month");
+    expect(f.get("line_items[0][price_data][recurring][interval_count]")).toBe("1");
+    expect(f.get(`metadata[${META.rhythm}]`)).toBe("month");
+    expect(f.get(`subscription_data[metadata][${META.rhythm}]`)).toBe("month");
+    expect(f.get(`metadata[${META.units}]`)).toBe("5");
+    expect(f.get("subscription_data[trial_period_days]")).toBe("30");
   });
 
   it("applies the one-time offer through a coupon installed once, a quarter off for twelve months, without promotion codes", async () => {

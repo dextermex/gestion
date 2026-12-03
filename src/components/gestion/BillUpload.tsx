@@ -42,6 +42,9 @@ export default function BillUpload({
   writable,
   trigger = "button",
   triggerLabel,
+  property = null,
+  defaultUnitId = "",
+  returnTo = "/app/finance",
 }: {
   d: Dict;
   inbox: string;
@@ -54,6 +57,12 @@ export default function BillUpload({
   /** How the way in is drawn: a button, or the round action of a screen's head. */
   trigger?: "button" | "round";
   triggerLabel?: string;
+  /** Opened from a property's page: a bill on no lot in particular is that property's. */
+  property?: { id: string; name: string } | null;
+  /** The lot the bill starts on (a lot's own page). */
+  defaultUnitId?: string;
+  /** Where a session that ended sends the person back to. */
+  returnTo?: string;
 }) {
   const [open, setOpen] = useState(false);
   const upload = (
@@ -82,6 +91,9 @@ export default function BillUpload({
           unitOptions={unitOptions}
           ocr={ocr}
           writable={writable}
+          property={property}
+          defaultUnitId={defaultUnitId}
+          returnTo={returnTo}
           onClose={() => setOpen(false)}
         />
       )}
@@ -98,6 +110,9 @@ function BillModal({
   unitOptions,
   ocr,
   writable,
+  property,
+  defaultUnitId,
+  returnTo,
   onClose,
 }: {
   d: Dict;
@@ -106,6 +121,9 @@ function BillModal({
   unitOptions: Array<{ id: string; label: string }>;
   ocr: BillOcr | null;
   writable: boolean;
+  property: { id: string; name: string } | null;
+  defaultUnitId: string;
+  returnTo: string;
   onClose: () => void;
 }) {
   const router = useRouter();
@@ -130,7 +148,7 @@ function BillModal({
   const [cashflow, setCashflow] = useState(true);
   // No lot and no category are chosen for the person: a bill for a whole building sits on no lot,
   // and the category is the fiscal bucket the tax pack reads, so it is picked, never assumed.
-  const [unitId, setUnitId] = useState("");
+  const [unitId, setUnitId] = useState(defaultUnitId);
   const [category, setCategory] = useState("");
   const [vat, setVat] = useState("17");
   const [amount, setAmount] = useState("");
@@ -196,6 +214,7 @@ function BillModal({
     amount: d.finance.amountTotal,
     date: d.finance.billDocDate,
     unit: d.finance.billUnit,
+    property: d.finance.billUnit,
     supplier: d.finance.billSupplier,
   };
 
@@ -217,7 +236,7 @@ function BillModal({
       const form = new FormData();
       if (file && file.size > IN_REQUEST_MAX_BYTES) {
         // Larger than a request carries: straight to the bucket first, then the bill names it.
-        const put = await putInBucket(file, "/app/finance");
+        const put = await putInBucket(file, returnTo);
         if (!put) return;
         if (!("path" in put)) {
           setProblem(apiProblem(put.status, put.payload, d.apiErrors, { fallback: d.finance.billFailed, maxMb: MAX_DOCUMENT_BYTES / (1024 * 1024), codes: { unsupported_type: d.finance.billBadType } }));
@@ -236,6 +255,7 @@ function BillModal({
       form.set("paid", paid ? "true" : "false");
       form.set("cashflow", cashflow ? "true" : "false");
       form.set("unitId", unitId);
+      if (property) form.set("propertyId", property.id);
       form.set("category", category);
       form.set("vatRate", vat);
       form.set("amount", amount);
@@ -248,7 +268,7 @@ function BillModal({
       } else {
         const refusal = apiProblem(res.status, res.payload, d.apiErrors, {
           keepsInput: true,
-          returnTo: "/app/finance",
+          returnTo,
           fallback: d.finance.billFailed,
           fields: fieldLabels,
           maxMb: MAX_DOCUMENT_BYTES / (1024 * 1024),
@@ -313,7 +333,7 @@ function BillModal({
           </Field>
           <Field label={d.finance.billUnit}>
             <Select value={unitId} onChange={(e) => setUnitId(e.target.value)}>
-              <option value="">{d.finance.billUnitNone}</option>
+              <option value="">{property ? fmt(d.finance.billUnitWhole, { property: property.name }) : d.finance.billUnitNone}</option>
               {unitOptions.map((u) => (
                 <option key={u.id} value={u.id}>
                   {u.label}
