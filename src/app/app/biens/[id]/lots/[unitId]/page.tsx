@@ -168,7 +168,7 @@ export default async function LotPage({
       {tab === "location" && lettable && <Rental card={card} demo={demo} d={d} locale={locale} real={real} />}
       {tab === "finances" && <PropertyFinances card={card} demo={demo} d={d} locale={locale} real={real} base={base} />}
       {tab === "technique" && <Technical card={card} demo={demo} d={d} locale={locale} />}
-      {tab === "interventions" && <Interventions card={card} demo={demo} d={d} locale={locale} />}
+      {tab === "interventions" && <Interventions card={card} demo={demo} d={d} locale={locale} real={real} />}
       {tab === "documents" && <Documents card={card} demo={demo} d={d} locale={locale} real={real} />}
       {tab === "historique" && <History card={card} demo={demo} d={d} locale={locale} />}
     </div>

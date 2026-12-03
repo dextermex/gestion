@@ -39,6 +39,7 @@ const labels: MessagesLabels = {
   tabRequests: m.tabRequests,
   requestsElsewhere: fr.messages.requestsElsewhere,
   seeRequests: fr.bien.allInterventions,
+  openLease: fr.loyers.openLease,
   requestBadge: m.requestBadge,
   emptyThreads: m.emptyThreads,
   emptyRequests: m.emptyRequests,

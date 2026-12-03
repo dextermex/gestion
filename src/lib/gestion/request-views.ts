@@ -64,6 +64,7 @@ export function messagesLabels(d: Dict): MessagesLabels {
     requestsHint: m.requestsHint,
     requestsElsewhere: m.requestsElsewhere,
     seeRequests: d.bien.allInterventions,
+    openLease: d.loyers.openLease,
     detailsTitle: m.detailsTitle,
     refuse: m.refuse,
     fieldTenant: m.fieldTenant,

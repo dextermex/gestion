@@ -179,10 +179,11 @@ export default async function BailDetailPage({
   const renewal =
     l.type === "commercial" && l.endDate ? commercialRenewalCalendar(l.startDate, l.endDate) : null;
 
+  // The VAT on today's rent: the option counts from the day it takes effect, never from a fixed date.
   const vatLine = rentVat(
     l.rentCents + l.chargesCents,
     l.vatRegime,
-    "2026-08-01",
+    TODAY,
     l.vatOption?.effectiveFrom ?? null,
   );
 

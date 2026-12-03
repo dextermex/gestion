@@ -1,4 +1,6 @@
 import Link from "next/link";
+import InterventionSheet from "@/components/gestion/InterventionSheet";
+import { dayKey } from "@/lib/portal/format";
 import { decompteBalance } from "@/lib/gestion/charges";
 import { documentsOf } from "@/lib/documents/of-property";
 import { Badge, Card, EmptyState } from "@/components/pro/ui";
@@ -27,6 +29,7 @@ import {
   formatMonth,
   formatNumber,
   rentStatusMeta,
+  workOrderStatusMeta,
   chargePeriodStatusMeta,
   deadlineStatusMeta,
   ticketSeverityMeta,
@@ -1013,15 +1016,22 @@ export function Interventions({
   demo,
   d,
   locale,
+  real = false,
 }: {
   card: PropertyCard;
   demo: DemoData;
   d: Dict;
   locale: Locale;
+  real?: boolean;
 }) {
   const tickets = ticketsFor(demo, card);
   const sMeta = ticketStatusMeta(d);
   const vMeta = ticketSeverityMeta(d);
+  // Each opens on the same sheet as in Interventions: the work order, its artisan, its date, its closing.
+  const woMeta = workOrderStatusMeta(d);
+  const artisans = demo.CONTACTS.filter((c) => c.roles.includes("artisan")).map((c) => ({ id: c.id, name: c.name }));
+  const sheetLabels = { ...d.interventions, close: d.common.close, datePlaceholder: d.loyers.datePlaceholder };
+  const sampleNote = real ? null : fmt(d.shell.sampleBanner, { cabinet: demo.ORG.shortName });
   // Asked for here, an intervention is this property's: on this lot, or on one of the building's.
   const lot = card.single?.unit.id;
   const add = (
@@ -1062,6 +1072,17 @@ export function Interventions({
             </span>
             <MetaBadge meta={vMeta[t.severity]} />
             <MetaBadge meta={sMeta[t.status]} />
+            <InterventionSheet
+              ticket={{ id: t.id, ref: t.ref, title: t.title, unitLabel: t.unitLabel, closed: isTicketClosed(t.status), workOrder: t.workOrder, waiting: t.status === "pending_tenant", dueOn: t.slaDueAt ? dayKey(t.slaDueAt) : null }}
+              ticketMeta={sMeta[t.status]}
+              workOrderMeta={t.workOrder ? woMeta[t.workOrder.status] : null}
+              artisans={artisans}
+              todayISO={demo.TODAY}
+              locale={locale}
+              writable={real}
+              sampleNote={sampleNote}
+              labels={sheetLabels}
+            />
           </li>
         ))}
       </ul>

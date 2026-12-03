@@ -113,6 +113,8 @@ export interface MessagesLabels {
   /** Where the requests are followed: Interventions, their home. */
   requestsElsewhere: string;
   seeRequests: string;
+  /** The way from a tenancy's conversation to its lease. */
+  openLease: string;
   requestBadge: string;
   emptyThreads: string;
   emptyRequests: string;
@@ -647,6 +649,12 @@ export default function MessagesCenter({
                   <h2 className="truncate font-display text-base font-bold text-ink">{active.participantName}</h2>
                   <p className="truncate text-xs text-ink-soft">{active.isTenancy ? active.scopeLabel : [active.subject, active.scopeLabel].filter(Boolean).join(" · ")}</p>
                 </div>
+                {/* A tenancy's conversation leads to its lease, and from there to its property. */}
+                {active.leaseId && (
+                  <Link href={`/app/baux/${encodeURIComponent(active.leaseId)}`} className="inline-flex min-h-10 shrink-0 items-center rounded-xl px-2 text-sm font-semibold text-brand-700 hover:underline" data-thread-lease>
+                    {labels.openLease}
+                  </Link>
+                )}
               </div>
 
               <div ref={bodyRef} id="messages-body" className="relative space-y-3 overflow-y-auto overscroll-y-contain px-4 py-4 max-lg:min-h-0 max-lg:flex-1 lg:h-[62vh] lg:min-h-[26rem] lg:px-5">

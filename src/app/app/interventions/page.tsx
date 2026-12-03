@@ -81,6 +81,7 @@ export default async function InterventionsPage({ searchParams }: { searchParams
       </div>
     );
 
+  const propertyOfUnit = new Map(demo.UNITS.map((u) => [u.id, u.propertyId]));
   const severityMeta = ticketSeverityMeta(d);
   const statusMeta = ticketStatusMeta(d);
   const workOrderMeta = workOrderStatusMeta(d);
@@ -170,7 +171,16 @@ export default async function InterventionsPage({ searchParams }: { searchParams
                       {[t.ref, formatDate(t.createdAt, locale), t.source === "tenant" ? d.interventions.fromTenant : null].filter(Boolean).join(" · ")}
                     </p>
                   </td>
-                  <td className="px-3 py-3 text-xs text-ink-soft" data-label={d.interventions.colUnit}>{t.unitLabel || d.common.none}</td>
+                  <td className="px-3 py-3 text-xs text-ink-soft" data-label={d.interventions.colUnit}>
+                    {/* The way to its property, on the tab that lists the property's interventions. */}
+                    {propertyOfUnit.get(t.unitId) ? (
+                      <Link href={`/app/biens/${encodeURIComponent(propertyOfUnit.get(t.unitId)!)}?onglet=interventions`} className="hover:text-brand-700 hover:underline">
+                        {t.unitLabel || d.common.none}
+                      </Link>
+                    ) : (
+                      t.unitLabel || d.common.none
+                    )}
+                  </td>
                   <td className="px-3 py-3 text-right" data-label={d.interventions.colSeverity}>
                     <MetaBadge meta={severityMeta[t.severity]} />
                   </td>
