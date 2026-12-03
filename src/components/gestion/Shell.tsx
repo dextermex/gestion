@@ -264,6 +264,9 @@ export default function GestionShell({
   const [createLease, setCreateLease] = useState<string | null>(null);
   // The lot or the property a screen named when it opened the intervention sheet: the sheet starts there.
   const [createPlace, setCreatePlace] = useState<{ unitId: string | null; propertyId: string | null }>({ unitId: null, propertyId: null });
+  // Each opening is a sheet of its own: one opened again while the last is still closing starts blank,
+  // on its own lot, instead of keeping what the last one held.
+  const [createSeq, setCreateSeq] = useState(0);
   // A screen's own action row (Hero.tsx) opens the same creation sheets as "+ Nouveau".
   useEffect(() => {
     const open = (e: Event) => {
@@ -273,6 +276,7 @@ export default function GestionShell({
       else if (QUICK_KINDS.has(kind)) {
         setCreateLease(typeof detail === "string" ? null : (detail.leaseId ?? null));
         setCreatePlace(typeof detail === "string" ? { unitId: null, propertyId: null } : { unitId: detail.unitId ?? null, propertyId: detail.propertyId ?? null });
+        setCreateSeq((n) => n + 1);
         setCreateKind(kind);
       }
     };
@@ -468,7 +472,11 @@ export default function GestionShell({
             <QuickAddMenu
               items={QUICK_ADD}
               label={d.shell.newButton}
-              onPick={(k) => (k === "property" ? router.push("/app/biens/nouveau") : setCreateKind(k))}
+              onPick={(k) => {
+                if (k === "property") return router.push("/app/biens/nouveau");
+                setCreateSeq((n) => n + 1);
+                setCreateKind(k);
+              }}
             />
             <UserMenu email={shell.userEmail} name={shell.userName} d={d} signedIn={shell.signedIn} />
           </ScrollHeader>
@@ -518,12 +526,16 @@ export default function GestionShell({
           onCreate={(k) => {
             setPaletteOpen(false);
             if (k === "property") router.push("/app/biens/nouveau");
-            else setCreateKind(k);
+            else {
+              setCreateSeq((n) => n + 1);
+              setCreateKind(k);
+            }
           }}
           reduced={Boolean(reduced)}
         />
 
         <CreateDialog
+          key={createSeq}
           kind={createKind}
           onClose={() => {
             setCreateKind(null);

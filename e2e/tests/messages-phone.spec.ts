@@ -137,10 +137,10 @@ test.describe("on the phone", () => {
     await rows(page).filter({ hasText: tenant.last }).click();
     const name = `${tenant.first} ${tenant.last}`;
     await expect(chatHeading(page, name)).toBeVisible();
-    // The list, the title and the tabs have stepped aside.
+    // The list, the title and the line about requests have stepped aside.
     await expect(rows(page).first()).toBeHidden();
     await expect(page.getByRole("heading", { level: 1, name: "Messages" })).toBeHidden();
-    await expect(page.getByRole("tab", { name: /Demandes/ })).toBeHidden();
+    await expect(page.locator("[data-requests-home]")).toBeHidden();
     await expect(page.locator("#messages-body").getByText(firstWord)).toBeVisible();
     const card = page.locator(`[data-request="${requestId}"]`);
     await expect(card).toContainText(requestTitle);

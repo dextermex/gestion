@@ -140,12 +140,13 @@ test("the owner reads the chat, answers, tracks the request and opens an interve
   await expect(card).toContainText(requestTitle);
   await expect(card).toContainText("À traiter");
   await expect(card.locator("img[alt='evier.png']")).toHaveCount(1);
-  // Demandes tracks it; opening it lands back in the conversation, at the card.
-  await page.getByRole("tab", { name: /Demandes/ }).click();
-  const row = page.getByRole("row").filter({ hasText: requestTitle });
+  // Interventions tracks it, the requests' home; its sheet leads back to the conversation, at the card.
+  await page.goto("/app/interventions");
+  const row = page.locator("[data-requests-desk]").getByRole("row").filter({ hasText: requestTitle });
   await expect(row).toContainText(`${tenant.first} ${tenant.last}`);
   await expect(row).toContainText("À traiter");
   await row.getByRole("button").click();
+  await page.locator(`[data-request-sheet="${requestId}"] [data-request-thread]`).click();
   await expect(page).toHaveURL(new RegExp(`demande=${requestId}`));
   await expect(card).toBeVisible();
   // A reply, in the same conversation.
