@@ -58,6 +58,10 @@ link use `{{ .ConfirmationURL }}`, preserving the real single-use verification
 token and the configured redirect. Do not replace this with a plain site URL.
 
 `docs/auth-email-preview.html` is a safe English design preview, without a token.
+The four templates wear the app's own look (the logo tile served by the app, the
+“morada gestion” wordmark, the cool ground), the same as the product's other
+e-mails (`src/lib/delivery/layout.ts`). After a change to
+`scripts/build-auth-emails.mjs`, paste all four again.
 Regenerate the templates with `node scripts/build-auth-emails.mjs` after edits.
 The emails use inline styles and table layout for mail clients, with no tracking
 pixels, external font dependencies or JavaScript. Test Gmail, Apple Mail and a

@@ -27,7 +27,9 @@ const luc = { id: "user-luc", email: "luc.weber@example.lu" };
 const nora = { id: "user-nora", email: "nora.adam@example.lu" };
 
 const today = new Date().toISOString().slice(0, 10);
-const endOfMonth = addDays(addMonths(`${today.slice(0, 7)}-01`, 1), -1);
+// A tenancy ends after the day it starts: on the last day of a month, the departure is the last day of the next.
+const endOfThisMonth = addDays(addMonths(`${today.slice(0, 7)}-01`, 1), -1);
+const endOfMonth = endOfThisMonth > today ? endOfThisMonth : addDays(addMonths(`${today.slice(0, 7)}-01`, 2), -1);
 
 const technical = (title: string, description: string) =>
   parseRequestInput({ kind: "technical", category: "plumbing", severity: "priority", title, description })!;

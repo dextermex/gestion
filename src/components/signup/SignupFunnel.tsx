@@ -54,7 +54,18 @@ export const SETUP_MS = 3200;
 const EMAIL_CODE_MIN = 6;
 const EMAIL_CODE_MAX = 8;
 const EMAIL_CODE = new RegExp(`^\\d{${EMAIL_CODE_MIN},${EMAIL_CODE_MAX}}$`);
-const emailCodeSlots = (typed: number) => Math.min(EMAIL_CODE_MAX, Math.max(EMAIL_CODE_MIN, typed));
+/**
+ * How many digits the account system puts in an e-mail code, so the field
+ * shows that many boxes from the start: six on the hosted project (its
+ * "Email OTP length", set to 6 on 30 Nov 2026). NEXT_PUBLIC_EMAIL_CODE_LENGTH
+ * says otherwise (6 to 8) where that setting differs. A longer code is still
+ * accepted, and the field grows a box for each digit typed past the sixth.
+ */
+const EMAIL_CODE_LENGTH = (() => {
+  const n = Number(process.env.NEXT_PUBLIC_EMAIL_CODE_LENGTH);
+  return Number.isInteger(n) && n >= EMAIL_CODE_MIN && n <= EMAIL_CODE_MAX ? n : EMAIL_CODE_MIN;
+})();
+const emailCodeSlots = (typed: number) => Math.min(EMAIL_CODE_MAX, Math.max(EMAIL_CODE_LENGTH, typed));
 /** The design preview's billing: payments on, a trial to offer, so every screen can be seen; `let` lots already let (`?loues=`), at rents across the bands. */
 const PREVIEW_RENTS = [95000, 125000, 148000, 182000, 215000];
 const previewBilling = (let_: number): BillingState => ({ configured: true, access: "locked", reason: "no_trial", trialOffered: true, rents: Array.from({ length: Math.min(Math.max(0, let_), 60) }, (_, i) => PREVIEW_RENTS[i % PREVIEW_RENTS.length]) });
@@ -753,7 +764,7 @@ export default function SignupFunnel({ locale: initialLocale, preview = false, p
         if (invited && result.emailPending === true) go("email-code"); else await continueAfterEmail(result.next);
       } else if (step === "email-code") {
         const token = String(data.get("email-code") ?? "").replace(/\s/g, "");
-        if (!EMAIL_CODE.test(token)) { invalid(c.invalidCode, "email-code"); return; }
+        if (!EMAIL_CODE.test(token)) { invalid(c.invalidEmailCode, "email-code"); return; }
         if (!preview) {
           const result = await getSupabase().auth.verifyOtp({ email, token, type: "email_change" });
           if (result.error) { invalid(errorMessage("verify", result.error, c), "email-code"); return; }

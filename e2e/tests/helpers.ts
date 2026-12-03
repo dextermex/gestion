@@ -255,10 +255,10 @@ export async function letLot(page: Page, unitId: string, tenant: Person, rent = 
   await page.getByRole("button", { name: "Activer la location" }).click();
   let link: string | null = null;
   if (invite) {
-    // The wizard stays to say how the invitation went: the rental is active, and the link is handed over.
-    const done = page.locator("[data-activated]");
+    // A dialog says how the invitation went: the rental is active, and the link is handed over.
+    const done = page.getByRole("dialog", { name: "La location est active." });
     await expect(done).toBeVisible({ timeout: 30_000 });
-    await expect(done).toContainText("La location est active.");
+    await expect(done.locator("[data-invite]")).toHaveCount(1);
     const code = done.locator("code").filter({ hasText: "/invitation/" });
     await expect(code).toBeVisible();
     link = (await code.textContent())?.trim() ?? "";
