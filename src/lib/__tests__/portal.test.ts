@@ -26,7 +26,8 @@ import { ORG, OTHER_ORG, ctxFor, departOn, dossier, hydrate, letTo, seedProperty
 const today = new Date().toISOString().slice(0, 10);
 const thisMonth = `${today.slice(0, 7)}-01`;
 const nextMonth = addMonths(thisMonth, 1);
-const lastDayOfMonth = addDays(nextMonth, -1);
+// A tenancy ends after the day it starts: on the last day of a month, the departure is the last day of the next.
+const lastDayOfMonth = addDays(nextMonth, -1) > today ? addDays(nextMonth, -1) : addDays(addMonths(nextMonth, 1), -1);
 const BASE = "https://app.morada.lu";
 
 const ANNA = { firstName: "Anna", lastName: "Weber", email: "Anna.Weber@example.lu", phone: "+352 621 000 001" };

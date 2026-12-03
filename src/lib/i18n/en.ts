@@ -1189,6 +1189,10 @@ export const en: Dict = {
     inviteAtActivation: "Invite {names} to the tenant space by e-mail",
     inviteAtActivationHint: "Each tenant invited receives a link to their space: rent, receipts, documents and requests.",
     activatedTitle: "The rental is active.",
+    activatedLead: "Here is where each tenant's invitation to their space stands.",
+    inviteSent: "Sent",
+    inviteToShare: "Link to pass on",
+    inviteNotSent: "Not sent",
     activationMissing: "Before activating, this is missing:",
     activationIncomplete: "The dossier has no tenant or no rent yet.",
     documentsNote: "Uploading documents arrives in a later step of the product. You can activate the rental now and complete the dossier later from the property sheet.",
@@ -3415,12 +3419,13 @@ export const en: Dict = {
     emailCode: "Code received by e-mail",
     emailChanged: "E-mail address updated.",
     emailFailed: "The address could not be changed. Try again in a moment.",
-    codeInvalid: "Enter the 6-digit code.",
+    codeInvalid: "Enter the whole code you received.",
     cancel: "Cancel",
 
     // The invitation: the e-mail, then the page the link opens
     invite: {
       mailSubject: "Your home is waiting for you on Morada: {home}",
+      mailEyebrow: "Tenant space",
       mailHello: "Hello {name},",
       mailBody: "{org} is opening your tenant space for {home}. Your lease, your payments and your requests will be there, in one place.",
       mailButton: "Open my space",

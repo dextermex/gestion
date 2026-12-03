@@ -2,7 +2,7 @@ import { mkdirSync, writeFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 
 // Generate the hosted Supabase templates and a safe, token-free design preview.
-// No external images, tracking, web fonts, JavaScript or client-specific effects.
+// One image (the logo tile, served by the app); no tracking, web fonts, JavaScript or client-specific effects.
 const copy = {
   fr: {
     code: "Votre code de confirmation",
@@ -59,29 +59,43 @@ function localizedSubject(kind) {
   if (subject.length > 255) throw new Error(`Auth subject exceeds 255 characters: ${kind}`);
   return subject;
 }
+// The look is the app's own and the same as the product's other e-mails
+// (src/lib/delivery/layout.ts: keep the two alike): the logo tile and the
+// "morada gestion" wordmark over the workspace's cool ground, a white card
+// with a hairline edge, one pill button, the code in a box of its own. The
+// one image is the logo tile, served by the app; where images are off, its
+// cell still shows as a teal square beside the wordmark.
+const FONT = "-apple-system,BlinkMacSystemFont,'Segoe UI',Inter,Roboto,Helvetica,Arial,sans-serif";
+const MONO = "ui-monospace,SFMono-Regular,'SF Mono',Menlo,Consolas,'Liberation Mono',monospace";
+const LOGO = "https://app.morada.lu/icons/icon-192.png";
+const HOME = "https://app.morada.lu";
+
 function render(kind, preview = false) {
   const t = (select) => preview ? escape(select(copy.en)) : localized(select);
   const link = preview ? "https://app.morada.lu/inscription" : "{{ .ConfirmationURL }}";
   return `<!doctype html>
 <html lang="${t(c => c.lang)}">
 <head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="color-scheme" content="light"><title>${t(c => c[kind][0])}</title></head>
-<body style="margin:0;padding:0;background:#f6f3ee;color:#173d42;font-family:Arial,Helvetica,sans-serif;-webkit-text-size-adjust:100%;">
+<body style="margin:0;padding:0;background:#f3f6f8;color:#14232a;font-family:${FONT};-webkit-text-size-adjust:100%;">
 <div style="display:none;max-height:0;overflow:hidden;mso-hide:all;">${t(c => c[kind][2])}</div>
-<table role="presentation" width="100%" cellspacing="0" cellpadding="0" border="0" bgcolor="#f6f3ee"><tr><td align="center" style="padding:32px 16px;">
+<table role="presentation" width="100%" cellspacing="0" cellpadding="0" border="0" bgcolor="#f3f6f8"><tr><td align="center" style="padding:36px 16px 40px;">
 <!--[if mso]><table role="presentation" width="560"><tr><td><![endif]-->
 <table role="presentation" width="100%" cellspacing="0" cellpadding="0" border="0" style="max-width:560px;">
-<tr><td style="padding:4px 8px 30px;"><a href="https://www.morada.lu" style="font-size:30px;font-weight:700;letter-spacing:-1.4px;color:#10505c;text-decoration:none;">morada<span style="color:#c64a29;">.</span></a></td></tr>
-<tr><td bgcolor="#ffffff" style="padding:36px 28px 32px;border:1px solid #e9e5dd;border-radius:24px;">
-<p style="margin:0 0 22px;color:#596b6c;font-size:11px;font-weight:700;letter-spacing:1.8px;">${t(c => c.eyebrow)}</p>
-<h1 style="margin:0 0 18px;color:#173d42;font-size:32px;line-height:1.18;font-weight:700;letter-spacing:-1px;">${t(c => c[kind][1])}</h1>
-<p style="margin:0 0 30px;color:#526467;font-size:16px;line-height:1.7;">${t(c => c[kind][2])}</p>
-${kind === "email_change" ? `<p style="margin:0 0 8px;color:#596b6c;font-size:13px;font-weight:700;">${t(c => c.code)}</p>
-<p data-code style="margin:0 0 30px;color:#173d42;font-size:34px;line-height:1.2;font-weight:700;letter-spacing:8px;font-family:'Courier New',Courier,monospace;">${preview ? "123456" : "{{ .Token }}"}</p>
-` : ""}<table role="presentation" cellspacing="0" cellpadding="0" border="0"><tr><td align="center" bgcolor="#10505c" style="border-radius:28px;mso-padding-alt:18px 26px;"><a href="${link}" style="display:inline-block;padding:18px 26px;font-size:16px;line-height:20px;font-weight:700;color:#ffffff;text-decoration:none;border-radius:28px;">${t(c => c[kind][3])}</a></td></tr></table>
-<p style="margin:30px 0 0;color:#697577;font-size:13px;line-height:1.6;">${t(c => c.ignore)}</p>
+<tr><td style="padding:0 4px 22px;"><table role="presentation" cellspacing="0" cellpadding="0" border="0"><tr>
+<td bgcolor="#10505c" width="36" height="36" style="width:36px;height:36px;border-radius:10px;line-height:0;font-size:0;"><a href="${HOME}" style="text-decoration:none;"><img src="${LOGO}" width="36" height="36" alt="" style="display:block;width:36px;height:36px;border:0;border-radius:10px;"></a></td>
+<td style="padding-left:10px;font-size:21px;line-height:36px;font-weight:700;letter-spacing:-0.5px;"><a href="${HOME}" style="color:#0e414c;text-decoration:none;">morada <span style="color:#1f7c8e;">gestion</span></a></td>
+</tr></table></td></tr>
+<tr><td bgcolor="#ffffff" style="padding:32px 30px 26px;border:1px solid #e3e9ec;border-radius:20px;">
+<table role="presentation" cellspacing="0" cellpadding="0" border="0" style="margin:0 0 18px;"><tr><td bgcolor="#eef7f8" style="padding:6px 12px;border-radius:999px;color:#10505c;font-size:11px;line-height:14px;font-weight:700;letter-spacing:1.1px;">${t(c => c.eyebrow)}</td></tr></table>
+<h1 style="margin:0 0 14px;color:#14232a;font-size:26px;line-height:1.25;font-weight:700;letter-spacing:-0.5px;">${t(c => c[kind][1])}</h1>
+<p style="margin:0 0 24px;color:#4a5b63;font-size:16px;line-height:1.65;">${t(c => c[kind][2])}</p>
+${kind === "email_change" ? `<p style="margin:0 0 8px;color:#4a5b63;font-size:13px;font-weight:600;">${t(c => c.code)}</p>
+<table role="presentation" width="100%" cellspacing="0" cellpadding="0" border="0" style="margin:0 0 24px;"><tr><td data-code align="center" bgcolor="#f3f6f8" style="padding:18px 12px;border:1px solid #e3e9ec;border-radius:14px;color:#10505c;font-family:${MONO};font-size:30px;line-height:36px;font-weight:700;letter-spacing:6px;">${preview ? "123456" : "{{ .Token }}"}</td></tr></table>
+` : ""}<table role="presentation" cellspacing="0" cellpadding="0" border="0"><tr><td align="center" bgcolor="#10505c" style="border-radius:999px;mso-padding-alt:15px 28px;"><a href="${link}" style="display:inline-block;padding:15px 28px;font-size:16px;line-height:20px;font-weight:600;color:#ffffff;text-decoration:none;border-radius:999px;">${t(c => c[kind][3])}</a></td></tr></table>
+<p style="margin:26px 0 0;padding:18px 0 0;border-top:1px solid #e3e9ec;color:#6b7b83;font-size:13px;line-height:1.6;">${t(c => c.ignore)}</p>
 </td></tr>
-<tr><td style="padding:26px 8px 0;"><p style="margin:0 0 8px;color:#5d6f70;font-size:12px;line-height:1.6;">${t(c => c.fallback)}</p><a href="${link}" style="color:#10505c;font-size:12px;line-height:1.6;word-break:break-all;overflow-wrap:anywhere;">${link}</a></td></tr>
-<tr><td style="padding:30px 8px 8px;color:#697577;font-size:12px;line-height:1.7;">Morada · ${t(c => c.footer)}<br><a href="https://www.morada.lu" style="color:#697577;text-decoration:underline;">morada.lu</a></td></tr>
+<tr><td style="padding:22px 6px 0;"><p style="margin:0 0 6px;color:#6b7b83;font-size:12px;line-height:1.6;">${t(c => c.fallback)}</p><a href="${link}" style="color:#10505c;font-size:12px;line-height:1.6;word-break:break-all;overflow-wrap:anywhere;">${link}</a></td></tr>
+<tr><td style="padding:22px 6px 0;color:#6b7b83;font-size:12px;line-height:1.7;">Morada Gestion · ${t(c => c.footer)}<br><a href="${HOME}" style="color:#6b7b83;text-decoration:underline;">app.morada.lu</a></td></tr>
 </table>
 <!--[if mso]></td></tr></table><![endif]-->
 </td></tr></table>
@@ -97,4 +111,5 @@ for (const kind of ["confirmation", "email_change", "recovery", "magic_link"]) {
   subjects[kind] = localizedSubject(kind);
 }
 writeFileSync(directory + "subjects.json", JSON.stringify(subjects, null, 2) + "\n");
-writeFileSync(fileURLToPath(new URL("../docs/auth-email-preview.html", import.meta.url)), render("confirmation", true));
+// The design preview shows the template that carries a code: it has every piece the others have.
+writeFileSync(fileURLToPath(new URL("../docs/auth-email-preview.html", import.meta.url)), render("email_change", true));

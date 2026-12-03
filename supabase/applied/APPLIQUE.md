@@ -579,57 +579,57 @@ n'est pas posé. Restent à faire côté Stripe : le point de terminaison du
 webhook et son secret (voir docs/WEB-ONBOARDING.md, partie B.3).
 `0035_registres_portail.sql` attend toujours l'accord du propriétaire.
 
-## 0037 · en attente · l'alerte à l'équipe à la fin d'une inscription
+## 0037 · 2026-11-29 · l'alerte à l'équipe à la fin d'une inscription (appliquée, tenue hors de ce dépôt)
 
-`0037_lead_alerts.sql` n'est pas appliquée. Elle ajoute la table
-`gestion.lead_alerts` (une alerte par compte, lue et écrite par la seule
-fonction Edge `leads`), `gestion.leads_post` et un déclencheur sur
-`auth.users` qui demande l'alerte quand l'inscription d'un bailleur passe à
-« complete ». Il ne lève jamais : une inscription ne peut pas échouer à cause
-de lui. La fonction Edge `leads` (`supabase/shared/functions/leads`,
-`verify_jwt` désactivé) n'est pas déployée ; ses secrets sont
-`TELEGRAM_BOT_TOKEN` et `TELEGRAM_CHAT_ID` (sans eux elle n'envoie rien), et
-`LEADS_ALERT_CONTACT=1` ajoute le nom, l'adresse et le numéro à l'alerte.
-À appliquer et déployer une fois le bot créé, avec l'accord du propriétaire.
+Sur demande du propriétaire du 29 novembre 2026, la migration 0037 est
+appliquée en production (`gestion_0037_lead_alerts`, par l'outil de migration
+Supabase) : la table `gestion.lead_alerts`, fermée à tout client,
+`gestion.leads_post` et le déclencheur `lead_signup_done` sur `auth.users`,
+qui ne lève jamais. La fonction Edge `leads` est déployée (`verify_jwt`
+désactivé).
 
-## 0038 · en attente · le choix sur les messages commerciaux
+Le même jour, le propriétaire a demandé que les outils de l'équipe ne vivent
+pas dans le dépôt du produit : le texte de la migration, la fonction et ses
+tests sont tenus dans le dépôt des outils de l'équipe, avec le relevé de ce
+qui est en production. Le numéro 0037 reste réservé ici. La base jetable des
+tests de bout en bout est construite à partir de ce dossier : elle ne
+contient donc pas ce déclencheur.
 
-`0038_marketing_consent.sql` n'est pas appliquée. Elle ajoute
-`gestion.marketing_consents` (une ligne par décision, datée par la base, que
-chacun lit et écrit pour lui-même, jamais modifiée) et
-`gestion.marketing_choice` (la dernière décision d'une personne, pour les
-envois). L'application web écrit dans cette table à l'inscription (case non
-cochée sous l'adresse e-mail) et depuis « Mon compte » ; tant que la table
-n'existe pas, rien n'est enregistré et personne ne reçoit de message
-commercial. À appliquer avec l'accord du propriétaire.
+## 0038 · 2026-11-29 · le choix sur les messages commerciaux (appliquée)
 
-## 0039 · en attente · les droits du rôle de service pour `notify` et `leads`
+Même demande, même jour : `gestion_0038_marketing_consent` appliquée par
+l'outil de migration Supabase. Elle ajoute `gestion.marketing_consents` (une
+ligne par décision, datée par la base, que chacun lit et écrit pour lui-même,
+jamais modifiée) et `gestion.marketing_choice` (la dernière décision d'une
+personne, pour les envois). L'application web y écrit à l'inscription (case
+non cochée sous l'adresse e-mail) et depuis « Mon compte ». Sans ligne :
+aucun message commercial.
 
-`0039_service_role_fonctions.sql` n'est pas appliquée. Constat du 3 décembre
-2026, en lecture seule sur le projet hébergé : dans le schéma `gestion`, le rôle
-de service n'a de droits que sur `billing_status`. Les fonctions Edge `notify`
-(toutes les quinze minutes) et `leads` reçoivent un refus sur chacune de leurs
-lectures : `gestion.notifications` et `gestion.lead_alerts` sont vides, aucun
-push, aucun rappel de fin d'essai et aucune alerte de fin d'inscription ne sont
-partis. Le fichier donne au rôle de service la lecture des tables que `notify`
-lit, l'écriture de `notifications`, la mise à jour de `push_devices` et la tenue
-de `lead_alerts`. Il ne touche ni policy, ni structure, ni ligne, ni `public`.
-À appliquer avec l'accord du propriétaire.
+## 0039 · 2026-12-03 · les droits du rôle de service pour `notify` et `leads` (appliquée)
 
-Constaté le même jour : les objets de 0037 (`gestion.lead_alerts`, le
-déclencheur `lead_signup_done` sur `auth.users`, la tâche hebdomadaire
-`team-weekly-overview`) et de 0038 (`gestion.marketing_consents`) existent en
-production, bien que les deux sections ci-dessus les disent en attente.
+Constat du 3 décembre 2026, en lecture seule sur le projet hébergé : dans le
+schéma `gestion`, le rôle de service n'avait de droits que sur `billing_status`
+et `lead_alerts`. La fonction Edge `notify` (toutes les quinze minutes)
+recevait un refus sur chacune de ses lectures : `gestion.notifications` était
+vide, aucun push, aucun rappel de fin d'essai ni de mise en route n'était
+parti.
 
-## 0040 · en attente · les index d'un grand portefeuille
+Appliquée le même jour avec l'accord du propriétaire, par l'outil de migration
+Supabase (`gestion_0039_service_role_fonctions`), après une copie des 85
+tables dans `gestion_backup_20261203` (aucun droit client, RLS activée).
+Vérifié ensuite : le rôle de service lit 23 tables du schéma, écrit
+`notifications` (insertion, mise à jour), met à jour `push_devices`, tient
+`lead_alerts` ; aucun droit de suppression ailleurs. Elle ne touche ni policy,
+ni structure, ni ligne, ni `public`.
 
-`0040_index_volume.sql` n'est pas appliquée. Elle crée quinze index sur des
-colonnes que l'application lit sans index aujourd'hui (les lots, les
-opérations bancaires, les paiements et les documents d'un espace par date, les
-demandes d'un bail, d'un bien ou d'un lot, les ordres de travail d'une
-demande, les messages non lus, les lignes d'un décompte, les retenues d'une
-garantie, les photos d'un état des lieux, les recommandés, les relances et les
-relevés par date). Elle ne lit ni n'écrit aucune ligne, ne change aucune
-structure, aucune policy, aucun droit. Les colonnes ont été vérifiées sur la
-base hébergée le 3 décembre 2026 ; les tables y sont petites, la création est
-immédiate. À appliquer avec l'accord du propriétaire.
+## 0040 · 2026-12-03 · les index d'un grand portefeuille (appliquée)
+
+`gestion_0040_index_volume`, appliquée le même jour, même accord, même copie
+préalable. Elle crée quinze index sur des colonnes que l'application lisait
+sans index (les lots, les opérations bancaires, les paiements et les documents
+d'un espace par date, les demandes d'un bail, d'un bien ou d'un lot, les
+ordres de travail d'une demande, les messages non lus, les lignes d'un
+décompte, les retenues d'une garantie, les photos d'un état des lieux, les
+recommandés, les relances et les relevés par date). Elle ne lit ni n'écrit
+aucune ligne, ne change aucune structure, aucune policy, aucun droit. Les
+quinze index sont présents en production.

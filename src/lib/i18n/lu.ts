@@ -1194,6 +1194,10 @@ export const lu: Dict = {
     inviteAtActivation: "{names} per E-Mail an de Locatairesberäich invitéieren",
     inviteAtActivationHint: "All invitéierte Locataire kritt e Link op säi Beräich: Loyeren, Quittungen, Dokumenter an Ufroen.",
     activatedTitle: "D'Locatioun ass aktiv.",
+    activatedLead: "Sou steet et ëm d'Invitatioun vun all Locataire a säi Beräich.",
+    inviteSent: "Geschéckt",
+    inviteToShare: "Link weiderginn",
+    inviteNotSent: "Net geschéckt",
     activationMissing: "Virun der Aktivéierung feelt nach:",
     activationIncomplete: "Den Dossier huet nach kee Locataire oder kee Loyer.",
     documentsNote: "D'Eroplueden vun Dokumenter kënnt an engem spéidere Schrëtt vum Produit. Dir kënnt d'Locatioun elo aktivéieren an den Dossier méi spéit vun der Fiche vum Bien aus ergänzen.",
@@ -3420,12 +3424,13 @@ export const lu: Dict = {
     emailCode: "Per E-Mail kritte Code",
     emailChanged: "E-Mail-Adress aktualiséiert.",
     emailFailed: "D'Adress konnt net geännert ginn. Probéiert an engem Moment nach eng Kéier.",
-    codeInvalid: "Gitt de 6-stellege Code an.",
+    codeInvalid: "Gitt de ganze Code an, deen Dir kritt hutt.",
     cancel: "Ofbriechen",
 
     // D'Invitatioun: d'E-Mail, dann d'Säit, déi de Link opmécht
     invite: {
       mailSubject: "Är Wunneng waart op Morada op Iech: {home}",
+      mailEyebrow: "Locataire-Beräich",
       mailHello: "Moien {name},",
       mailBody: "{org} mécht Iech Äre Locataire-Beräich fir {home} op. Do fannt Dir Äre Bail, Är Bezuelungen an Är Ufroen op enger Plaz.",
       mailButton: "Mäi Beräich opmaachen",
