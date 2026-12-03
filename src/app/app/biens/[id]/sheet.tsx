@@ -1229,7 +1229,14 @@ export function History({
       )}
 
       {rentals.length > 0 && (
-        <Panel title={d.bien.rentalsTitle}>
+        <Panel
+          title={d.bien.rentalsTitle}
+          action={
+            <Link href={`/app/baux?bien=${encodeURIComponent(card.property.id)}`} className="text-sm font-semibold text-brand-700 hover:underline max-sm:inline-flex max-sm:min-h-10 max-sm:items-center">
+              {d.bien.openRental}
+            </Link>
+          }
+        >
           <ul className="space-y-3">
             {rentals.map((r) => (
               <li

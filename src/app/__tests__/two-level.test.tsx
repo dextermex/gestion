@@ -108,6 +108,12 @@ describe("a property's tabs lead to their sections, narrowed to it", () => {
     const html = await sheet("documents");
     expect(hrefs(html)).toContain("/app/documents?bien=p-beaulieu");
   });
+
+  it("Historique: its tenancies, past and present, and its leases in Baux", async () => {
+    const html = await sheet("historique");
+    expect(html).toContain(fr.bien.rentalsTitle);
+    expect(hrefs(html)).toContain("/app/baux?bien=p-beaulieu");
+  });
 });
 
 describe("the lease leads to its property's sections", () => {
@@ -119,5 +125,18 @@ describe("the lease leads to its property's sections", () => {
     expect(hrefs(loyer)).toContain(`/app/loyers?propriete=${unit.propertyId}&bien=${unit.id}`);
     const docs = text(renderToString(await Page({ params: Promise.resolve({ id: "l-3b" }), searchParams: Promise.resolve({ onglet: "contrat" }) })));
     expect(hrefs(docs)).toContain(`/app/documents?bien=${unit.propertyId}`);
+  });
+
+  it.each([
+    ["garantie", "/app/garanties", fr.bien.seeDeposits],
+    ["indexation", "/app/indexation", fr.bien.seeIndexation],
+    ["edl", "/app/edl", fr.bien.seeEdl],
+  ])("its %s tab leads to the section narrowed to its property, in the words every section link uses", async (onglet, section, label) => {
+    const { default: Page } = await import("@/app/app/baux/[id]/page");
+    const lease = cabinet.LEASES.find((l) => l.id === "l-3b")!;
+    const unit = cabinet.UNITS.find((u) => u.id === lease.unitId)!;
+    const html = text(renderToString(await Page({ params: Promise.resolve({ id: "l-3b" }), searchParams: Promise.resolve({ onglet }) })));
+    expect(hrefs(html)).toContain(`${section}?bien=${unit.propertyId}`);
+    expect(html).toContain(label);
   });
 });

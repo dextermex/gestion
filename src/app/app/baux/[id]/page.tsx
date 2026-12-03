@@ -91,6 +91,12 @@ export default async function BailDetailPage({
   const l = leaseById(id);
   const unit = unitById(l.unitId);
   const property = propertyById(unit.propertyId);
+  /** A tenancy section's way to its portfolio section, narrowed to this property, worded as everywhere else. */
+  const sectionLink = (href: string, label: string) => (
+    <Link href={href} className="text-sm font-semibold text-brand-700 hover:underline max-sm:inline-flex max-sm:min-h-10 max-sm:items-center">
+      {label}
+    </Link>
+  );
   const unitLabel = leaseUnitLabel(l);
   const unitShort = unitLabel.split(" · ")[0];
 
@@ -686,11 +692,11 @@ export default async function BailDetailPage({
       {tab === "garantie" && (
         <div className="grid grid-cols-1 items-start gap-5 lg:grid-cols-2">
           {!deposit ? (
-            <Panel title={d.baux.tabGarantie}>
+            <Panel title={d.baux.tabGarantie} action={sectionLink(`/app/garanties?bien=${encodeURIComponent(unit.propertyId)}`, d.bien.seeDeposits)}>
               <p className="text-sm text-ink-soft">{d.baux.garantieNone}</p>
             </Panel>
           ) : (
-            <Panel title={d.garanties.deposit}>
+            <Panel title={d.garanties.deposit} action={sectionLink(`/app/garanties?bien=${encodeURIComponent(unit.propertyId)}`, d.bien.seeDeposits)}>
               <ul className="space-y-2.5 text-sm">
                 <li className="flex items-center justify-between gap-3">
                   <span className="text-ink-soft">{d.garanties.deposit}</span>
@@ -768,8 +774,9 @@ export default async function BailDetailPage({
 
       {/* ── Indexation ── */}
       {tab === "indexation" && (
-        <div className="grid grid-cols-1 items-start gap-5 lg:grid-cols-2">
-          <Panel title={d.baux.tabIndexation}>
+        // One panel, at a reading width: the portfolio view is its section, one link away.
+        <div className="max-w-3xl">
+          <Panel title={d.baux.tabIndexation} action={sectionLink(`/app/indexation?bien=${encodeURIComponent(unit.propertyId)}`, d.bien.seeIndexation)}>
             {ceiling && (
               <ul className="space-y-2.5 text-sm">
                 <li className="flex items-center justify-between gap-3">
@@ -804,21 +811,13 @@ export default async function BailDetailPage({
               <p className="text-sm text-ink-soft">{d.baux.indexNoCapital}</p>
             )}
           </Panel>
-          <Panel title={d.hubs.indexation}>
-            <Link
-              href={`/app/indexation?bien=${encodeURIComponent(unit.propertyId)}`}
-              className="tactile block rounded-xl border border-sand-200 p-4 transition duration-150 ease-[cubic-bezier(0.22,1,0.36,1)] hover:border-brand-200 hover:bg-sand-50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-600"
-            >
-              <p className="text-sm font-semibold text-brand-700">{d.baux.indexAllLink}</p>
-            </Link>
-          </Panel>
         </div>
       )}
 
       {/* ── EDL & entrées/sorties ── */}
       {tab === "edl" && (
         <div className="grid grid-cols-1 items-start gap-5 lg:grid-cols-2">
-          <Panel title={d.baux.edlTitle}>
+          <Panel title={d.baux.edlTitle} action={sectionLink(`/app/edl?bien=${encodeURIComponent(unit.propertyId)}`, d.bien.seeEdl)}>
             {edls.length === 0 ? (
               <p className="text-sm text-ink-soft">{d.baux.edlNone}</p>
             ) : (
