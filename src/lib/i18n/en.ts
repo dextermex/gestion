@@ -3374,6 +3374,7 @@ export const en: Dict = {
     emailNew: "New e-mail address",
     emailSend: "Get the code",
     emailPending: "A code was sent to {email}.",
+    emailWaiting: "This address is still waiting for your confirmation. Save to receive a new code.",
     emailExists: "This address is already used by another account.",
     emailInvalid: "Invalid e-mail address.",
     emailRate: "Too many requests. Try again in a few minutes.",

@@ -47,6 +47,8 @@ export interface ProfileLabels {
   emailNew: string;
   emailSend: string;
   emailCodeSent: string;
+  /** Under an address given at sign-up and not confirmed yet: saving sends a new code. */
+  emailWaiting: string;
   emailCode: string;
   emailInvalid: string;
   emailExists: string;
@@ -72,7 +74,8 @@ export default function TenantProfileForm({
   sampleNote,
   endpoint = "/api/locataire/profil",
 }: {
-  account: { firstName: string; lastName: string; email: string; phone: string | null };
+  /** `pendingEmail` is an address the account gave and has not confirmed yet (a phone account's): shown in the field, to be confirmed from here. */
+  account: { firstName: string; lastName: string; email: string; phone: string | null; pendingEmail?: string | null };
   /** There is a tenancy in force with a conversation to tell the manager in. */
   canNotify: boolean;
   labels: ProfileLabels;
@@ -88,7 +91,9 @@ export default function TenantProfileForm({
   const [nameState, setNameState] = useState<"idle" | "saving" | "saved" | "failed" | "invalid" | "sample">("idle");
 
   const [step, setStep] = useState<Record<Channel, Step>>({ email: "idle", phone: "idle" });
-  const [value, setValue] = useState<Record<Channel, string>>({ email: account.email, phone: account.phone ?? "" });
+  // An address awaiting its confirmation opens the field: the person sees what they gave, and saving sends a new code.
+  const shownEmail = account.email || account.pendingEmail || "";
+  const [value, setValue] = useState<Record<Channel, string>>({ email: shownEmail, phone: account.phone ?? "" });
   const [code, setCode] = useState<Record<Channel, string>>({ email: "", phone: "" });
   const [busy, setBusy] = useState<Channel | null>(null);
   const [note, setNote] = useState<Record<Channel, { tone: "ok" | "error" | "sample"; text: string } | null>>({ email: null, phone: null });
@@ -208,7 +213,7 @@ export default function TenantProfileForm({
     setFirstName(account.firstName);
     setLastName(account.lastName);
     setNameState("idle");
-    setValue({ email: account.email, phone: account.phone ?? "" });
+    setValue({ email: shownEmail, phone: account.phone ?? "" });
     setCode({ email: "", phone: "" });
     setStep({ email: "idle", phone: "idle" });
     setNote({ email: null, phone: null });
@@ -236,6 +241,9 @@ export default function TenantProfileForm({
           />
         </Field>
         <p className="mt-1.5 px-1 text-xs leading-relaxed text-ink-soft">{isEmail ? labels.emailHint : labels.phoneHint}</p>
+        {isEmail && at === "idle" && !account.email && !!account.pendingEmail && value.email.trim().toLowerCase() === account.pendingEmail.toLowerCase() && (
+          <p className="mt-1.5 rounded-lg bg-amber-50 px-2 py-1 text-xs font-semibold leading-relaxed text-amber-900" data-email-waiting>{labels.emailWaiting}</p>
+        )}
         {at === "code" && (
           <div className="mt-3 space-y-3 rounded-2xl border border-sand-200 bg-sand-50 p-4">
             <Field label={isEmail ? labels.emailCode : labels.phoneCode}>

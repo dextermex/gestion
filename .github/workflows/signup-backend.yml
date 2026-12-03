@@ -6,7 +6,8 @@ concurrency:
 jobs:
   signup:
     name: Phone account, email confirmation and workspace
-    runs-on: ubuntu-latest
+    # Pinned like the main suite: the browsers Playwright installs are built for this release.
+    runs-on: ubuntu-24.04
     timeout-minutes: 25
     env:
       CI: "1"

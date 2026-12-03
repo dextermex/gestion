@@ -81,6 +81,7 @@ export default async function TenantProfilePage() {
             emailNew: t.emailNew,
             emailSend: t.emailSend,
             emailCodeSent: t.emailPending,
+            emailWaiting: t.emailWaiting,
             emailCode: t.emailCode,
             emailInvalid: t.emailInvalid,
             emailExists: t.emailExists,

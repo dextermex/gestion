@@ -3388,6 +3388,7 @@ export const fr = {
     emailNew: "Nouvelle adresse e-mail",
     emailSend: "Recevoir le code",
     emailPending: "Un code a été envoyé à {email}.",
+    emailWaiting: "Cette adresse attend encore votre confirmation. Enregistrez pour recevoir un nouveau code.",
     emailExists: "Cette adresse est déjà utilisée par un autre compte.",
     emailInvalid: "Adresse e-mail invalide.",
     emailRate: "Trop de demandes. Réessayez dans quelques minutes.",

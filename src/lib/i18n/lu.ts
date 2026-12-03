@@ -3379,6 +3379,7 @@ export const lu: Dict = {
     emailNew: "Nei E-Mail-Adress",
     emailSend: "Code kréien",
     emailPending: "E Code gouf un {email} geschéckt.",
+    emailWaiting: "Dës Adress waart nach op Är Confirmatioun. Späichert, fir en neie Code ze kréien.",
     emailExists: "Dës Adress gëtt scho vun engem anere Kont benotzt.",
     emailInvalid: "Ongëlteg E-Mail-Adress.",
     emailRate: "Ze vill Ufroen. Probéiert an e puer Minutten nach eng Kéier.",
