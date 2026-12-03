@@ -140,7 +140,8 @@ things on screen.
 One look per kind of control, measured on every page rather than judged by eye: a button
 or a link that acts as one is the 46px pill (`buttonClass`, 44px at least on a phone); a
 control that narrows a list (a property, a month, a shelf, a search) is the 44px pill of the
-chips beside it (`.crm-filter-control`), never a 56px form field; a view switch is a row of
+chips beside it (`.crm-filter-control`), never a 56px form field; a chip, a link or a toggle,
+is drawn by `chipClass()`; a view switch is a row of
 pills (`Segments`); page titles and section headings share the system/Inter stack and one
 weight per level.
 

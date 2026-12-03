@@ -284,11 +284,11 @@ export default async function TenantHomePage() {
                   {m.email && <p className="text-xs text-ink-soft">{m.email}</p>}
                   {m.phone && <p className="text-xs text-ink-soft">{m.phone}</p>}
                   <div className="mt-2 flex flex-wrap gap-2">
-                    <Link href="/locataire/messages" className="inline-flex min-h-11 items-center rounded-xl border border-sand-200 px-3.5 text-sm font-semibold text-brand-700 transition hover:border-brand-300">
+                    <Link href="/locataire/messages" className={buttonClass("secondary", "sm")}>
                       {d.tenant.managerWrite}
                     </Link>
                     {m.phone && (
-                      <a href={`tel:${m.phone.replace(/\s/g, "")}`} className="inline-flex min-h-11 items-center rounded-xl border border-sand-200 px-3.5 text-sm font-semibold text-brand-700 transition hover:border-brand-300">
+                      <a href={`tel:${m.phone.replace(/\s/g, "")}`} className={buttonClass("secondary", "sm")}>
                         {d.tenant.managerCall}
                       </a>
                     )}

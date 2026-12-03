@@ -2,6 +2,7 @@ import Link from "next/link";
 import { ContactLink } from "@/components/gestion/ContactLink";
 import { notFound } from "next/navigation";
 import { Badge } from "@/components/pro/ui";
+import { buttonClass } from "@/components/pro/button-class";
 import { LegalNote, MetaBadge, Panel, Timeline } from "@/components/gestion/bits";
 import { getDemo, isSampleData } from "@/lib/demo";
 import {
@@ -28,7 +29,7 @@ import { modifyLabels } from "@/app/app/biens/[id]/sheet";
 export default async function ContactDetailPage({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
   const { locale, d } = await getI18n();
-  const { CONTACTS, FISCAL_YEARS, LEASES, LEASE_CREDITS, RENT_PERIODS, TICKETS, TODAY, IBAN_BINDINGS, leaseTenantNames, leaseUnitLabel } = await getDemo();
+  const { CONTACTS, FISCAL_YEARS, LEASES, LEASE_CREDITS, PROPERTIES, RENT_PERIODS, TICKETS, TODAY, IBAN_BINDINGS, leaseTenantNames, leaseUnitLabel } = await getDemo();
   const contact = CONTACTS.find((c) => c.id === id);
   if (!contact) notFound();
   const c = contact!;
@@ -40,6 +41,8 @@ export default async function ContactDetailPage({ params }: { params: Promise<{ 
   const leases = LEASES.filter((l) => l.tenantContactIds.includes(c.id));
   const tickets = TICKETS.filter((t) => t.artisanContactId === c.id);
   const isOwner = c.roles.includes("owner");
+  // An owner's properties, each a way back to its own page: the contact and the property name each other.
+  const owned = isOwner ? PROPERTIES.filter((p) => p.ownerContactIds.includes(c.id)) : [];
   // The accounts their rent was seen coming from, bound to their leases: a fact of the ledger, never a placeholder.
   const payerIbans = [...new Set(IBAN_BINDINGS.filter((b) => leases.some((l) => l.id === b.leaseId)).map((b) => b.payerIban))].filter((iban) => iban !== c.iban);
   // Where an owner's buttons lead must exist: the management statements are the sample
@@ -111,6 +114,25 @@ export default async function ContactDetailPage({ params }: { params: Promise<{ 
 
       <div className="grid grid-cols-1 items-start gap-5 lg:grid-cols-3">
         <div className="flex flex-col gap-5 lg:col-span-2">
+          {owned.length > 0 && (
+            <Panel title={d.hubs.portfolio}>
+              <ul className="divide-y divide-sand-100">
+                {owned.map((p) => (
+                  <li key={p.id} className="py-2.5">
+                    <Link
+                      href={`/app/biens/${encodeURIComponent(p.id)}`}
+                      className="block truncate text-sm font-semibold text-ink hover:text-brand-700 max-sm:leading-10"
+                      data-owner-property={p.id}
+                    >
+                      {p.name}
+                    </Link>
+                    <p className="text-xs text-ink-soft">{p.address}</p>
+                  </li>
+                ))}
+              </ul>
+            </Panel>
+          )}
+
           {leases.length > 0 && (
             <Panel title={d.contacts.leasesTitle}>
               <ul className="divide-y divide-sand-100">
@@ -182,7 +204,7 @@ export default async function ContactDetailPage({ params }: { params: Promise<{ 
                   {statementsHref && (
                     <Link
                       href={statementsHref}
-                      className="rounded-xl border border-sand-200 bg-white px-3 py-1.5 text-xs font-semibold text-ink-soft transition hover:border-brand-300 hover:text-brand-700 max-sm:inline-flex max-sm:min-h-10 max-sm:items-center"
+                      className={buttonClass("secondary", "sm")}
                     >
                       {d.contacts.mandateStatements}
                     </Link>
@@ -190,7 +212,7 @@ export default async function ContactDetailPage({ params }: { params: Promise<{ 
                   {taxPackHref && (
                     <Link
                       href={taxPackHref}
-                      className="rounded-xl border border-sand-200 bg-white px-3 py-1.5 text-xs font-semibold text-ink-soft transition hover:border-brand-300 hover:text-brand-700 max-sm:inline-flex max-sm:min-h-10 max-sm:items-center"
+                      className={buttonClass("secondary", "sm")}
                     >
                       {d.contacts.mandateTaxPack}
                     </Link>

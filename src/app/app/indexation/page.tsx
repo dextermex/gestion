@@ -15,6 +15,7 @@ import {
   computeCapitalInvesti,
   proposeResidentialAdjustment,
 } from "@/domain/indexation/engine";
+import { buttonClass } from "@/components/pro/button-class";
 
 export default async function IndexationPage({ searchParams }: { searchParams: Promise<{ bien?: string }> }) {
   const params = await searchParams;
@@ -221,7 +222,7 @@ export default async function IndexationPage({ searchParams }: { searchParams: P
               <LagReminder leaseId={lagLease.id} message={fmt(d.indexation.lagMessage, lagFacts)} writable={writable} labels={indexationLabels} />
               <Link
                 href="/app/banque"
-                className="inline-flex items-center rounded-xl border border-sand-200 bg-white px-3 py-1.5 text-xs font-semibold text-ink-soft hover:border-brand-300 hover:text-brand-700 max-sm:min-h-10"
+                className={buttonClass("secondary", "sm")}
               >
                 {d.indexation.lagView}
               </Link>

@@ -16,6 +16,7 @@ import type { Dict } from "@/lib/i18n/fr";
 import { todayISO } from "@/lib/clock";
 import DateField from "@/components/gestion/DateField";
 import { networkProblem, readApiProblem, signInHref } from "@/lib/api-errors";
+import { buttonClass } from "@/components/pro/button-class";
 
 /**
  * The état des lieux, walked rather than filled in.
@@ -483,7 +484,7 @@ export default function EdlWizard({
                               onChange={(e) => setItem(rooms[step - 1].key, cat, { notes: e.target.value })}
                             />
                             <div className="mt-2 flex flex-wrap items-center gap-2">
-                              <label className="inline-flex min-h-9 cursor-pointer items-center rounded-lg border border-sand-200 bg-white px-3 text-xs font-semibold text-brand-700 hover:border-brand-300 focus-within:outline-2 focus-within:outline-offset-2 focus-within:outline-brand-600 max-sm:min-h-11 max-sm:text-sm">
+                              <label className={buttonClass("secondary", "sm", "cursor-pointer focus-within:outline-2 focus-within:outline-offset-2 focus-within:outline-brand-600")}>
                                 {d.edlWizard.addPhoto}
                                 <input
                                   type="file"

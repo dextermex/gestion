@@ -7,6 +7,7 @@ import { Icon } from "@/components/pro/icons";
 import PropertyPhoto from "@/components/gestion/PropertyPhoto";
 import type { PropertyKind } from "@/lib/gestion/portfolio";
 import type { LotFamily } from "@/lib/gestion/building";
+import { chipClass, chipCountClass } from "@/components/gestion/filters";
 
 /**
  * The lots of a building, photograph first, the way Biens shows properties.
@@ -115,13 +116,10 @@ export default function LotGrid({
               type="button"
               onClick={() => setFamily(f)}
               aria-pressed={family === f}
-              className={
-                "tactile flex shrink-0 items-center gap-1.5 rounded-xl border px-3 py-1.5 text-sm font-semibold transition max-sm:min-h-10 " +
-                (family === f ? "border-brand-400 bg-brand-50 text-brand-800 ring-1 ring-brand-200" : "border-sand-200 bg-white text-ink-soft hover:border-brand-200 hover:text-ink")
-              }
+              className={chipClass(family === f)}
             >
               {labels.filters[f]}
-              <span className={"rounded-full px-1.5 text-xs tabular-nums " + (family === f ? "bg-brand-600 text-white" : "bg-sand-100 text-ink-soft")}>{countOf(f)}</span>
+              <span className={chipCountClass(family === f)}>{countOf(f)}</span>
             </button>
           ))}
         </div>

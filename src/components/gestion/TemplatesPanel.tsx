@@ -6,6 +6,7 @@ import { Badge, Button } from "@/components/pro/ui";
 import type { DemoTemplate } from "@/lib/demo/data";
 import { callJson } from "./call";
 import { useApiProblems } from "./ApiErrors";
+import { buttonClass } from "@/components/pro/button-class";
 
 /**
  * The templates the workspace's documents are produced from: one row per
@@ -121,7 +122,7 @@ export default function TemplatesPanel({ rows, writable, sampleNote, labels }: {
                         href={`/api/documents/modeles/${encodeURIComponent(row.kind)}?lang=${row.lang}`}
                         target="_blank"
                         rel="noopener"
-                        className="inline-flex min-h-9 items-center rounded-lg border border-sand-200 bg-white px-3 text-xs font-semibold text-brand-700 hover:border-brand-300 pointer-coarse:min-h-11"
+                        className={buttonClass("secondary", "sm")}
                       >
                         {labels.preview}
                       </a>

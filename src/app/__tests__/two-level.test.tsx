@@ -140,3 +140,21 @@ describe("the lease leads to its property's sections", () => {
     expect(html).toContain(label);
   });
 });
+
+describe("an owner and their properties name each other", () => {
+  it("the owner's contact page lists the properties they own, each leading to its page", async () => {
+    const { default: Page } = await import("@/app/app/contacts/[id]/page");
+    const owner = "c-sci-bealieu";
+    const owned = cabinet.PROPERTIES.filter((p) => p.ownerContactIds.includes(owner));
+    expect(owned.length).toBeGreaterThan(0);
+    const html = text(renderToString(await Page({ params: Promise.resolve({ id: owner }) })));
+    expect(html).toContain(fr.hubs.portfolio);
+    for (const p of owned) {
+      expect(html).toContain(`data-owner-property="${p.id}"`);
+      expect(hrefs(html)).toContain(`/app/biens/${p.id}`);
+    }
+    // A tenant is no owner: no such list on their page.
+    const tenant = text(renderToString(await Page({ params: Promise.resolve({ id: "c-muller" }) })));
+    expect(tenant).not.toContain("data-owner-property");
+  });
+});

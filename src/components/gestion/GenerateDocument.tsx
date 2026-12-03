@@ -8,6 +8,7 @@ import type { DocumentKind } from "@/lib/documents/kinds";
 import { describeMissing, missingOf, type MissingLabels } from "@/lib/documents/missing";
 import { callJson } from "./call";
 import { useApiProblems } from "./ApiErrors";
+import { buttonClass } from "@/components/pro/button-class";
 
 /**
  * One document of the workspace, from one record: the control that asks
@@ -178,7 +179,7 @@ export default function GenerateDocument({
         <>
           <a
             href={`/api/documents/${encodeURIComponent(doc.documentId)}/fichier`}
-            className="inline-flex min-h-9 items-center rounded-lg border border-sand-200 bg-white px-3 text-xs font-semibold text-brand-700 hover:border-brand-300 hover:underline pointer-coarse:min-h-11"
+            className={buttonClass("secondary", "sm")}
             data-doc-open={doc.documentId}
           >
             {label} · {labels.open}

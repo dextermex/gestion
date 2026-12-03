@@ -2,6 +2,7 @@ import Link from "next/link";
 import { Icon, type IconName } from "@/components/pro/icons";
 import { Badge, Card } from "@/components/pro/ui";
 import type { Meta } from "@/lib/types";
+import { buttonClass } from "@/components/pro/button-class";
 
 export function MetaBadge({ meta }: { meta: Meta }) {
   return <Badge className={meta.color}>{meta.label}</Badge>;
@@ -140,7 +141,7 @@ export function Pagination({
   labels: { prev: string; next: string; pageOf: string };
 }) {
   if (pages <= 1) return null;
-  const link = "inline-flex min-h-10 items-center rounded-xl border border-sand-200 bg-white px-3 py-1.5 text-xs font-semibold text-ink-soft hover:border-brand-300 hover:text-brand-700";
+  const link = buttonClass("secondary", "sm");
   return (
     <nav className="mt-4 flex items-center justify-between gap-3" aria-label={labels.pageOf} data-pagination>
       {page > 1 ? (

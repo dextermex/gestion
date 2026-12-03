@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
+import { buttonClass } from "@/components/pro/button-class";
 
 /** Asks the history on screen to show every month, the folded ones included. */
 export const SHOW_ALL_EVENT = "morada:history-all";
@@ -47,7 +48,7 @@ export default function HistoryMore({ more, less }: { more: string; less: string
       type="button"
       aria-expanded={all}
       onClick={() => setAll((v) => !v)}
-      className="tactile mt-3 inline-flex min-h-10 items-center rounded-xl border border-sand-200 bg-white px-3.5 text-sm font-semibold text-brand-800 transition hover:border-brand-200 hover:bg-brand-50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-600 max-sm:min-h-11"
+      className={buttonClass("secondary", "sm", "mt-3")}
     >
       {all ? less : more}
     </button>
