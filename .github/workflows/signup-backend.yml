@@ -19,9 +19,10 @@ jobs:
           node-version: 22
           cache: npm
       - run: npm ci
+      # A fixed release, as in ci.yml: resolving "latest" asks GitHub's API without a token and can be refused.
       - uses: supabase/setup-cli@v1
         with:
-          version: latest
+          version: 3.2.0
       - name: Prepare the isolated database and local OTP fixtures
         run: |
           node e2e/db/prepare.mjs
