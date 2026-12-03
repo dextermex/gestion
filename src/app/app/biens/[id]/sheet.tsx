@@ -9,7 +9,9 @@ import { Icon } from "@/components/pro/icons";
 import { CollapsiblePanel, LegalNote, MetaBadge, Panel } from "@/components/gestion/bits";
 import InvitePanel from "@/components/gestion/InvitePanel";
 import { inviteLabels, partyInvitations } from "@/lib/portal/owner";
-import { isIntervention } from "@/lib/portal/types";
+import { isIntervention, isRequestOpen, requestStatusOf } from "@/lib/portal/types";
+import RequestsDesk from "@/components/gestion/RequestsDesk";
+import { buildRequestViews, messagesLabels } from "@/lib/gestion/request-views";
 import DraftDossierActions from "@/components/gestion/DraftDossier";
 import StandingBlock from "@/components/gestion/Standing";
 import RentDetail from "@/components/gestion/RentDetail";
@@ -36,6 +38,7 @@ import {
   ticketSeverityMeta,
   ticketStatusMeta,
   inviteStateMeta,
+  requestStatusMeta,
 } from "@/lib/types";
 import { fmt, ordinalDay, plural } from "@/lib/i18n/config";
 import {
@@ -1046,48 +1049,76 @@ export function Interventions({
       {d.interventions.add}
     </HeroCreate>
   );
+  // A tenant's request on one of its lots that still waits for a decision: decided here, on the
+  // same desk and with the same actions as in Interventions; once settled it lives there and in
+  // its conversation, so the tab stays a list of work.
+  const unitIds = unitIdsOf(demo, card);
+  const waiting = demo.TICKETS.filter((t) => unitIds.has(t.unitId) && !isIntervention(t) && isRequestOpen(requestStatusOf(t.status)));
+  const desk =
+    waiting.length > 0 ? (
+      <RequestsDesk
+        requests={buildRequestViews(demo, d, locale, waiting)}
+        statusMeta={requestStatusMeta(d)}
+        labels={messagesLabels(d)}
+        title={d.interventions.requestsTitle}
+        lead={d.interventions.requestsLead}
+        writable={real}
+        sampleNote={sampleNote}
+      />
+    ) : null;
   if (tickets.length === 0) {
-    return <EmptyState icon="tasks" title={d.bien.noInterventionsTitle} body={d.bien.noInterventionsBody} action={add} />;
+    const empty = <EmptyState icon="tasks" title={d.bien.noInterventionsTitle} body={d.bien.noInterventionsBody} action={add} />;
+    return desk ? (
+      <div>
+        {desk}
+        {empty}
+      </div>
+    ) : (
+      empty
+    );
   }
   return (
-    <Panel
-      title={d.hubs.interventions}
-      action={
-        <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
-          {/* The section, narrowed to this property: priorities, costs and deadlines across its lots. */}
-          <Link href={`/app/interventions?bien=${encodeURIComponent(card.property.id)}`} className="text-sm font-semibold text-brand-700 hover:underline max-sm:inline-flex max-sm:min-h-10 max-sm:items-center">
-            {d.bien.allInterventions}
-          </Link>
-          {add}
-        </div>
-      }
-    >
-      <ul className="divide-y divide-sand-100">
-        {tickets.map((t) => (
-          <li key={t.id} className="flex flex-wrap items-center gap-x-3 gap-y-2 py-3 first:pt-0 last:pb-0">
-            <span className="min-w-0 flex-1">
-              <span className="block truncate text-sm font-semibold text-ink">{t.title}</span>
-              <span className="block text-xs text-ink-soft">
-                {t.ref} · {formatDate(t.createdAt, locale)}
+    <div>
+      {desk}
+      <Panel
+        title={d.hubs.interventions}
+        action={
+          <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
+            {/* The section, narrowed to this property: priorities, costs and deadlines across its lots. */}
+            <Link href={`/app/interventions?bien=${encodeURIComponent(card.property.id)}`} className="text-sm font-semibold text-brand-700 hover:underline max-sm:inline-flex max-sm:min-h-10 max-sm:items-center">
+              {d.bien.allInterventions}
+            </Link>
+            {add}
+          </div>
+        }
+      >
+        <ul className="divide-y divide-sand-100">
+          {tickets.map((t) => (
+            <li key={t.id} className="flex flex-wrap items-center gap-x-3 gap-y-2 py-3 first:pt-0 last:pb-0">
+              <span className="min-w-0 flex-1">
+                <span className="block truncate text-sm font-semibold text-ink">{t.title}</span>
+                <span className="block text-xs text-ink-soft">
+                  {t.ref} · {formatDate(t.createdAt, locale)}
+                </span>
               </span>
-            </span>
-            <MetaBadge meta={vMeta[t.severity]} />
-            <MetaBadge meta={sMeta[t.status]} />
-            <InterventionSheet
-              ticket={{ id: t.id, ref: t.ref, title: t.title, unitLabel: t.unitLabel, closed: isTicketClosed(t.status), workOrder: t.workOrder, waiting: t.status === "pending_tenant", dueOn: t.slaDueAt ? dayKey(t.slaDueAt) : null }}
-              ticketMeta={sMeta[t.status]}
-              workOrderMeta={t.workOrder ? woMeta[t.workOrder.status] : null}
-              artisans={artisans}
-              todayISO={demo.TODAY}
-              locale={locale}
-              writable={real}
-              sampleNote={sampleNote}
-              labels={sheetLabels}
-            />
-          </li>
-        ))}
-      </ul>
-    </Panel>
+              <MetaBadge meta={vMeta[t.severity]} />
+              <MetaBadge meta={sMeta[t.status]} />
+              <InterventionSheet
+                ticket={{ id: t.id, ref: t.ref, title: t.title, unitLabel: t.unitLabel, closed: isTicketClosed(t.status), workOrder: t.workOrder, waiting: t.status === "pending_tenant", dueOn: t.slaDueAt ? dayKey(t.slaDueAt) : null }}
+                ticketMeta={sMeta[t.status]}
+                workOrderMeta={t.workOrder ? woMeta[t.workOrder.status] : null}
+                artisans={artisans}
+                todayISO={demo.TODAY}
+                locale={locale}
+                writable={real}
+                sampleNote={sampleNote}
+                labels={sheetLabels}
+              />
+            </li>
+          ))}
+        </ul>
+      </Panel>
+    </div>
   );
 }
 

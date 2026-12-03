@@ -474,6 +474,23 @@ describe("Interventions at both levels", () => {
     expect(html).toContain(fr.interventions.add);
     expect(hrefs(html)).toContain("/app/interventions?bien=prop-1");
   });
+  it("on a property's tab: a tenant's request still waiting for a decision, on the same desk as the section; none on another property, none once settled", async () => {
+    data = withTickets();
+    const { default: Page } = await import("@/app/app/biens/[id]/page");
+    const tab = async (id: string) => text(renderToString(await Page({ params: Promise.resolve({ id }), searchParams: Promise.resolve({ onglet: "interventions" }) })));
+    const house = await tab("prop-1");
+    expect(house).toContain("data-requests-desk");
+    expect(house).toContain(fr.interventions.requestsTitle);
+    expect(house).toContain("Fuite sous l'évier");
+    // Decided above the work, never a row of it.
+    expect(house.indexOf("Fuite sous l'évier")).toBeLessThan(house.indexOf("Joint de douche"));
+    expect(house).not.toContain('data-intervention-open="t-request"');
+    const studio = await tab("prop-2");
+    expect(studio).not.toContain("data-requests-desk");
+    // Settled without an intervention: it lives in Interventions and its conversation, the tab stays a list of work.
+    data = { ...withTickets(), TICKETS: withTickets().TICKETS.map((t) => (t.id === "t-request" ? { ...t, status: "closed", closedAt: `${today}T10:00:00.000Z` } : t)) };
+    expect(await tab("prop-1")).not.toContain("data-requests-desk");
+  });
 });
 
 describe("Baux across the portfolio", () => {
