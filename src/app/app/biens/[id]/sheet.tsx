@@ -1376,7 +1376,7 @@ export function HeroStat({
         {label}
       </p>
       <p className={"mt-1 truncate font-display text-sm font-bold tabular-nums " + (late ? "text-red-800" : "text-ink")}>{value}</p>
-      {sub && <p className="mt-0.5 truncate text-xs tabular-nums text-ink-soft">{sub}</p>}
+      {sub && <p className="mt-0.5 text-xs leading-snug tabular-nums text-ink-soft">{sub}</p>}
     </Card>
   );
 }

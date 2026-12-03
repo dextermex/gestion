@@ -80,11 +80,15 @@ export function lotViews(card: PropertyCard, demo: DemoData, d: Dict, locale: Lo
 
 function KpiTile({ icon, value, label, tone = "brand", className = "" }: { icon: React.ReactNode; value: string; label: string; tone?: "brand" | "bad"; className?: string }) {
   return (
-    <Card className={`flex items-center gap-3 p-3.5 ${className}`}>
-      <span className={"flex h-9 w-9 shrink-0 items-center justify-center rounded-xl " + (tone === "bad" ? "bg-red-100 text-red-700" : "bg-brand-50 text-brand-700")}>{icon}</span>
-      <div className="min-w-0">
-        <p className="truncate font-display text-lg font-bold tabular-nums leading-tight text-ink">{value}</p>
-        <p className="text-xs leading-snug text-ink-soft">{label}</p>
+    // A narrow tile (beside the photo on a small laptop, two abreast on a phone) puts its icon above the figure, so a
+    // long word ("Belegungsquote") or amount is never cut; from 11rem it sits beside it.
+    <Card className={`@container p-3.5 ${className}`}>
+      <div className="flex flex-col items-start gap-2 @min-[11rem]:flex-row @min-[11rem]:items-center @min-[11rem]:gap-3">
+        <span className={"flex h-9 w-9 shrink-0 items-center justify-center rounded-xl " + (tone === "bad" ? "bg-red-100 text-red-700" : "bg-brand-50 text-brand-700")}>{icon}</span>
+        <div className="min-w-0">
+          <p className="truncate font-display text-lg font-bold tabular-nums leading-tight text-ink">{value}</p>
+          <p className="text-xs leading-snug text-ink-soft">{label}</p>
+        </div>
       </div>
     </Card>
   );
