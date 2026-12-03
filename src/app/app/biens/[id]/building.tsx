@@ -6,9 +6,11 @@ import PropertyPhoto from "@/components/gestion/PropertyPhoto";
 import PhotoViewer from "@/components/gestion/PhotoViewer";
 import LotGrid, { type LotCardView } from "@/components/gestion/LotGrid";
 import LotCreate from "@/components/gestion/LotCreate";
+import { lotSeriesLabels } from "@/lib/gestion/lot-series-labels";
+import { lotGridLabels } from "@/lib/gestion/lot-grid-labels";
 import { propertyMenu } from "@/lib/gestion/property-menu";
 import { dossierOf } from "@/lib/gestion/dossier";
-import { buildingStats, lotFamilyCounts, lotFamilyOf, sortedUnits, unitComposition } from "@/lib/gestion/building";
+import { buildingStats, floorRank, lotFamilyCounts, lotFamilyOf, sortedUnits, unitComposition, type LotState } from "@/lib/gestion/building";
 import { isLettable, type PropertyCard } from "@/lib/gestion/portfolio";
 import type { DemoData } from "@/lib/demo";
 import type { Dict } from "@/lib/i18n";
@@ -56,6 +58,7 @@ export function lotViews(card: PropertyCard, demo: DemoData, d: Dict, locale: Lo
     const line = lines.get(unit.id) ?? null;
     const draft = line && line.vacant ? line.drafts[line.drafts.length - 1] : undefined;
     const progress = draft ? dossierOf(demo, draft) : null;
+    const state: LotState = !isLettable(unit) ? "annex" : line && line.lease && !line.vacant ? ((line.standing?.overdueCents ?? 0) > 0 ? "behind" : "let") : draft ? "draft" : "vacant";
     return {
       id: unit.id,
       href: `/app/biens/${card.property.id}/lots/${unit.id}`,
@@ -74,6 +77,11 @@ export function lotViews(card: PropertyCard, demo: DemoData, d: Dict, locale: Lo
       // A lot that is behind says how much, every month together: the month's status alone hides the months before it.
       status: owedBadge(line?.standing ?? null) ?? (line?.status ? { label: meta[line.status].label, color: meta[line.status].color } : null),
       lettable: isLettable(unit),
+      state,
+      floorRank: floorRank(unit.floor),
+      areaSqm: unit.areaSqm > 0 ? unit.areaSqm : 0,
+      monthlyCents: line && line.lease ? line.monthlyCents : 0,
+      owedCents: line?.standing?.overdueCents ?? 0,
     };
   });
 }
@@ -181,32 +189,14 @@ export default function BuildingSheet({
         <LotGrid
           lots={lotViews(card, demo, d, locale)}
           counts={lotFamilyCounts(card)}
-          labels={{
-            title: fmt(d.bien.lotsTitle, { n: stats.lots }),
-            filters: {
-              all: d.bien.lotFilterAll,
-              apartments: d.bien.lotFilterApartments,
-              commercial: d.bien.lotFilterCommercial,
-              parking: d.bien.lotFilterParking,
-              other: d.bien.lotFilterOther,
-            },
-            viewAria: d.bien.viewAria,
-            viewGrid: d.bien.viewGrid,
-            viewList: d.bien.viewList,
-            search: d.bien.searchLots,
-            noMatch: d.bien.noLotMatch,
-            vacant: d.biens.vacantLabel,
-            colLot: d.bien.colLot,
-            colTenant: d.bien.colTenant,
-            colRent: d.bien.colRent,
-            colStatus: d.bien.colStatus,
-            open: d.bien.openLot,
-            none: d.common.none,
-          }}
+          labels={lotGridLabels(d, stats.lots)}
+          locale={locale}
           action={
             <LotCreate
               propertyId={p.id}
               sampleNote={sampleNote}
+              taken={[...card.lots.map((l) => l.unit.label), ...card.annexes.map((u) => u.label)]}
+              locale={locale}
               labels={{
                 open: d.bien.addLot,
                 title: d.bien.addLotTitle,
@@ -228,6 +218,13 @@ export default function BuildingSheet({
                 save: d.common.save,
                 cancel: d.common.cancel,
                 failed: d.bien.addLotFailed,
+                modeAria: d.volume.lotModeAria,
+                modeOne: d.volume.lotModeOne,
+                modeSeries: d.volume.lotModeSeries,
+                series: lotSeriesLabels(d),
+                saveSeries: d.volume.seriesSave,
+                duplicate: d.volume.lotDuplicate,
+                tooMany: d.volume.tooManyLots,
               }}
             />
           }

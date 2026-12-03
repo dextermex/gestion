@@ -8,6 +8,7 @@ import { propertyMenu } from "@/lib/gestion/property-menu";
 import { dossierOf } from "@/lib/gestion/dossier";
 import { getDatasetId, getDemo } from "@/lib/demo";
 import { buildPortfolio, findCard, isLettable, lotCard } from "@/lib/gestion/portfolio";
+import { lotNeighbours } from "@/lib/gestion/building";
 import { euros, eurosWhole, formatDate } from "@/lib/types";
 import { getI18n } from "@/lib/i18n";
 import { fmt, plural } from "@/lib/i18n/config";
@@ -72,6 +73,10 @@ export default async function LotPage({
   const menu = propertyMenu(card, demo, d, locale);
   const draft = line.vacant && line.drafts.length > 0 ? dossierOf(demo, line.drafts[line.drafts.length - 1]) : null;
   const kindLabel = d.bien[KIND_LABEL[unit.kind] ?? "lotKindOther"] as string;
+  // The lot before and the lot after, in the Lots tab's own order, the tab kept: a building is walked lot by lot.
+  const around = lotNeighbours(building, unit.id);
+  const lotHref = (otherId: string) => `/app/biens/${p.id}/lots/${otherId}${tab === "apercu" ? "" : `?onglet=${tab}`}`;
+  const stepClass = "inline-flex min-h-9 items-center gap-1 rounded-full border border-sand-200 bg-white px-3 text-xs font-semibold text-ink shadow-sm transition hover:border-brand-300 hover:text-brand-700 max-sm:min-h-11";
 
   const headline = [
     unit.areaSqm > 0 ? fmt(d.biens.sqm, { n: unit.areaSqm }) : "",
@@ -96,6 +101,27 @@ export default async function LotPage({
           ›
         </span>
         <span className="text-ink">{unit.label}</span>
+        {around && around.total > 1 && (
+          <nav className="ml-auto flex items-center gap-2 max-sm:w-full max-sm:justify-between" aria-label={d.volume.lotNavAria} data-lot-nav>
+            {around.previous ? (
+              <Link href={lotHref(around.previous.id)} className={stepClass} title={around.previous.label} rel="prev">
+                <Icon name="chevron-left" size={14} />
+                <span className="max-w-28 truncate">{around.previous.label}</span>
+              </Link>
+            ) : (
+              <span />
+            )}
+            <span className="text-xs font-semibold tabular-nums text-ink-soft">{fmt(d.volume.lotPosition, { n: around.index + 1, total: around.total })}</span>
+            {around.next ? (
+              <Link href={lotHref(around.next.id)} className={stepClass} title={around.next.label} rel="next">
+                <span className="max-w-28 truncate">{around.next.label}</span>
+                <Icon name="chevron-right" size={14} />
+              </Link>
+            ) : (
+              <span />
+            )}
+          </nav>
+        )}
       </div>
 
       {/* On a phone: the facts first, one full-width Modifier, the figures with what is owed leading, then the photograph as a wide strip when there is one (e2e/tests/property-phone.spec.ts). */}

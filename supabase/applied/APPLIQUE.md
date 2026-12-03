@@ -620,3 +620,16 @@ Constaté le même jour : les objets de 0037 (`gestion.lead_alerts`, le
 déclencheur `lead_signup_done` sur `auth.users`, la tâche hebdomadaire
 `team-weekly-overview`) et de 0038 (`gestion.marketing_consents`) existent en
 production, bien que les deux sections ci-dessus les disent en attente.
+
+## 0040 · en attente · les index d'un grand portefeuille
+
+`0040_index_volume.sql` n'est pas appliquée. Elle crée quinze index sur des
+colonnes que l'application lit sans index aujourd'hui (les lots, les
+opérations bancaires, les paiements et les documents d'un espace par date, les
+demandes d'un bail, d'un bien ou d'un lot, les ordres de travail d'une
+demande, les messages non lus, les lignes d'un décompte, les retenues d'une
+garantie, les photos d'un état des lieux, les recommandés, les relances et les
+relevés par date). Elle ne lit ni n'écrit aucune ligne, ne change aucune
+structure, aucune policy, aucun droit. Les colonnes ont été vérifiées sur la
+base hébergée le 3 décembre 2026 ; les tables y sont petites, la création est
+immédiate. À appliquer avec l'accord du propriétaire.
