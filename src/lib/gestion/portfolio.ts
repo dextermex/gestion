@@ -1,6 +1,7 @@
 import type { DemoData } from "@/lib/demo";
 import type { DemoLease, DemoProperty, DemoRentPeriod, DemoUnit } from "@/lib/demo/data";
 import type { RentStatus } from "@/lib/types";
+import { coverOf, lotCoverOf, type Cover } from "@/lib/gestion/cover";
 import { departureDate, leaseStanding, nextDueOn, standingTotal, type LeaseStanding } from "@/lib/gestion/ledger";
 
 /**
@@ -55,6 +56,8 @@ export type UnitLine = {
 export type PropertyCard = {
   property: DemoProperty;
   kind: PropertyKind;
+  /** What the card shows until the property has a photograph of its own. */
+  cover: Cover;
   /** Lots that can be let, each with its current tenancy. */
   lots: UnitLine[];
   /** Parking, cellars and other annexes: listed, never counted as vacancy. */
@@ -85,6 +88,23 @@ export function kindOf(p: DemoProperty, units: DemoUnit[]): PropertyKind {
     return p.isCopropriete ? "apartment" : "house";
   }
   return "building";
+}
+
+/** The drawing a property shows until it has a photograph: one derivation, so every screen draws the same one. */
+export function propertyCover(property: DemoProperty, units: DemoUnit[]): Cover {
+  return coverOf({
+    id: property.id,
+    name: property.name,
+    number: property.addressParts?.number ?? null,
+    address: property.address,
+    kind: kindOf(property, units),
+    lots: units.filter(isLettable).length,
+  });
+}
+
+/** A lot's own drawing inside its building; a property let as one lot keeps the property's. */
+export function unitCover(building: Cover, unit: DemoUnit): Cover {
+  return lotCoverOf(building, { id: unit.id, label: unit.label, floor: unit.floor });
 }
 
 /** The month a screen is standing in, as YYYY-MM. */
@@ -160,9 +180,11 @@ export function buildPortfolio(demo: DemoData): PropertyCard[] {
       .filter((d): d is string => d !== null)
       .sort();
 
+    const kind = kindOf(property, units);
     return {
       property,
-      kind: kindOf(property, units),
+      kind,
+      cover: propertyCover(property, units),
       lots,
       annexes,
       occupied: lots.filter((l) => !l.vacant).length,
@@ -195,6 +217,7 @@ export function lotCard(card: PropertyCard, unitId: string, today: string): Prop
   const nextDue = line.lease ? nextDueOn(today, line.lease.paymentDay, line.lease.startDate, departureDate(line.lease)) : null;
   return {
     ...card,
+    cover: unitCover(card.cover, line.unit),
     lots: [line],
     annexes: [],
     occupied: line.vacant ? 0 : 1,

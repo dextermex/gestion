@@ -333,7 +333,7 @@ export default function RentDetail({
           </div>
           <header className="flex items-start gap-4 max-sm:flex-col max-sm:gap-3">
             <span aria-hidden className="block h-16 w-16 shrink-0 overflow-hidden rounded-2xl max-sm:hidden">
-              <PropertyPhoto url={book.photoUrl} thumbUrl={book.photoThumbUrl} kind={book.kind} alt="" rounded="rounded-2xl" />
+              <PropertyPhoto url={book.photoUrl} thumbUrl={book.photoThumbUrl} kind={book.kind} cover={book.cover} alt="" rounded="rounded-2xl" />
             </span>
             <div className="min-w-0 flex-1 max-sm:w-full">
               <h2 className="text-xl font-semibold leading-tight tracking-[-0.01em] text-ink">{book.title}</h2>
