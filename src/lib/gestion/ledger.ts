@@ -1,4 +1,4 @@
-import { addMonths } from "@/domain/dates";
+import { addMonths, diffDays } from "@/domain/dates";
 
 /**
  * The calendar of a tenancy's ledger, as pure rules shared by the write path
@@ -83,6 +83,72 @@ export function departureDate(lease: { status: string; endDate: string | null })
 /** Whether something of a period is still to pay and its due date is behind us. */
 export function isOverdue(period: { status: string; dueDate: string; totalCents: number; allocatedCents: number }, today: string): boolean {
   return period.status !== "written_off" && period.allocatedCents < period.totalCents && period.dueDate < today;
+}
+
+/** A month of a tenancy with something left to pay. */
+export interface OpenMonth {
+  id: string;
+  /** YYYY-MM */
+  period: string;
+  dueDate: string;
+  totalCents: number;
+  /** What is left of it: the month's total less what payments already cover. */
+  openCents: number;
+  /** Days past its due date; 0 for a month that has not fallen due. */
+  daysLate: number;
+}
+
+/**
+ * What a tenancy still owes today, every month together.
+ *
+ * A sheet that reads only the month it stands in says "late, 1 000 due"
+ * of a tenant who also left the two months before unpaid. This is the whole
+ * picture, drawn with the ledger's own line (`isOverdue`): what is unpaid
+ * past its due date is behind, what is open but not yet due is to come, and
+ * the two are never added together. A month written off asks for nothing.
+ */
+export interface LeaseStanding {
+  /** Unpaid past its due date, all months together. */
+  overdueCents: number;
+  /** The months behind, oldest first. */
+  overdue: OpenMonth[];
+  /** The next month to fall due with something left on it, if the ledger has opened one. */
+  upcoming: OpenMonth | null;
+  /** Received above what was due and not yet on a month: it settles the next ones by itself. */
+  creditCents: number;
+}
+
+type StandingPeriod = { id: string; leaseId: string; period: string; status: string; dueDate: string; totalCents: number; allocatedCents: number };
+
+export function leaseStanding(leaseId: string, periods: readonly StandingPeriod[], today: string, creditCents = 0): LeaseStanding {
+  const open = periods
+    .filter((rp) => rp.leaseId === leaseId && rp.status !== "written_off" && rp.allocatedCents < rp.totalCents)
+    .sort((a, b) => a.dueDate.localeCompare(b.dueDate) || a.period.localeCompare(b.period));
+  const month = (rp: StandingPeriod): OpenMonth => ({
+    id: rp.id,
+    period: rp.period,
+    dueDate: rp.dueDate,
+    totalCents: rp.totalCents,
+    openCents: rp.totalCents - rp.allocatedCents,
+    daysLate: Math.max(0, diffDays(rp.dueDate, today)),
+  });
+  const overdue = open.filter((rp) => isOverdue(rp, today)).map(month);
+  const next = open.find((rp) => !isOverdue(rp, today));
+  return {
+    overdueCents: overdue.reduce((a, m) => a + m.openCents, 0),
+    overdue,
+    upcoming: next ? month(next) : null,
+    creditCents: Math.max(0, creditCents),
+  };
+}
+
+/** The same picture over several tenancies (a building): what is behind, and on how many of them. */
+export function standingTotal(standings: readonly LeaseStanding[]): { overdueCents: number; tenanciesBehind: number; monthsBehind: number } {
+  return {
+    overdueCents: standings.reduce((a, s) => a + s.overdueCents, 0),
+    tenanciesBehind: standings.filter((s) => s.overdueCents > 0).length,
+    monthsBehind: standings.reduce((a, s) => a + s.overdue.length, 0),
+  };
 }
 
 /**

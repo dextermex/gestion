@@ -41,6 +41,8 @@ export default async function ComptePage() {
     firstName: String(profile.data?.first_name ?? meta.first_name ?? "").trim(),
     lastName: String(profile.data?.last_name ?? meta.last_name ?? "").trim(),
     email: user?.email ?? session.email,
+    // The address given at sign-up and not confirmed yet: shown, with the way to confirm it.
+    pendingEmail: user?.new_email ?? null,
     phone: user?.phone ? `+${user.phone.replace(/^\+/, "")}` : null,
   };
   const requestedAt = (meta.morada_account as { deletion_requested_at?: unknown } | undefined)?.deletion_requested_at;
@@ -95,6 +97,7 @@ export default async function ComptePage() {
             emailNew: t.emailNew,
             emailSend: t.emailSend,
             emailCodeSent: t.emailPending,
+            emailWaiting: t.emailWaiting,
             emailCode: t.emailCode,
             emailInvalid: t.emailInvalid,
             emailExists: t.emailExists,

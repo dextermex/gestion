@@ -9,6 +9,7 @@ import { usePageRefresh, useTabVisible } from "@/lib/page-refresh";
 import { sendRefusal, sendingId, sendsOnEnter, signInBeside } from "@/lib/gestion/threads";
 import { PIECE_ACCEPT, pieceLine, preparePieces, sendPieces, type PieceLabels, type PieceOutcome } from "@/lib/portal/pieces";
 import { initials } from "@/lib/types";
+import { buttonClass } from "@/components/pro/button-class";
 
 /**
  * The tenant's conversation with their manager: one continuous thread per
@@ -271,7 +272,7 @@ export default function TenantChat({
         </div>
         {newRequestHref && (
           <>
-            <Link href={newRequestHref} className="tactile shrink-0 rounded-xl border border-sand-200 bg-white px-3 py-1.5 text-xs font-semibold text-brand-700 shadow-sm transition hover:border-brand-300 max-lg:hidden">
+            <Link href={newRequestHref} className={buttonClass("secondary", "sm", "shrink-0 max-lg:hidden")}>
               {labels.newRequest}
             </Link>
             {/* The same way to a new request, as a button a thumb can hit, where the header has no room for its words. */}
@@ -426,7 +427,7 @@ export default function TenantChat({
           {openRequests.length === 0 ? (
             <div>
               <p className="text-sm leading-relaxed text-ink-soft">{labels.photoNone}</p>
-              <Link href={newRequestHref} className="tactile mt-4 inline-flex min-h-11 items-center justify-center rounded-xl bg-brand-600 px-4 text-sm font-semibold text-white transition hover:bg-brand-700">
+              <Link href={newRequestHref} className={buttonClass("primary", "md", "mt-4")}>
                 {labels.newRequest}
               </Link>
             </div>
@@ -444,10 +445,7 @@ export default function TenantChat({
                 </div>
               </fieldset>
               <label
-                className={
-                  "tactile mt-4 inline-flex min-h-11 cursor-pointer items-center gap-2 rounded-xl bg-brand-600 px-4 text-sm font-semibold text-white transition hover:bg-brand-700 has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-offset-2 has-[:focus-visible]:outline-brand-600 " +
-                  (photoState === "uploading" ? "pointer-events-none opacity-60" : "")
-                }
+                className={buttonClass("primary", "md", `mt-4 cursor-pointer has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-offset-2 has-[:focus-visible]:outline-brand-600 ${photoState === "uploading" ? "pointer-events-none opacity-60" : ""}`)}
               >
                 <Icon name="camera" size={18} className="shrink-0" />
                 {photoState === "uploading" ? labels.uploading : labels.photoChoose}

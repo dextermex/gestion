@@ -20,9 +20,12 @@ export const EMPTY_PREFERENCES: Preferences = { properties: null, challenge: nul
 export const profileInput = z.discriminatedUnion("action", [
   z.object({ action: z.literal("details"), firstName: z.string().trim().min(1).max(60), lastName: z.string().trim().min(1).max(60), role: roleSchema, locale: z.enum(["fr", "en", "de", "lu"]) }),
   // `marketing` is the optional box under the address (tips and offers by e-mail and SMS): absent or false, nothing is recorded.
-  z.object({ action: z.literal("email"), email: z.string().trim().email().max(160), marketing: z.boolean().optional() }),
+  // `confirm` is an invitation's sign-up: it waits for the address to be confirmed, so its mail goes out at once.
+  z.object({ action: z.literal("email"), email: z.string().trim().email().max(160), marketing: z.boolean().optional(), confirm: z.boolean().optional() }),
   // Kept for an invitation's sign-up, which waits for the address to be confirmed (its acceptance reads it).
   z.object({ action: z.literal("email_confirmed") }),
+  // The confirmation mail, asked for again by the person (the pending address only; nothing is typed).
+  z.object({ action: z.literal("email_resend") }),
   // Supabase stores only a bcrypt hash; 72 bytes is bcrypt's limit.
   z.object({ action: z.literal("password"), password: z.string().min(8).max(72) }),
   // The questions' answers, in the iPhone app's keys: `morada_signup.preferences` (the web's shape), `morada_mobile.quiz` and `morada_mobile.dashboard`.
@@ -36,6 +39,8 @@ export type SignupStep =
   /** The eleven questions (`?q=` names one); the name is the one `resumeStep` has always returned for them. */
   | "properties"
   | "interests" | "potential" | "reviews" | "setup" | "ready" | "try" | "reminder" | "offer" | "winback"
+  /** Who the workspace is (a person or a company, the name, the address), asked once on the way to the payment page. */
+  | "billing"
   | "welcome" | "existing" | "reset";
 
 /**
@@ -49,8 +54,13 @@ export type SignupStep =
  */
 export type SignupStage = "role" | "email" | "email_code" | "password" | "tailor" | "complete";
 
-/** `ref` is the public site's placement tag the account arrived with (`/inscription?ref=`), when it carried one. */
-type SignupMeta = { version?: number; stage?: SignupStage; role?: SignupRole; password_set_at?: string; completed_at?: string; ref?: string };
+/**
+ * `ref` is the public site's placement tag the account arrived with (`/inscription?ref=`), when it carried one.
+ * `email_typed` is the address given at the e-mail step of an account that has no password yet: it is handed to
+ * the account system right after the password is set, so one confirmation mail goes out and its link works
+ * (setting a password withdraws every confirmation pending before it).
+ */
+type SignupMeta = { version?: number; stage?: SignupStage; role?: SignupRole; password_set_at?: string; completed_at?: string; ref?: string; email_typed?: string };
 
 export const signupMeta = (user: Pick<User, "user_metadata">): SignupMeta | null => user.user_metadata?.morada_signup ?? null;
 
@@ -110,15 +120,51 @@ export function resumeStep(user: Pick<User, "user_metadata" | "app_metadata" | "
 }
 
 /**
- * The step this browser opens, from `resumeStep`: the same, except that an
+ * A phone account with nothing else: no sign-up record, no name, no address, no Apple or Google identity. The
+ * iPhone app creates the account before it records the sign-up's first stage; when that second write is lost,
+ * `resumeStep` reads the account as one "from before the funnel" although it has the whole funnel left to do.
+ */
+export const bareAccount = (user: Pick<User, "user_metadata" | "app_metadata" | "phone_confirmed_at" | "email" | "new_email">): boolean =>
+  !signupMeta(user) && !!user.phone_confirmed_at && !user.email && !user.new_email && !providerAccount(user) && !String(user.user_metadata?.first_name ?? "").trim();
+
+/**
+ * Whether the account still has sign-up steps to take before a space opens: `resumeStep` names one, or the
+ * account is bare. The management space asks this before it creates anything for the account.
+ */
+export const signupUnfinished = (user: Parameters<typeof resumeStep>[0]): boolean => resumeStep(user) !== "existing" || bareAccount(user);
+
+/**
+ * The step this browser opens, from `resumeStep`: the same, except that a
+ * bare phone account starts the funnel at its first question, and that an
  * account created to accept an invitation still confirms its address with
  * the code before going on, because accepting reads the confirmed address
  * (src/components/gestion/InvitationAccept.tsx).
  */
 export function funnelStep(user: Parameters<typeof resumeStep>[0], invited: boolean): SignupStep {
   const step = resumeStep(user);
+  if (step === "existing" && bareAccount(user)) return "role";
+  // The address typed on this surface waits on the sign-up record until the password is set (src/app/api/signup/profile/route.ts):
+  // a page read again between the two steps opens the password, not the address a second time.
+  const meta = signupMeta(user);
+  if (step === "email" && meta?.stage === "password" && !!meta.email_typed && !meta.password_set_at && !providerAccount(user)) return invited ? "email" : "create-password";
   if (!invited || ["phone", "role", "email"].includes(step) || emailConfirmed(user) || !user.new_email) return step;
   return "email-code";
+}
+
+/**
+ * How a page was reached from a link the account system mailed, read from the
+ * address alone: the confirmation of an address went through (`confirmed`),
+ * or the link was refused because it had expired or had been used already
+ * (`expired`). Anything else is not a mail link's arrival.
+ */
+export function mailLinkArrival(url: URL): "confirmed" | "expired" | null {
+  const fragment = new URLSearchParams(url.hash.slice(1));
+  const read = (key: string) => fragment.get(key) ?? url.searchParams.get(key);
+  if (read("error") || read("error_code") || read("error_description")) {
+    // The account system names a dead one-time link `otp_expired`; its older releases only said so in words.
+    return read("error_code") === "otp_expired" || /invalid or has expired/i.test(read("error_description") ?? "") ? "expired" : null;
+  }
+  return read("type") === "email_change" ? "confirmed" : null;
 }
 
 /** Navigation only. These preferences never confer permissions or tenant access. */

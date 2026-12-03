@@ -5,6 +5,7 @@ import { Card } from "@/components/pro/ui";
 import { getI18n } from "@/lib/i18n";
 import { fmt } from "@/lib/i18n/config";
 import { getTenantView } from "@/lib/portal/space";
+import { buttonClass } from "@/components/pro/button-class";
 
 /**
  * "Aide": how to reach the manager, from "Plus" on a phone. Everything on
@@ -48,7 +49,7 @@ export default async function TenantHelpPage() {
                 {m.phone && (
                   <div className="mt-2 flex flex-wrap items-center justify-between gap-x-4 gap-y-1.5">
                     <p className="text-sm tabular-nums text-ink">{m.phone}</p>
-                    <a href={`tel:${m.phone.replace(/\s/g, "")}`} className="tactile inline-flex min-h-11 items-center gap-2 rounded-xl border border-sand-200 bg-white px-3.5 text-sm font-semibold text-brand-700 transition hover:border-brand-300 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-600">
+                    <a href={`tel:${m.phone.replace(/\s/g, "")}`} className={buttonClass("secondary", "sm")}>
                       <Icon name="phone" size={18} className="shrink-0" />
                       {t.managerCall}
                     </a>
@@ -64,12 +65,12 @@ export default async function TenantHelpPage() {
         <Card className="crm-panel p-5">
           <p className="text-sm leading-relaxed text-ink-soft">{t.helpRequestHint}</p>
           <div className="mt-3 flex flex-wrap gap-2">
-            <Link href="/locataire/messages" className="tactile inline-flex min-h-11 items-center gap-2 rounded-xl border border-sand-200 bg-white px-3.5 text-sm font-semibold text-brand-700 transition hover:border-brand-300 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-600">
+            <Link href="/locataire/messages" className={buttonClass("secondary", "sm")}>
               <Icon name="messages" size={18} className="shrink-0" />
               {t.managerWrite}
             </Link>
             {live && (
-              <Link href="/locataire/demandes?nouvelle=1" className="tactile inline-flex min-h-11 items-center gap-2 rounded-xl bg-brand-600 px-3.5 text-sm font-semibold text-white transition hover:bg-brand-700 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-600">
+              <Link href="/locataire/demandes?nouvelle=1" className={buttonClass("primary", "sm")}>
                 <Icon name="inbox" size={18} className="shrink-0" />
                 {t.quickRequest}
               </Link>

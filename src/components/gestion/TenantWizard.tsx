@@ -2,7 +2,7 @@
 
 import { useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
-import Link from "next/link";
+import BackLink from "@/components/gestion/BackLink";
 import { useRouter } from "next/navigation";
 import { AnimatePresence, motion, useReducedMotion } from "motion/react";
 import { Button, Field, Input, Select } from "@/components/pro/ui";
@@ -536,13 +536,14 @@ export default function TenantWizard({
     <div className="journey-shell fixed inset-0 z-[60] overflow-y-auto bg-sand-50">
       <div className="journey-topbar sticky top-0 z-10 flex h-14 items-center gap-3 border-b border-sand-100 bg-white/90 px-4 backdrop-blur sm:px-6">
         {isFirstStep(step) ? (
-          <Link
+          // Out of the wizard the way the person came in: the entry is popped, not doubled.
+          <BackLink
             href={`/app/biens/${propertyId}`}
+            label={d.location.backToProperty}
+            backLabel={d.common.back}
+            icon={<BackIcon />}
             className="flex items-center gap-1.5 text-sm font-semibold text-ink-soft hover:text-ink max-sm:min-h-11"
-          >
-            <BackIcon />
-            {d.location.backToProperty}
-          </Link>
+          />
         ) : (
           <button onClick={() => back()} className="flex items-center gap-1.5 text-sm font-semibold text-ink-soft hover:text-ink max-sm:min-h-11">
             <BackIcon />
@@ -578,7 +579,7 @@ export default function TenantWizard({
                     <fieldset key={i} className={i > 0 ? "border-t border-sand-100 pt-5" : ""}>
                       {people.length > 1 && (
                         <div className="mb-3 flex items-center justify-between">
-                          <legend className="text-[11px] font-semibold uppercase tracking-wide text-ink-soft">
+                          <legend className="text-xs font-semibold uppercase tracking-wide text-ink-soft">
                             {d.location.personN.replace("{n}", String(i + 1))}
                           </legend>
                           <button
@@ -625,7 +626,7 @@ export default function TenantWizard({
                 <button
                   type="button"
                   onClick={() => setPeople((list) => [...list, blankPerson()])}
-                  className="tactile mt-4 inline-flex min-h-9 items-center gap-1.5 rounded-xl border border-dashed border-sand-300 px-3.5 py-1.5 text-sm font-semibold text-ink-soft transition hover:border-brand-300 hover:text-brand-700"
+                  className="tactile mt-4 inline-flex min-h-9 items-center gap-1.5 rounded-xl border border-dashed border-sand-300 px-3.5 py-1.5 text-sm font-semibold text-ink-soft transition hover:border-brand-300 hover:text-brand-700 pointer-coarse:min-h-11"
                 >
                   <Icon name="plus" size={15} />
                   {d.location.addPerson}
@@ -926,7 +927,7 @@ export default function TenantWizard({
 
                 {compliance.length > 0 && (
                   <div className="mt-5 rounded-xl border border-sand-200 bg-sand-50 p-3.5">
-                    <p className="text-[11px] font-semibold uppercase tracking-wide text-ink-soft">{d.location.complianceTitle}</p>
+                    <p className="text-xs font-semibold uppercase tracking-wide text-ink-soft">{d.location.complianceTitle}</p>
                     <ul className="mt-2 list-disc space-y-1 pl-4 text-sm text-ink">
                       {compliance.map((m) => (
                         <li key={m}>{m}</li>
@@ -949,21 +950,21 @@ export default function TenantWizard({
               <div className="journey-card">
                 <dl className="grid grid-cols-1 gap-x-4 gap-y-3 sm:grid-cols-2">
                   <div>
-                    <dt className="text-[11px] font-semibold uppercase tracking-wide text-ink-soft">{d.location.checkTenant}</dt>
+                    <dt className="text-xs font-semibold uppercase tracking-wide text-ink-soft">{d.location.checkTenant}</dt>
                     <dd className="mt-0.5 text-sm font-semibold text-ink">
                       {named.length > 0 ? named.map((p) => `${p.firstName} ${p.lastName}`.trim()).join(", ") : d.common.none}
                     </dd>
                   </div>
                   <div>
-                    <dt className="text-[11px] font-semibold uppercase tracking-wide text-ink-soft">{d.location.totalPreview}</dt>
+                    <dt className="text-xs font-semibold uppercase tracking-wide text-ink-soft">{d.location.totalPreview}</dt>
                     <dd className="mt-0.5 text-sm font-semibold tabular-nums text-ink">{totalPreview ? `${totalPreview} €` : d.common.none}</dd>
                   </div>
                   <div>
-                    <dt className="text-[11px] font-semibold uppercase tracking-wide text-ink-soft">{d.location.startDate}</dt>
+                    <dt className="text-xs font-semibold uppercase tracking-wide text-ink-soft">{d.location.startDate}</dt>
                     <dd className="mt-0.5 text-sm font-semibold tabular-nums text-ink">{dayToText(startDate) || d.common.none}</dd>
                   </div>
                   <div>
-                    <dt className="text-[11px] font-semibold uppercase tracking-wide text-ink-soft">{d.location.paymentDay}</dt>
+                    <dt className="text-xs font-semibold uppercase tracking-wide text-ink-soft">{d.location.paymentDay}</dt>
                     <dd className="mt-0.5 text-sm font-semibold tabular-nums text-ink">{paymentDay}</dd>
                   </div>
                 </dl>

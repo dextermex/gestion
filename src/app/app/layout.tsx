@@ -5,6 +5,7 @@ import { after } from "next/server";
 import GestionShell from "@/components/gestion/Shell";
 import UnreadWatch from "@/components/gestion/UnreadWatch";
 import SessionKeeper from "@/components/gestion/SessionKeeper";
+import { TrailKeeper } from "@/components/gestion/BackLink";
 import ProvisionError from "@/components/gestion/ProvisionError";
 import { ApiErrorsProvider } from "@/components/gestion/ApiErrors";
 import NoWorkspace from "@/components/gestion/NoWorkspace";
@@ -22,8 +23,7 @@ import { TRIAL_DAYS, billedRents } from "@/domain/billing/pricing";
 import { shellBillingOf, visitSnapshot, canManageBilling } from "@/lib/billing/view";
 import { accessFor } from "@/lib/billing/access";
 import Locked from "@/components/gestion/Locked";
-import { resumeStep } from "@/lib/signup/model";
-import { offerSchema } from "@/lib/signup/offer";
+import { signupUnfinished } from "@/lib/signup/model";
 import { quickLeaseOptions } from "@/lib/gestion/quick-lease";
 import { paymentLeases } from "@/lib/gestion/ledger";
 import { latestMoment, unreadSignature } from "@/lib/gestion/threads";
@@ -45,6 +45,7 @@ export default async function AppLayout({ children }: { children: React.ReactNod
       ? {
           userId: "preview",
           email: "test@example.invalid",
+          contact: "test@example.invalid",
           displayName: "Compte de test",
           workspaces: [],
           active: { id: "preview", name: "Espace de test", kind: "manager", role: "owner" },
@@ -61,11 +62,18 @@ export default async function AppLayout({ children }: { children: React.ReactNod
   const tenantKnown = session ? await tenantAnswer(session.accessToken) : false;
   const tenant = tenantKnown === true;
 
+  // An account whose sign-up is not finished continues it: the space opens
+  // once the account, the questions and the offer are behind it. Asked before
+  // anything is created: a sign-up left after the SMS code has no name to give
+  // a space yet, and used to meet the "space could not be created" page here.
+  if (session?.user && signupUnfinished(session.user)) redirect("/inscription");
+
   // A first-time account gets its management space silently and lands in the
   // dashboard like everyone else: one continuous product, no onboarding
   // screens between signing in and the existing Gestion page.
   if (!identity.active) {
-    const email = identity.email;
+    // Named by what the account signs in with: its address, or its phone number when it has confirmed none.
+    const email = identity.contact;
     // "No space" is only acted on when it is a fact. When the memberships,
     // or whether this account is a tenant, could not be read, nothing is
     // created and nobody is sent elsewhere: the person is told, and retries.
@@ -111,10 +119,6 @@ export default async function AppLayout({ children }: { children: React.ReactNod
     });
   }
 
-  // An account whose sign-up is not finished continues it: the space opens
-  // once the account, the questions and the offer are behind it.
-  if (session?.user && resumeStep(session.user) !== "existing") redirect("/inscription");
-
   // Who may enter (src/lib/billing/access.ts): a running subscription, and
   // nobody else. A locked workspace sees one screen in place of the whole
   // space, on every page; nothing of it is deleted. Off without a Stripe
@@ -123,15 +127,13 @@ export default async function AppLayout({ children }: { children: React.ReactNod
   const workspace = identity.active;
   const gate = datasetId === "real" && session ? await accessFor(workspace, session) : null;
   if (gate?.access === "locked") {
-    const offer = offerSchema.safeParse((session?.metadata?.morada_mobile as { offer?: unknown } | undefined)?.offer);
     return (
       <>
         {session && <SessionKeeper />}
         <Locked
           reason={gate.reason ?? "no_trial"}
-          email={identity.email}
+          email={identity.contact}
           canManage={canManageBilling(workspace.role)}
-          offer={offer.success ? offer.data : null}
           trialDays={TRIAL_DAYS}
           copy={d.billing.lock}
           errGeneric={d.billing.errGeneric}
@@ -179,7 +181,7 @@ export default async function AppLayout({ children }: { children: React.ReactNod
     // workspace. Loyers and Accueil also say the partial failures of their own reads.
     degraded: (demo.DEGRADED?.length ?? 0) > 0,
     userName: identity.displayName,
-    userEmail: identity.email,
+    userEmail: identity.contact,
     badges: {
       review: demo.BANK_TXS.filter((t) => t.status === "review").length,
       unread: unreadMessages,
@@ -187,6 +189,8 @@ export default async function AppLayout({ children }: { children: React.ReactNod
     unitOptions: demo.UNITS.map((u) => ({
       id: u.id,
       label: `${u.label} \u00b7 ${demo.propertyById(u.propertyId).name}`,
+      // A sheet opened from a property lists that property's lots only.
+      propertyId: u.propertyId,
     })),
     // Where a payment is recorded: the tenancies in force, and those that
     // ended still owing (a former tenant pays late). Never a dossier in
@@ -213,6 +217,8 @@ export default async function AppLayout({ children }: { children: React.ReactNod
   return (
     <>
       {session && <SessionKeeper />}
+      {/* The pages this tab goes through, so a sheet's "back" returns to the one the person came from. */}
+      <TrailKeeper />
       <GestionShell locale={locale} dict={d} shell={shellData}>
         {/* Every form of the space reads what a refusal means from here (src/lib/api-errors.ts). */}
         <ApiErrorsProvider copy={d.apiErrors}>{children}</ApiErrorsProvider>

@@ -4,6 +4,7 @@ import { cookies, headers } from "next/headers";
 import { createClient, type SupabaseClient, type User } from "@supabase/supabase-js";
 import { SESSION_MAX_AGE, decodeSession, sessionCookieNames, sessionCookieParts, sharedCookieDomain } from "@/lib/sessionCookie";
 import { SUPABASE_ANON_KEY, SUPABASE_URL, STORAGE_KEY } from "./config";
+import { accountContact } from "@/lib/account-label";
 
 /**
  * Server-side reading of the shared session.
@@ -78,7 +79,10 @@ export function needsRenewal(accessToken: string, nowMs: number): boolean {
 
 export interface Session {
   userId: string;
+  /** The confirmed address: empty for an account opened with a phone number that has not confirmed one. */
   email: string;
+  /** What the account signs in with, as a person reads it: the confirmed address, else the phone number, else the address awaiting confirmation. For display only. */
+  contact: string;
   accessToken: string;
   /** Auth's user metadata as verified: personalisation only, never a permission. */
   metadata?: Record<string, unknown>;
@@ -179,6 +183,8 @@ function anonClient(): SupabaseClient {
 
 type Verified = { kind: "ok"; session: Session } | { kind: "refused" } | { kind: "unreachable" };
 
+const contactOf = (user: Pick<User, "email" | "phone" | "new_email">): string => accountContact({ email: user.email, phone: user.phone, pendingEmail: user.new_email });
+
 async function verify(accessToken: string): Promise<Verified> {
   try {
     const { data, error } = await anonClient().auth.getUser(accessToken);
@@ -187,7 +193,7 @@ async function verify(accessToken: string): Promise<Verified> {
       const status = (error as { status?: number } | null)?.status;
       return typeof status === "number" && status >= 400 && status < 500 ? { kind: "refused" } : { kind: "unreachable" };
     }
-    return { kind: "ok", session: { userId: data.user.id, email: data.user.email ?? "", accessToken, metadata: data.user.user_metadata ?? {}, user: data.user } };
+    return { kind: "ok", session: { userId: data.user.id, email: data.user.email ?? "", contact: contactOf(data.user), accessToken, metadata: data.user.user_metadata ?? {}, user: data.user } };
   } catch {
     return { kind: "unreachable" };
   }
@@ -216,7 +222,7 @@ export const getSession = cache(async (): Promise<Session | null> => {
   const renewed = await renew(stored.refreshToken);
   if (!renewed) return null;
   await storeRenewedSession(renewed);
-  return { userId: renewed.user.id, email: renewed.user.email ?? "", accessToken: renewed.access_token, metadata: renewed.user.user_metadata ?? {}, user: renewed.user as unknown as User };
+  return { userId: renewed.user.id, email: renewed.user.email ?? "", contact: contactOf(renewed.user as unknown as User), accessToken: renewed.access_token, metadata: renewed.user.user_metadata ?? {}, user: renewed.user as unknown as User };
 });
 
 /**

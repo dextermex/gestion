@@ -3,11 +3,12 @@ import { mail } from "./helpers";
 import { box, enter, overflow, phone } from "./phone";
 
 /**
- * The property on a phone: the cover first (the photograph, or the drawn
- * house when there is none), the name and the facts, one full-width Modifier button that
- * opens a sheet of entries a thumb can hit, each opening its editor; the
- * lots as rows that say who lives there and what they pay; an e-mail
- * address and a phone number that a tap writes to or calls.
+ * The property on a phone: the facts first (the name, the address, one
+ * full-width Modifier button that opens a sheet of entries a thumb can hit,
+ * each opening its editor), what is owed leading the figures, the photograph
+ * after them and no drawn house in its place when there is none; the lots as
+ * rows that say who lives there and what they pay; an e-mail address and a
+ * phone number that a tap writes to or calls.
  */
 test.describe.configure({ mode: "serial" });
 test.setTimeout(300_000);
@@ -32,11 +33,14 @@ for (const [name, route] of [
     expect(mb.y, "the name comes before the button").toBeGreaterThan(tb.y);
     expect(mb.width, "the button runs the width of the screen").toBeGreaterThanOrEqual(300);
     expect(mb.height).toBeGreaterThanOrEqual(44);
-    // The sample cabinet has no photograph: the cover is drawn, never an empty frame, and it leads the page.
-    const frame = page.locator("[data-cover]").first();
-    await expect(frame).toBeVisible();
-    await expect(frame.getByRole("img")).toBeVisible();
-    expect((await box(frame)).y, "the cover comes before the name").toBeLessThan(tb.y);
+    // The sample cabinet has no photograph: on a phone the drawn house does not take the first screen.
+    await expect(page.locator("[data-cover]").first()).toBeHidden();
+    // What is owed (this month's state when nothing is) leads the figures, within the first screen.
+    const owed = page.getByText(/^(Reste à payer|Ce mois-ci)$|^En retard/).first();
+    const monthly = page.getByText(/^(Total mensuel|Loyer mensuel total)$/).first();
+    const ob = await box(owed);
+    expect(ob.y, "what is owed comes before the monthly rent").toBeLessThan((await box(monthly)).y);
+    expect(ob.y + ob.height, "what is owed is on the first screen").toBeLessThanOrEqual(phone.viewport.height);
     expect(await overflow(page)).toBeLessThanOrEqual(0);
     await test.info().attach(`${name.replace(/\s+/g, "-")}-hero`, { body: await page.screenshot(), contentType: "image/png" });
     // The sheet: every entry a thumb's size, within the screen.

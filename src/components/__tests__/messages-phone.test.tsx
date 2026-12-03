@@ -21,6 +21,9 @@ const m = fr.messages;
 const labels: MessagesLabels = {
   tabConversations: m.tabConversations,
   tabRequests: m.tabRequests,
+  requestsElsewhere: fr.messages.requestsElsewhere,
+  seeRequests: fr.bien.allInterventions,
+  openLease: fr.loyers.openLease,
   requestBadge: m.requestBadge,
   emptyThreads: m.emptyThreads,
   emptyRequests: m.emptyRequests,
@@ -261,24 +264,18 @@ describe("Messages on a phone", () => {
     expect(rowOf("Lena Bauer")!.querySelector("[role=img]")).toBeNull();
   });
 
-  it("lists the requests first, opens one in its conversation at the card, and comes back to the requests", async () => {
-    await render({ initialTab: "requests" });
-    // No conversation on the screen, the request as a row a thumb can hit.
-    expect(document.getElementById("messages-body")).toBeNull();
-    const row = Array.from(document.querySelectorAll<HTMLButtonElement>("#messages-panel-requests li > button")).find((b) => b.textContent?.includes(request.title)) ?? null;
-    expect(row?.textContent).toContain("Marc Thill · Apt 2 · Résidence Um Bierg");
-    expect(row?.textContent).toContain(m.statusTodo);
-    await click(row);
-    expect(hiddenOnPhone(chatPane())).toBe(false);
-    expect(window.location.search).toBe("?demande=r-1");
-    const card = document.querySelector('[data-request="r-1"] > div:nth-child(2) > div');
-    expect(card?.className).toContain("ring-2");
-    // Back leads to the requests, not to the conversations.
-    await click(backButton(m.backToRequests));
-    await settle();
-    expect(document.getElementById("messages-panel-requests")).not.toBeNull();
-    expect(document.getElementById("messages-body")).toBeNull();
-    expect(window.location.search).toBe("");
+  it("says where the requests are followed, with how many wait for a decision, and keeps each in its conversation", async () => {
+    await render();
+    // No tab of its own any more: the requests' home is Interventions.
+    expect(document.querySelector('[role="tablist"]')).toBeNull();
+    expect(document.getElementById("messages-panel-requests")).toBeNull();
+    const home = document.querySelector("[data-requests-home]");
+    expect(home?.textContent).toContain(m.requestsElsewhere);
+    expect(home?.textContent).toContain("1");
+    expect(home?.querySelector("a")?.getAttribute("href")).toBe("/app/interventions#demandes");
+    // The request still sits in its conversation as a card, the way the tenant sent it.
+    await click(rowOf("Marc Thill"));
+    expect(document.querySelector('[data-request="r-1"]')).not.toBeNull();
   });
 
   it("follows the phone's back gesture out of the conversation, and the forward one back into it", async () => {

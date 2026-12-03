@@ -1,13 +1,13 @@
-import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
 import { Icon } from "@/components/pro/icons";
 import PropertyPhoto from "@/components/gestion/PropertyPhoto";
 import ModifyMenu from "@/components/gestion/ModifyMenu";
+import BackLink from "@/components/gestion/BackLink";
 import { propertyMenu } from "@/lib/gestion/property-menu";
 import { dossierOf } from "@/lib/gestion/dossier";
 import { getDatasetId, getDemo } from "@/lib/demo";
 import { buildPortfolio, findCard } from "@/lib/gestion/portfolio";
-import { euros, eurosWhole, formatDate, rentStatusMeta } from "@/lib/types";
+import { euros, eurosWhole, formatDate } from "@/lib/types";
 import { getI18n } from "@/lib/i18n";
 import { fmt, plural } from "@/lib/i18n/config";
 import BuildingSheet, { BUILDING_TABS } from "./building";
@@ -17,7 +17,9 @@ import {
   History,
   Interventions,
   OccupancyPill,
+  OwedStat,
   Overview,
+  PropertyFinances,
   Rental,
   TabBar,
   Technical,
@@ -39,7 +41,7 @@ import {
 // No generateStaticParams: the page reads the locale cookie, so it must be
 // request-rendered — a build-time prerender would bake one language in.
 
-const HOME_TABS: readonly Tab[] = ["apercu", "location", "technique", "interventions", "documents", "historique"];
+const HOME_TABS: readonly Tab[] = ["apercu", "location", "finances", "technique", "interventions", "documents", "historique"];
 
 /* ---------------------------------- page ---------------------------------- */
 
@@ -88,20 +90,19 @@ export default async function BienDetailPage({
   return (
     <div>
       <div className="mb-3">
-        <Link href="/app/biens" className="inline-flex items-center gap-0.5 text-sm font-semibold text-brand-700 hover:underline max-sm:min-h-10">
-          <Icon name="chevron-left" size={16} />
-          {d.biens.backToList}
-        </Link>
+        <BackLink href="/app/biens" label={d.biens.backToList} backLabel={d.common.back} />
       </div>
 
       {/* The hero: the photograph, the name, and the four facts that decide
           whether this property needs attention today. */}
       {/* On a phone the facts come first: name, address, one full-width Modifier, then the
-          four figures; the photograph follows as a wide strip, and an empty frame is not
-          shown at all. The title row dissolves into the column (`contents`) so its two
-          children can take their places; above `sm` the layout is the one declared. */}
+          four figures, what is owed leading them; the photograph follows as a wide strip, and
+          the drawn house of a property without one is not shown there at all
+          (e2e/tests/property-phone.spec.ts). The title row dissolves into the column
+          (`contents`) so its two children can take their places; above `sm` the layout is
+          the one declared. */}
       <div className="mb-5 grid grid-cols-1 gap-5 lg:grid-cols-[minmax(0,22rem)_1fr]">
-        <div className="aspect-[4/3] w-full overflow-hidden rounded-2xl max-sm:aspect-[16/9]" data-cover>
+        <div className={`aspect-[4/3] w-full overflow-hidden rounded-2xl max-sm:order-last max-sm:aspect-[16/9] ${p.photoUrl ? "" : "max-sm:hidden"}`} data-cover>
           <PropertyPhoto
             url={p.photoUrl}
             kind={card.kind}
@@ -109,7 +110,7 @@ export default async function BienDetailPage({
             rounded="rounded-2xl"
           />
         </div>
-        <div className="min-w-0 max-sm:flex max-sm:flex-col">
+        <div className="@container min-w-0 max-sm:flex max-sm:flex-col">
           <div className="flex flex-wrap items-start justify-between gap-3 max-sm:contents">
             <div className="flex min-w-0 flex-wrap items-center gap-3 max-sm:order-1">
               <h1 className="font-display text-2xl font-bold tracking-tight text-ink sm:text-3xl">{p.name}</h1>
@@ -134,7 +135,7 @@ export default async function BienDetailPage({
             </div>
           )}
 
-          <div className="mt-4 grid grid-cols-2 gap-3 max-sm:order-5 xl:grid-cols-4">
+          <div className="mt-4 grid grid-cols-2 gap-3 max-sm:order-5 @3xl:grid-cols-4">
             <HeroStat
               icon="user"
               label={d.bien.tenant}
@@ -153,11 +154,8 @@ export default async function BienDetailPage({
               value={fmt(d.biens.perMonth, { amount: eurosWhole(card.monthlyCents, locale) })}
               sub={!single.vacant ? `${euros(single.lease!.rentCents, locale)} + ${euros(single.lease!.chargesCents, locale)}` : undefined}
             />
-            <HeroStat
-              icon="calendar"
-              label={d.bien.thisMonth}
-              value={single.status ? rentStatusMeta(d)[single.status].label : d.common.none}
-            />
+            {/* What the tenant owes, every month together; this month's status when nothing is behind. */}
+            <OwedStat line={single} d={d} locale={locale} />
             <HeroStat icon="clock" label={d.bien.nextDue} value={card.nextDue ? formatDate(card.nextDue, locale) : d.common.none} />
           </div>
         </div>
@@ -167,9 +165,10 @@ export default async function BienDetailPage({
 
       {tab === "apercu" && <Overview card={card} demo={demo} d={d} locale={locale} real={real} />}
       {tab === "location" && <Rental card={card} demo={demo} d={d} locale={locale} real={real} />}
+      {tab === "finances" && <PropertyFinances card={card} demo={demo} d={d} locale={locale} real={real} />}
       {tab === "technique" && <Technical card={card} demo={demo} d={d} locale={locale} />}
-      {tab === "interventions" && <Interventions card={card} demo={demo} d={d} locale={locale} />}
-      {tab === "documents" && <Documents card={card} demo={demo} d={d} locale={locale} />}
+      {tab === "interventions" && <Interventions card={card} demo={demo} d={d} locale={locale} real={real} />}
+      {tab === "documents" && <Documents card={card} demo={demo} d={d} locale={locale} real={real} />}
       {tab === "historique" && <History card={card} demo={demo} d={d} locale={locale} />}
     </div>
   );

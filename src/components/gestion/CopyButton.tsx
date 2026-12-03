@@ -2,6 +2,7 @@
 
 import { useEffect, useRef, useState } from "react";
 import { Icon } from "@/components/pro/icons";
+import { buttonClass } from "@/components/pro/button-class";
 
 /**
  * Copies one value (an IBAN, a payment reference) and says so. The value is
@@ -46,7 +47,7 @@ export default function CopyButton({ value, label, copiedLabel, ariaLabel }: { v
       type="button"
       onClick={copy}
       aria-label={ariaLabel}
-      className="tactile inline-flex min-h-11 shrink-0 sm:min-h-10 items-center gap-1.5 whitespace-nowrap rounded-xl border border-sand-200 bg-white px-3 text-sm font-semibold text-brand-700 transition hover:border-brand-300 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-600"
+      className={buttonClass("secondary", "sm", "shrink-0 gap-1.5 whitespace-nowrap")}
     >
       <Icon name={copied ? "check" : "copy"} size={16} className="shrink-0" />
       <span role="status">{copied ? copiedLabel : label}</span>

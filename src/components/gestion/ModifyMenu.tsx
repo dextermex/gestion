@@ -4,6 +4,7 @@ import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
 import { Button, Field, Input, Modal, Select, Textarea } from "@/components/pro/ui";
+import { buttonClass } from "@/components/pro/button-class";
 import { Icon } from "@/components/pro/icons";
 import { useDismiss } from "@/lib/useDismiss";
 import { PHONE_SHEET_QUERY, useMediaQuery } from "@/lib/hooks";
@@ -84,7 +85,7 @@ export default function ModifyMenu({ groups, labels }: { groups: MenuGroup[]; la
         onClick={() => setMenuOpen((v) => !v)}
         aria-expanded={menuOpen}
         aria-haspopup={sheet ? "dialog" : "menu"}
-        className="tactile flex min-h-9 items-center gap-1.5 rounded-xl bg-brand-600 px-3.5 py-1.5 text-sm font-semibold text-white transition hover:bg-brand-700 max-sm:min-h-12 max-sm:w-full max-sm:justify-center max-sm:text-[15px]"
+        className={buttonClass("primary", "md", "tactile max-sm:min-h-12 max-sm:w-full max-sm:text-[15px]")}
       >
         <Icon name="edit" size={15} />
         {labels.trigger}
@@ -142,7 +143,7 @@ export default function ModifyMenu({ groups, labels }: { groups: MenuGroup[]; la
         >
           {groups.map((group, gi) => (
             <div key={group.label} className={gi > 0 ? "mt-1.5 border-t border-sand-100 pt-1.5" : ""}>
-              <p className="px-2.5 py-1.5 text-[11px] font-bold uppercase tracking-wide text-ink-soft">
+              <p className="px-2.5 py-1.5 text-xs font-bold uppercase tracking-wide text-ink-soft">
                 {group.label}
               </p>
               {group.entries.map((entry) =>
@@ -454,7 +455,7 @@ function PhotosEditor({
 
   return (
     <div>
-      <p className="text-[11px] font-semibold uppercase tracking-wide text-ink-soft">{labels.photoCurrent}</p>
+      <p className="text-xs font-semibold uppercase tracking-wide text-ink-soft">{labels.photoCurrent}</p>
       <div className="mt-2 aspect-[16/10] w-full overflow-hidden rounded-xl bg-sand-100">
         {preview ?? special.currentUrl ? (
           // eslint-disable-next-line @next/next/no-img-element

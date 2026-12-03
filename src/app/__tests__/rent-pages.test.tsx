@@ -2,6 +2,7 @@
 import { renderToString } from "react-dom/server";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { fr } from "@/lib/i18n/fr";
+import { formatDate } from "@/lib/types";
 import { fmt } from "@/lib/i18n/config";
 import { buildEmptyData, orgFromWorkspace } from "@/lib/demo/data-empty";
 import type { DemoData } from "@/lib/demo";
@@ -54,8 +55,11 @@ describe("Loyers and a month part-paid", () => {
   it("lists it as still to come before its due date, with nobody late", async () => {
     const { default: Page } = await import("@/app/app/loyers/page");
     const html = text(renderToString(await Page({ searchParams: Promise.resolve({}) })));
-    expect(html).not.toContain(fmt(fr.loyers.chipLate, { n: 1 }));
-    expect(html).toContain(fr.loyers.groupUpcoming);
+    // Nobody is behind: the money due in three days is to come, said apart, and never red.
+    expect(html).toContain(fr.loyers.sumBehindNone);
+    expect(html).not.toContain(fmt(fr.loyers.sumBehindSubOne, { n: 1 }));
+    expect(html).toContain(fmt(fr.loyers.dueOn, { date: formatDate(dueDate, "fr") }));
+    expect(html).not.toMatch(/Retard sur/);
   });
 
   it("says when a read failed and the figures may be short", async () => {
@@ -69,6 +73,7 @@ describe("Loyers and a month part-paid", () => {
     dueDate = addDays(today, -1);
     const { default: Page } = await import("@/app/app/loyers/page");
     const html = text(renderToString(await Page({ searchParams: Promise.resolve({}) })));
-    expect(html).toContain(fmt(fr.loyers.chipLate, { n: 1 }));
+    expect(html).toContain(fmt(fr.loyers.sumBehindSubOne, { n: 1 }));
+    expect(html).toMatch(/Retard sur/);
   });
 });

@@ -9,9 +9,9 @@ import { fmt, type Locale } from "@/lib/i18n/config";
 import { formatDate } from "@/lib/types";
 import { TEAM_EMAIL } from "@/lib/constants";
 import type { Cents } from "@/domain/money";
-import { LOYALTY_PCT, MAX_LOTS, PAID_MONTHS, RENT_BANDS, RHYTHMS, RHYTHM_MONTHS, TRIAL_DAYS, VOLUME, quote, type Rhythm } from "@/domain/billing/pricing";
+import { LOYALTY_PCT, MAX_LOTS, OFFERED_RHYTHMS, PAID_MONTHS, RENT_BANDS, RHYTHMS, RHYTHM_MONTHS, TRIAL_DAYS, VOLUME, quote, type Quote, type Rhythm } from "@/domain/billing/pricing";
 import { DAY, SOON_DAYS, URGENT_DAYS } from "@/domain/billing/trial";
-import { bandLabel, dayOf, daysLeftLabel, lotsLabel, lotsLetLabel, pctOff, periodName, price } from "@/lib/billing/format";
+import { bandLabel, billedLine, chargedLine as chargedWords, dayOf, daysLeftLabel, lotsLabel, lotsLetLabel, pctOff, periodName, price, rhythmName } from "@/lib/billing/format";
 import type { BillingPageData } from "@/lib/billing/view";
 
 type B = Dict["billing"];
@@ -74,8 +74,10 @@ export default function BillingPanel({ locale, b, data, rents, sample, now, badg
   const state = data.state;
   const phase = state?.phase ?? "trial";
   const year = running ? data.year : 1;
-  const quotes = { quarter: quote(rents, "quarter", year), year: quote(rents, "year", year) };
+  const quotes: Record<Rhythm, Quote> = { month: quote(rents, "month", year), quarter: quote(rents, "quarter", year), year: quote(rents, "year", year) };
   const q = quotes[rhythm];
+  // By the month or by the year; the quarter only where a subscription (or the choice on file) already has it.
+  const offered = RHYTHMS.filter((value) => OFFERED_RHYTHMS.includes(value) || value === data.rhythm || value === sub?.rhythm);
   // Beyond the published terms, a portfolio not yet subscribed gets its price from the team, not an estimate.
   const quoted = running ? !custom : q.fits;
   const live = data.status === "ready" && !sample;
@@ -139,7 +141,7 @@ export default function BillingPanel({ locale, b, data, rents, sample, now, badg
   const prelaunch = sample || data.status === "off" || data.status === "not_secret";
 
   const forWhom = q.lots > 0 ? fmt(b.summaryFor, { lots: lotsLetLabel(b, locale, q.lots) }) : b.noLotsLet;
-  const chargedLine = fmt(rhythm === "quarter" ? b.chargedQuarter : b.chargedYear, { amount: money(custom ? sub!.charged : q.charged) });
+  const chargedLine = fmt(chargedWords(b, rhythm), { amount: money(custom ? sub!.charged : q.charged) });
   // A new subscription comes with the free days only for a workspace that never had one.
   const startsNow = !data.trialOffered;
 
@@ -173,14 +175,14 @@ export default function BillingPanel({ locale, b, data, rents, sample, now, badg
             <h2 className="mb-5 font-display text-lg font-bold text-ink">{running ? b.current : b.chooseTitle}</h2>
             <fieldset className="grid gap-3 sm:grid-cols-2">
               <legend className="sr-only">{b.rhythmLabel}</legend>
-              {RHYTHMS.map((value) => {
+              {offered.map((value) => {
                 const option = quotes[value];
                 return (
                   <label key={value} className="billing-plan" data-rhythm={value}>
                     <input type="radio" name="rhythm" value={value} checked={rhythm === value} onChange={() => setRhythm(value)} />
                     <span className="flex min-h-6 flex-wrap items-center gap-2">
-                      <span className="font-display text-lg font-bold text-ink">{value === "quarter" ? b.rhythmQuarter : b.rhythmYear}</span>
-                      {value === "year" && <span className="rounded-full bg-white px-2.5 py-0.5 text-[11px] font-semibold text-brand-800">{fmt(b.yearBadge, { months: freeMonths })}</span>}
+                      <span className="font-display text-lg font-bold text-ink">{rhythmName(b, value)}</span>
+                      {value === "year" && <span className="rounded-full bg-white px-2.5 py-0.5 text-xs font-semibold text-brand-800">{fmt(b.yearBadge, { months: freeMonths })}</span>}
                     </span>
                     <span className="flex flex-wrap items-baseline gap-x-2 gap-y-1">
                       <span className="billing-price">{money(option.shownMonthly)}</span>
@@ -193,7 +195,7 @@ export default function BillingPanel({ locale, b, data, rents, sample, now, badg
                       )}
                     </span>
                     <span className="text-xs leading-relaxed text-ink-soft">
-                      {fmt(b.averagePerLot, { amount: money(option.shownPerLot) })} · {fmt(value === "quarter" ? b.billedQuarter : b.billedYear, { amount: money(option.charged) })}
+                      {fmt(b.averagePerLot, { amount: money(option.shownPerLot) })} · {fmt(billedLine(b, value), { amount: money(option.charged) })}
                     </span>
                   </label>
                 );
@@ -207,7 +209,7 @@ export default function BillingPanel({ locale, b, data, rents, sample, now, badg
         <Card className="crm-panel billing-summary p-5 sm:p-7" data-billing-summary={phase}>
           <div className="mb-4 flex flex-wrap items-center justify-between gap-2">
             <h2 className="font-display text-lg font-bold text-ink">{b.summaryTitle}</h2>
-            {badge && <span className={`rounded-full px-2.5 py-0.5 text-[11px] font-semibold ${badge.color}`}>{badge.label}</span>}
+            {badge && <span className={`rounded-full px-2.5 py-0.5 text-xs font-semibold ${badge.color}`}>{badge.label}</span>}
           </div>
           {phase === "trial" && state && (
             <p className="mb-4 text-sm font-medium text-brand-800">
@@ -238,7 +240,7 @@ export default function BillingPanel({ locale, b, data, rents, sample, now, badg
           {quoted && (rhythm === "year" ? (
             <p className="mt-1 text-xs font-semibold text-brand-700">{fmt(b.save, { amount: money(q.yearlySaving) })}</p>
           ) : (
-            <button type="button" onClick={() => setRhythm("year")} data-billing-switch-year className="mt-2 inline-flex min-h-9 items-center gap-1.5 rounded-full bg-brand-50 px-3 text-xs font-semibold text-brand-800 transition-colors duration-150 ease-[cubic-bezier(0.22,1,0.36,1)] hover:bg-brand-100 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-600">
+            <button type="button" onClick={() => setRhythm("year")} data-billing-switch-year className="mt-2 inline-flex min-h-9 items-center gap-1.5 rounded-full bg-brand-50 px-3 text-xs font-semibold text-brand-800 transition-colors duration-150 ease-[cubic-bezier(0.22,1,0.36,1)] hover:bg-brand-100 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-600 pointer-coarse:min-h-11">
               {fmt(b.switchYear, { months: freeMonths })}
               <span className="tabular-nums">{"−"}{money(quotes.year.yearlySaving)}</span>
             </button>
@@ -287,7 +289,7 @@ export default function BillingPanel({ locale, b, data, rents, sample, now, badg
                 </Button>
               )}
               {!running && quoted && <p className="text-center text-xs leading-relaxed text-ink-soft">{startsNow ? b.reassureNow : fmt(b.reassure, { date: date(trialEnd) })}</p>}
-              <p className="flex items-start justify-center gap-1.5 text-center text-[11px] leading-relaxed text-ink-soft">
+              <p className="flex items-start justify-center gap-1.5 text-center text-xs leading-relaxed text-ink-soft">
                 <Icon name="lock" size={13} className="mt-0.5 shrink-0" aria-hidden />
                 {b.secure}
               </p>

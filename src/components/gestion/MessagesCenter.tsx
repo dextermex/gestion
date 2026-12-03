@@ -11,6 +11,7 @@ import { isRequestOpen, REQUEST_STATUSES, type RequestStatus } from "@/lib/porta
 import { initials, type Meta } from "@/lib/types";
 import { usePageRefresh, useTabVisible } from "@/lib/page-refresh";
 import { useViewHistory } from "@/lib/view-history";
+import { useRequestActions } from "@/components/gestion/useRequestActions";
 
 /**
  * The desk's Messages: one continuous conversation per tenancy, the way a
@@ -109,6 +110,11 @@ export const THREAD_LOAD_TIMEOUT_MS = 15_000;
 export interface MessagesLabels {
   tabConversations: string;
   tabRequests: string;
+  /** Where the requests are followed: Interventions, their home. */
+  requestsElsewhere: string;
+  seeRequests: string;
+  /** The way from a tenancy's conversation to its lease. */
+  openLease: string;
   requestBadge: string;
   emptyThreads: string;
   emptyRequests: string;
@@ -164,7 +170,7 @@ export type Tab = "conversations" | "requests";
 /** What a phone shows: the list, or one conversation filling the screen. A laptop shows both. */
 export type PhoneView = "list" | "chat";
 
-type Notice = { tone: "ok" | "error" | "sample"; text: string; link?: { href: string; label: string } } | null;
+export type Notice = { tone: "ok" | "error" | "sample"; text: string; link?: { href: string; label: string } } | null;
 type Busy = "send" | "status" | "intervention" | null;
 
 const SENDER_COLORS: Record<MessageView["kind"], string> = {
@@ -245,13 +251,8 @@ export default function MessagesCenter({
    */
   const [readThrough, setReadThrough] = useState<Record<string, string>>({});
   const visible = useTabVisible();
-  /**
-   * A status just chosen, shown before the page has read it back: it holds
-   * only while the page still reports the status it was chosen over, so a
-   * change made since (here or on another screen) is never hidden.
-   */
-  const [statusOverrides, setStatusOverrides] = useState<Record<string, { status: RequestStatus; over: RequestStatus }>>({});
-  const [interventionOverrides, setInterventionOverrides] = useState<Record<string, string>>({});
+  /** A request's status and intervention, decided from its card: the same decisions as in Interventions. */
+  const actions = useRequestActions({ writable, sampleNote, labels, refresh: () => page.refresh() });
   const [drafts, setDrafts] = useState<Record<string, string>>({});
   const [busy, setBusy] = useState<Busy>(null);
   const [notice, setNotice] = useState<Notice>(null);
@@ -279,15 +280,16 @@ export default function MessagesCenter({
   const restoreScroll = useRef<number | null>(null);
 
   const requestById = new Map(requests.map((r) => [r.id, r]));
-  const statusOf = (r: RequestView): RequestStatus => (statusOverrides[r.id] && statusOverrides[r.id].over === r.status ? statusOverrides[r.id].status : r.status);
-  const interventionOf = (r: RequestView): string | null => interventionOverrides[r.id] ?? r.interventionId;
+  const statusOf = actions.statusOf;
+  const interventionOf = actions.interventionOf;
   /** The last message of a conversation as the page lists it (its last word, or the last of the whole thread). */
   const lastIdOf = (t: ThreadView): string => t.messages[t.messages.length - 1]?.id ?? "";
   const unreadOf = (t: ThreadView): number => (readThrough[t.id] !== undefined && readThrough[t.id] === lastIdOf(t) ? 0 : t.unread);
 
   const active = threads.find((t) => t.id === activeId) ?? threads.find((t) => activeId !== null && t.id === aliases[activeId]) ?? threads[0] ?? null;
   const openRequest = openRequestId ? (requestById.get(openRequestId) ?? null) : null;
-  const openCount = requests.filter((r) => isRequestOpen(statusOf(r))).length;
+  // The requests still waiting for a decision: the ones Interventions lists first (one made an intervention is followed there as that intervention).
+  const openCount = requests.filter((r) => isRequestOpen(statusOf(r)) && !interventionOf(r)).length;
 
   // The open conversation as the screen has it: what the page read of it
   // (all of it when it is the one the page opened on) and what this screen
@@ -552,20 +554,6 @@ export default function MessagesCenter({
       rememberInUrl(null, null, origin);
     });
 
-  /** A request from the tracking view: its conversation, at the request. Without one, its details. */
-  const openRequestRow = (request: RequestView) => {
-    const thread = request.threadId ? threads.find((t) => t.id === request.threadId) : undefined;
-    if (thread) openThread(thread, request.id, "requests");
-    else setOpenRequestId(request.id);
-  };
-
-  const showTab = (next: Tab) => {
-    setTab(next);
-    setOrigin(next);
-    setNotice(null);
-    rememberInUrl(active, next === "conversations" ? focusRequestId : null, next);
-  };
-
   const send = async (thread: ThreadView) => {
     const body = (drafts[thread.id] ?? "").trim();
     if (body === "" || busy) return;
@@ -612,84 +600,24 @@ export default function MessagesCenter({
     }
   };
 
-  const setStatus = async (request: RequestView, status: RequestStatus) => {
-    const before = statusOf(request);
-    if (status === before || busy) return;
-    const show = (next: RequestStatus) => setStatusOverrides((all) => ({ ...all, [request.id]: { status: next, over: request.status } }));
-    show(status);
-    if (sampleOnly()) return;
-    setBusy("status");
-    setNotice(null);
-    try {
-      const res = await fetch(`/api/demandes/${request.id}`, { method: "PATCH", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ status }) });
-      if (res.status === 401) return signInAgain();
-      const data = (await res.json().catch(() => ({}))) as { status?: RequestStatus; held?: boolean };
-      if (!res.ok) {
-        show(before);
-        setNotice({ tone: "error", text: labels.statusFailed });
-        return;
-      }
-      // The status the request now has, as the server wrote it: an intervention under way keeps it in progress.
-      if (data.status && (REQUEST_STATUSES as readonly string[]).includes(data.status)) show(data.status);
-      if (data.held) setNotice({ tone: "error", text: labels.statusHeld });
-      page.refresh();
-    } catch {
-      show(before);
-      setNotice({ tone: "error", text: labels.statusFailed });
-    } finally {
-      setBusy(null);
-    }
-  };
-
-  const createIntervention = async (request: RequestView) => {
-    if (busy || sampleOnly()) return;
-    setBusy("intervention");
-    setNotice(null);
-    try {
-      const res = await fetch(`/api/demandes/${request.id}/intervention`, { method: "POST" });
-      if (res.status === 401) return signInAgain();
-      const data = (await res.json().catch(() => ({}))) as { id?: string };
-      if (!res.ok || !data.id) {
-        setNotice({ tone: "error", text: labels.interventionFailed });
-        return;
-      }
-      setInterventionOverrides((all) => ({ ...all, [request.id]: data.id as string }));
-      setNotice({ tone: "ok", text: labels.interventionCreated });
-      page.refresh();
-    } catch {
-      setNotice({ tone: "error", text: labels.interventionFailed });
-    } finally {
-      setBusy(null);
-    }
-  };
-
-  const tabClass = (selected: boolean) =>
-    "tactile rounded-full px-4 py-1.5 text-sm font-semibold transition duration-150 ease-[cubic-bezier(0.22,1,0.36,1)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-600 max-sm:min-h-10 " +
-    (selected ? "bg-ink text-white" : "text-ink-soft hover:bg-sand-100 hover:text-ink");
-
   return (
     <div>
       <div className={chatOpen ? "max-lg:hidden" : undefined}>
         <PageHeader title={title} subtitle={subtitle} />
-        <div role="tablist" aria-label={labels.tabConversations} className="mb-4 flex flex-wrap items-center gap-2">
-          <button type="button" role="tab" id="messages-tab-conversations" aria-selected={tab === "conversations"} aria-controls="messages-panel-conversations" onClick={() => showTab("conversations")} className={tabClass(tab === "conversations")}>
-            {labels.tabConversations}
-          </button>
-          <button type="button" role="tab" id="messages-tab-requests" aria-selected={tab === "requests"} aria-controls="messages-panel-requests" onClick={() => showTab("requests")} className={tabClass(tab === "requests")}>
-            {labels.tabRequests}
-            {openCount > 0 && (
-              <span className={"ml-1.5 rounded-full px-1.5 text-[11px] tabular-nums " + (tab === "requests" ? "bg-white/20" : "bg-amber-100 text-amber-800")}>{openCount}</span>
-            )}
-          </button>
-        </div>
+        {/* The requests are followed in Interventions, their home; each still sits in its conversation as a card. */}
+        {requests.length > 0 && (
+          <p className="mb-4 flex flex-wrap items-center gap-x-3 gap-y-1 text-sm text-ink-soft" data-requests-home>
+            <span>{labels.requestsElsewhere}</span>
+            {openCount > 0 && <span className="rounded-full bg-amber-100 px-2 text-xs font-semibold tabular-nums text-amber-800">{openCount}</span>}
+            <Link href="/app/interventions#demandes" className="inline-flex min-h-10 items-center font-semibold text-brand-700 hover:underline">
+              {labels.seeRequests}
+            </Link>
+          </p>
+        )}
       </div>
 
-      {tab === "requests" ? (
-        <div role="tabpanel" id="messages-panel-requests" aria-labelledby="messages-tab-requests">
-          <RequestsPanel requests={requests} statusOf={statusOf} statusMeta={statusMeta} labels={labels} onOpen={openRequestRow} />
-        </div>
-      ) : (
-        <div role="tabpanel" id="messages-panel-conversations" aria-labelledby="messages-tab-conversations" className="grid grid-cols-1 items-start gap-5 lg:grid-cols-12">
+      {(
+        <div id="messages-panel-conversations" className="grid grid-cols-1 items-start gap-5 lg:grid-cols-12">
           <Card className={"overflow-hidden lg:col-span-4" + (chatOpen ? " max-lg:hidden" : "")}>
             {threads.length === 0 ? (
               <p className="px-4 py-10 text-center text-sm text-ink-soft">{labels.emptyThreads}</p>
@@ -721,6 +649,12 @@ export default function MessagesCenter({
                   <h2 className="truncate font-display text-base font-bold text-ink">{active.participantName}</h2>
                   <p className="truncate text-xs text-ink-soft">{active.isTenancy ? active.scopeLabel : [active.subject, active.scopeLabel].filter(Boolean).join(" · ")}</p>
                 </div>
+                {/* A tenancy's conversation leads to its lease, and from there to its property. */}
+                {active.leaseId && (
+                  <Link href={`/app/baux/${encodeURIComponent(active.leaseId)}`} className="inline-flex min-h-10 shrink-0 items-center rounded-xl px-2 text-sm font-semibold text-brand-700 hover:underline" data-thread-lease>
+                    {labels.openLease}
+                  </Link>
+                )}
               </div>
 
               <div ref={bodyRef} id="messages-body" className="relative space-y-3 overflow-y-auto overscroll-y-contain px-4 py-4 max-lg:min-h-0 max-lg:flex-1 lg:h-[62vh] lg:min-h-[26rem] lg:px-5">
@@ -822,10 +756,10 @@ export default function MessagesCenter({
             interventionId={interventionOf(openRequest)}
             statusMeta={statusMeta}
             labels={labels}
-            busy={busy}
-            notice={notice}
-            onStatus={(status) => void setStatus(openRequest, status)}
-            onIntervention={() => void createIntervention(openRequest)}
+            busy={actions.busy}
+            notice={actions.notice}
+            onStatus={(status) => void actions.setStatus(openRequest, status)}
+            onIntervention={() => void actions.createIntervention(openRequest)}
           />
         )}
       </Modal>
@@ -833,7 +767,7 @@ export default function MessagesCenter({
   );
 }
 
-function NoticeLine({ notice }: { notice: Notice }) {
+export function NoticeLine({ notice }: { notice: Notice }) {
   return (
     <p
       role="status"
@@ -858,7 +792,7 @@ function NoticeLine({ notice }: { notice: Notice }) {
 
 function DayMark({ label }: { label: string }) {
   return (
-    <p className="text-center text-[11px] font-semibold uppercase tracking-wide text-ink-soft" aria-hidden>
+    <p className="text-center text-xs font-semibold uppercase tracking-wide text-ink-soft" aria-hidden>
       {label}
     </p>
   );
@@ -895,7 +829,7 @@ function ThreadRow({
         <span className="min-w-0 flex-1">
           <span className="flex items-center justify-between gap-2">
             <span className={"min-w-0 truncate text-sm text-ink " + (unread > 0 ? "font-bold" : "font-semibold")}>{thread.participantName}</span>
-            <span className="shrink-0 text-[11px] tabular-nums text-ink-soft">{thread.lastLabel}</span>
+            <span className="shrink-0 text-xs tabular-nums text-ink-soft">{thread.lastLabel}</span>
           </span>
           <span className="mt-0.5 block truncate text-xs text-ink-soft">{thread.isTenancy ? thread.scopeLabel : thread.subject}</span>
           <span className="mt-0.5 flex items-center gap-1.5">
@@ -926,7 +860,7 @@ function MessageBubble({ message, you }: { message: MessageView; you: string }) 
   return (
     <div className={"flex gap-2.5 " + (mine ? "flex-row-reverse" : "")}>
       {!mine && (
-        <span className={"mt-auto flex h-7 w-7 shrink-0 items-center justify-center rounded-full text-[10px] font-bold " + SENDER_COLORS[message.kind]} title={message.from}>
+        <span className={"mt-auto flex h-7 w-7 shrink-0 items-center justify-center rounded-full text-xs font-bold " + SENDER_COLORS[message.kind]} title={message.from}>
           {initials(message.from) || "·"}
         </span>
       )}
@@ -934,7 +868,7 @@ function MessageBubble({ message, you }: { message: MessageView; you: string }) 
         <div className={"inline-block whitespace-pre-line rounded-2xl px-3.5 py-2.5 text-left text-sm leading-relaxed " + (mine ? "rounded-br-md bg-brand-600 text-white" : "rounded-bl-md bg-sand-100 text-ink")}>
           {message.body}
         </div>
-        <p className="mt-1 text-[11px] text-ink-soft">
+        <p className="mt-1 text-xs text-ink-soft">
           {mine ? you : message.from} · <span className="tabular-nums">{message.timeLabel}</span>
         </p>
       </div>
@@ -966,7 +900,7 @@ function RequestCard({
 }) {
   return (
     <div className="flex gap-2.5" data-request={request.id}>
-      <span className="mt-auto flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-sky-100 text-[10px] font-bold text-sky-800" title={from}>
+      <span className="mt-auto flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-sky-100 text-xs font-bold text-sky-800" title={from}>
         {initials(from) || "·"}
       </span>
       <div className="min-w-0 max-w-[85%] flex-1 sm:min-w-[16rem] sm:flex-none">
@@ -980,17 +914,17 @@ function RequestCard({
           {request.attachments.length > 0 && (
             <div className="mt-3">
               <AttachmentGrid attachments={request.attachments} />
-              {request.attachmentsLabel && <p className="mt-1 text-[11px] text-ink-soft">{request.attachmentsLabel}</p>}
+              {request.attachmentsLabel && <p className="mt-1 text-xs text-ink-soft">{request.attachmentsLabel}</p>}
             </div>
           )}
           <div className="mt-3 flex flex-wrap items-center justify-between gap-2 border-t border-sand-100 pt-3">
-            <span className="text-[11px] tabular-nums text-ink-soft">{request.ref}</span>
+            <span className="text-xs tabular-nums text-ink-soft">{request.ref}</span>
             <Button type="button" variant="secondary" size="sm" onClick={onView}>
               {view}
             </Button>
           </div>
         </div>
-        <p className="mt-1 text-[11px] text-ink-soft">
+        <p className="mt-1 text-xs text-ink-soft">
           {from} · <span className="tabular-nums">{timeLabel}</span>
         </p>
       </div>
@@ -1011,7 +945,7 @@ function AttachmentGrid({ attachments }: { attachments: AttachmentView[] }) {
 }
 
 /** "Voir la demande": the request's status, its details, its photos, and the way to an intervention. */
-function RequestDetails({
+export function RequestDetails({
   request,
   status,
   interventionId,
@@ -1111,7 +1045,7 @@ function sortForDesk(requests: RequestView[], statusOf: (r: RequestView) => Requ
  * The tracking view: a table on a laptop, a list of rows a thumb can hit on
  * a phone. Both open the request's conversation at its card.
  */
-function RequestsPanel({
+export function RequestsPanel({
   requests,
   statusOf,
   statusMeta,
@@ -1147,7 +1081,7 @@ function RequestsPanel({
         <div className="table-scroll">
           <table className="w-full text-sm">
             <thead>
-              <tr className="border-b border-sand-100 bg-sand-50/60 text-left text-[11px] uppercase tracking-wide text-ink-soft">
+              <tr className="border-b border-sand-100 bg-sand-50/60 text-left text-xs uppercase tracking-wide text-ink-soft">
                 <th className="px-4 py-2.5 font-semibold">{labels.colSubject}</th>
                 <th className="px-3 py-2.5 font-semibold">{labels.colTenant}</th>
                 <th className="px-3 py-2.5 font-semibold">{labels.colProperty}</th>
@@ -1216,12 +1150,12 @@ function RequestRow({
         <span className="min-w-0 flex-1">
           <span className="flex items-center justify-between gap-2">
             <span className={"min-w-0 truncate text-sm text-ink " + (isRequestOpen(status) ? "font-bold" : "font-semibold")}>{request.title}</span>
-            <span className="shrink-0 text-[11px] tabular-nums text-ink-soft">{request.activityLabel}</span>
+            <span className="shrink-0 text-xs tabular-nums text-ink-soft">{request.activityLabel}</span>
           </span>
           <span className="mt-0.5 block truncate text-xs text-ink-soft">{[request.tenantName, request.placeLabel].filter(Boolean).join(" · ")}</span>
           <span className="mt-1.5 flex items-center justify-between gap-2">
             <Badge className={statusMeta[status].color}>{statusMeta[status].label}</Badge>
-            <span className="text-[11px] tabular-nums text-ink-soft">{request.ref}</span>
+            <span className="text-xs tabular-nums text-ink-soft">{request.ref}</span>
           </span>
         </span>
       </button>

@@ -4,7 +4,7 @@ import { getIdentity } from "@/lib/workspace";
 import { getSession } from "@/lib/supabase/server";
 import { PageHeader } from "@/components/pro/ui";
 import BillingPanel from "@/components/gestion/BillingPanel";
-import { TRIAL_DAYS, billedRents } from "@/domain/billing/pricing";
+import { DEFAULT_RHYTHM, TRIAL_DAYS, billedRents } from "@/domain/billing/pricing";
 import { DAY, billingState } from "@/domain/billing/trial";
 import { billingPhaseMeta } from "@/lib/types";
 import { billingPage, confirmationShown, type BillingPageData } from "@/lib/billing/view";
@@ -35,14 +35,14 @@ export default async function SubscriptionPage({ searchParams }: { searchParams:
     const [identity, session] = await Promise.all([getIdentity(), getSession()]);
     const org = identity?.active;
     data = !org || !session
-      ? { status: "off", mode: null, canManage: false, rhythm: "quarter", year: 1, trialOffered: false, state: null, subscription: null }
+      ? { status: "off", mode: null, canManage: false, rhythm: DEFAULT_RHYTHM, year: 1, trialOffered: false, state: null, subscription: null }
       : await billingPage({ org, userId: session.userId, email: session.email, locale }, now);
   }
 
   // What the sign-up quoted (kept on the account beside the answers), to say beside today's price.
   const recorded = sample ? null : offerSchema.safeParse(((await getSession())?.metadata?.morada_mobile as { offer?: unknown } | undefined)?.offer);
   const estimate = recorded?.success
-    ? { units: recorded.data.units, monthly: { quarter: offerQuote({ ...recorded.data, billing: "quarter" }).shownMonthly, year: offerQuote({ ...recorded.data, billing: "year" }).shownMonthly } }
+    ? { units: recorded.data.units, monthly: { month: offerQuote({ ...recorded.data, billing: "month" }).shownMonthly, quarter: offerQuote({ ...recorded.data, billing: "quarter" }).shownMonthly, year: offerQuote({ ...recorded.data, billing: "year" }).shownMonthly } }
     : null;
 
   const badge = data.state ? billingPhaseMeta(d)[data.state.phase] : null;

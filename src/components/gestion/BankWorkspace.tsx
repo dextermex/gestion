@@ -281,10 +281,10 @@ export default function BankWorkspace({
                   autoCapitalize="none"
                   autoCorrect="off"
                   spellCheck={false}
-                  className="ui-field crm-filter w-full rounded-full border border-sand-300 bg-white py-2 pl-10 pr-4 text-sm text-ink placeholder:text-ink-soft max-sm:min-h-11 max-sm:text-base focus:outline-none"
+                  className="ui-field crm-filter crm-filter-control w-full text-ink placeholder:text-ink-soft focus:outline-none"
                 />
               </div>
-              <Select value={period} onChange={(e) => setPeriod(e.target.value as Period)} aria-label={labels.period} className="crm-filter crm-bank-period">
+              <Select value={period} onChange={(e) => setPeriod(e.target.value as Period)} aria-label={labels.period} className="crm-filter crm-bank-period crm-filter-control">
                 {(Object.keys(labels.periods) as Period[]).map((p) => (
                   <option key={p} value={p}>
                     {labels.periods[p]}

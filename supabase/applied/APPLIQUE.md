@@ -604,3 +604,16 @@ jamais modifiée) et `gestion.marketing_choice` (la dernière décision d'une
 personne, pour les envois). L'application web y écrit à l'inscription (case
 non cochée sous l'adresse e-mail) et depuis « Mon compte ». Sans ligne :
 aucun message commercial.
+
+## 0039 · en attente · les droits du rôle de service pour `notify` et `leads`
+
+`0039_service_role_fonctions.sql` n'est pas appliquée. Constat du 3 décembre
+2026, en lecture seule sur le projet hébergé : dans le schéma `gestion`, le rôle
+de service n'a de droits que sur `billing_status`. Les fonctions Edge `notify`
+(toutes les quinze minutes) et `leads` reçoivent un refus sur chacune de leurs
+lectures : `gestion.notifications` et `gestion.lead_alerts` sont vides, aucun
+push, aucun rappel de fin d'essai et aucune alerte de fin d'inscription ne sont
+partis. Le fichier donne au rôle de service la lecture des tables que `notify`
+lit, l'écriture de `notifications`, la mise à jour de `push_devices` et la tenue
+de `lead_alerts`. Il ne touche ni policy, ni structure, ni ligne, ni `public`.
+À appliquer avec l'accord du propriétaire.

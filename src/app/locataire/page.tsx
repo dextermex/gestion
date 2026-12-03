@@ -12,6 +12,7 @@ import { getTenantView } from "@/lib/portal/space";
 import { paymentsOf } from "@/lib/portal/tenant-space";
 import { rentDue, rentSituation, todoFor, upcomingFor } from "@/lib/portal/view";
 import { euros, formatDate, formatMonth, leaseStatusMeta, requestStateMeta } from "@/lib/types";
+import { buttonClass } from "@/components/pro/button-class";
 
 /**
  * The home: what to pay and where, what to do, what is coming, the open
@@ -182,7 +183,7 @@ export default async function TenantHomePage() {
                     {(a.kind === "insurance_missing" || a.kind === "insurance_expiring") && (
                       <Link
                         href="/locataire/demandes?nouvelle=attestation"
-                        className="tactile mt-2.5 inline-flex min-h-11 items-center gap-2 rounded-xl border border-sand-200 bg-white px-3.5 text-sm font-semibold text-brand-700 transition hover:border-brand-300 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-600"
+                        className={buttonClass("secondary", "sm", "mt-2.5")}
                       >
                         <Icon name="upload" size={18} className="shrink-0" />
                         {d.tenant.sendCertificate}
@@ -264,7 +265,7 @@ export default async function TenantHomePage() {
           {!ended && (
             <Link
               href="/locataire/demandes?nouvelle=1"
-              className="tactile mt-4 flex min-h-11 w-full items-center justify-center gap-2 rounded-xl bg-brand-600 px-4 text-sm font-semibold text-white transition hover:bg-brand-700 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-600"
+              className={buttonClass("primary", "md", "mt-4 w-full")}
             >
               <Icon name="inbox" size={18} className="shrink-0" />
               {d.tenant.quickRequest}
@@ -283,11 +284,11 @@ export default async function TenantHomePage() {
                   {m.email && <p className="text-xs text-ink-soft">{m.email}</p>}
                   {m.phone && <p className="text-xs text-ink-soft">{m.phone}</p>}
                   <div className="mt-2 flex flex-wrap gap-2">
-                    <Link href="/locataire/messages" className="inline-flex min-h-11 items-center rounded-xl border border-sand-200 px-3.5 text-sm font-semibold text-brand-700 transition hover:border-brand-300">
+                    <Link href="/locataire/messages" className={buttonClass("secondary", "sm")}>
                       {d.tenant.managerWrite}
                     </Link>
                     {m.phone && (
-                      <a href={`tel:${m.phone.replace(/\s/g, "")}`} className="inline-flex min-h-11 items-center rounded-xl border border-sand-200 px-3.5 text-sm font-semibold text-brand-700 transition hover:border-brand-300">
+                      <a href={`tel:${m.phone.replace(/\s/g, "")}`} className={buttonClass("secondary", "sm")}>
                         {d.tenant.managerCall}
                       </a>
                     )}

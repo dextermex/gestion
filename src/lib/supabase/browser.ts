@@ -3,6 +3,7 @@
 import { createClient, type SupabaseClient } from "@supabase/supabase-js";
 import { createCookieStorage } from "@/lib/sessionCookie";
 import { SUPABASE_ANON_KEY, SUPABASE_URL, STORAGE_KEY } from "./config";
+import { forgetTrail } from "@/lib/trail";
 
 /**
  * The browser client. Its session lives in a cookie on `.morada.lu`, which is
@@ -92,6 +93,8 @@ export async function signOutEverywhere(): Promise<void> {
     // Unreachable account system: the local session still goes, below.
   }
   createCookieStorage({ mirrorToLocalStorage: false }).removeItem(STORAGE_KEY);
+  // The trail of pages this tab went through (addresses only) goes with the session.
+  forgetTrail();
   // Wizard drafts (property, EDL) live in IndexedDB and are not keyed by
   // account: clear them here so the next account on a shared device never
   // resumes the previous one's draft (addresses, cadastre, photos).

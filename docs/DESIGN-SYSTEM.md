@@ -63,10 +63,87 @@ Dialogs trap focus among visible enabled controls and restore focus on dismissal
 
 ## Navigation and data
 
-The 248px floating manager sidebar opens Portfolio, Relations and Finances by
-default; every section header toggles its entire group. On a phone use the existing
-keyboard-contained drawer. Tenant desktop navigation has icons and labels; mobile
+The 248px floating manager sidebar is read by frequency (`destinations()` in
+`Shell.tsx`): Accueil; "Au quotidien" (Loyers, Messages, Interventions, Banque);
+"Patrimoine" (Biens, Baux, Contacts, Documents); "Plus" (Finances, Obligations légales,
+Investir, Paramètres, each folding its pages). Every page of the space has an entry
+(`src/components/__tests__/menu.test.ts`), and each entry opens a page titled as the
+menu names it. A section heading is text, never a control; a group's row toggles the
+whole group. On a phone use the existing keyboard-contained drawer. Tenant desktop navigation has icons and labels; mobile
 uses a floating bottom bar with 12px side gutters and 8px/safe-area bottom clearance.
+
+"Back" returns to the page the person came from. The space keeps the trail of pages
+of each tab (`src/lib/trail.ts`, kept by `TrailKeeper` in the layout); the link at the
+top of a sheet and a wizard's first-step "Retour" are `BackLink`: it pops the history
+entry (the page comes back where it was scrolled) and names that page, and on a direct
+visit it is the link to the list, as before. Tabs, views (`Segments`), month arrows
+and filter chips change the address with `replace`: the browser's back button leaves
+the screen in one press instead of walking back through every tab looked at. A sheet, a
+dialog, the search and the phone's drawer are a step of the history while they show
+(`useOverlayHistory`, `src/lib/overlay-history.ts`, used by `Modal`): the back gesture
+closes them and leaves the page as it was (same address, same scroll, nothing fetched);
+closed by their own button they take their step off again, so the next "back" leaves the
+page at once; a page opened from one takes its step, so "back" from that page returns to
+the page under the sheet.
+
+What a tenancy owes is said every month together, never by the current month alone:
+`leaseStanding()` (`src/lib/gestion/ledger.ts`, the ledger's own `isOverdue` line) on
+every `UnitLine`, `card.owed` on a property, `StandingBlock` on the property, lot and
+lease sheets, the amount behind on the Biens cards and the lot badges.
+
+Loyers is read by rental unit, not by month (`buildRentBook()`, `src/lib/gestion/rent-book.ts`):
+each lot with a tenancy in force, or a former one that still owes, appears once, worst
+first, with its amount behind, its state in a word and the months concerned. Choosing one
+(`?bien=`) shows its history beside the list from 1280px, as a screen of its own below
+(pushed, so the back gesture returns to the list): Mois, Loyer attendu, Encaissé, Statut,
+each month opening on its papers and, when behind, on its reminder ladder. What is behind
+(red, orange when money came in short) is never added to what is not yet due (neutral).
+Payment, reminders, papers, the lease, the tenant's thread and the lot sit behind one
+"Actions" menu. A month stays available as an option (`?mois=`); `?ouvrir=<period>` opens
+a month in its lot's history (the reminder links land there).
+
+Two levels of management, one set of data. A property's page holds everything about that
+property, simply (a summary or a tab per domain, routine actions on the spot); a section
+(Loyers, Finances, Interventions, Documents, Baux) holds the same things across the
+portfolio with the advanced tools (filters, comparisons, month by month). Both render the
+same components over the same engines: the rent history is `RentDetail`, `embedded` in
+the lot's Location tab and full in Loyers, so a payment or a reminder recorded on either
+is read identically by both. A property links to its section already filtered to it
+(`/app/loyers?propriete=<id>`, "Voir dans Loyers"); the section links back to the
+property. Nothing is shown twice on one screen. The same pairs hold for Finances
+(`/app/finance?bien=`), Interventions (`?bien=`, "Nouvelle intervention" on the property's
+lots, each intervention opening on the same work-order sheet at both levels), Baux (`?bien=`,
+the "À venir" view from `leaseAhead()`), Documents (`?bien=`, the pieces `documentsOf()` picks
+by the record each hangs off, never by a name), Échéances légales, Garanties, Indexation,
+États des lieux, Charges locatives, Assurances and Compteurs (all `?bien=`) and the lease: a
+property's Location tab summarises the tenancy and each summary opens its section of the
+lease in Baux ("Voir dans Baux"), which leads back to the property. Every section narrowed
+to a property says it the same way (`PropertyFilter`: the select of the portfolio's
+properties and "Voir le bien", on the tab where the same things sit).
+
+A tenant's request has one home, Interventions (`RequestsDesk`): those waiting for a
+decision first, then those settled without one; a request made an intervention is followed
+as that intervention. It opens on its words, photos and status, "Créer une intervention" and
+the way to its conversation. Messages keeps one conversation per tenancy, each request a card
+in it with the same decisions (`useRequestActions`), and says where requests are followed.
+
+Everything about a property is reachable from its page; not everything is on its overview.
+The head carries the facts and the four figures (tenant, monthly rent, what is owed, next
+due date); the overview adds only what needs the owner now: the rent's standing with its
+actions, how to reach the tenants, the dossiers in preparation and the interventions still
+open, each shown only when there is something to show. The rest has its tab: Location (the
+lease and every month), Finances (the year's money, the bills to pay and a bill entered on
+the spot, the same `BillRow` and engines as Finances), Technique (type, cadastre, energy,
+meters, insurance), Interventions, Documents, Historique. Clarity before the number of
+things on screen.
+
+One look per kind of control, measured on every page rather than judged by eye: a button
+or a link that acts as one is the 46px pill (`buttonClass`, 44px at least on a phone); a
+control that narrows a list (a property, a month, a shelf, a search) is the 44px pill of the
+chips beside it (`.crm-filter-control`), never a 56px form field; a chip, a link or a toggle,
+is drawn by `chipClass()`; a view switch is a row of
+pills (`Segments`); page titles and section headings share the system/Inter stack and one
+weight per level.
 
 Show three recommended actions before a labelled disclosure. Recent activity uses
 separate dates, event titles, context and amounts. Preserve all facts and links.

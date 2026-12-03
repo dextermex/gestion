@@ -59,7 +59,7 @@ function account(): DemoData {
     ],
     DEPOSITS: [{ id: "dep-1", leaseId: "lease-1", form: "cash", amountCents: 250000, status: "pending", entryEdlExists: false, deductions: [], releasedFirstTrancheCents: 0, releasedBalanceCents: 0 }],
     DOCUMENTS: [
-      { id: "doc-1", name: "Acte Maison Schmit.pdf", klass: "deed", retentionClass: "permanent", retentionUntil: null, sealed: false, relatedLabel: "Maison Schmit", sizeKb: 120, createdAt: today, hasFile: true },
+      { id: "doc-1", name: "Acte Maison Schmit.pdf", klass: "deed", retentionClass: "permanent", retentionUntil: null, sealed: false, relatedLabel: "Maison Schmit", sizeKb: 120, createdAt: today, hasFile: true, relatedType: "property", relatedId: "prop-1" },
       { id: "doc-2", name: "Décompte de loyers", klass: "invoice", retentionClass: "accounting_10y", retentionUntil: null, sealed: false, relatedLabel: "", sizeKb: 1, createdAt: today, hasFile: false },
     ],
     BILLS: [
@@ -87,7 +87,7 @@ vi.mock("next/navigation", () => ({ useRouter: () => ({ refresh: () => {} }), us
 describe("operations screens on a real account", () => {
   it("Indexation lists the live residential tenancy and asks for its capital investi", async () => {
     const { default: Page } = await import("@/app/app/indexation/page");
-    const html = text(renderToString(await Page()));
+    const html = text(renderToString(await Page({ searchParams: Promise.resolve({}) })));
     expect(html).toContain('data-indexation-lease="lease-1"');
     expect(html).toContain(fr.indexation.capitalNone);
     expect(html).toContain(fr.indexation.capitalDeclare);
@@ -100,7 +100,7 @@ describe("operations screens on a real account", () => {
   });
   it("Garanties lists the pending guarantee with its receipt action", async () => {
     const { default: Page } = await import("@/app/app/garanties/page");
-    const html = text(renderToString(await Page()));
+    const html = text(renderToString(await Page({ searchParams: Promise.resolve({}) })));
     expect(html).toContain('data-deposit="dep-1"');
     expect(html).toContain(fr.garanties.actReceive);
   });
@@ -126,14 +126,48 @@ describe("operations screens on a real account", () => {
     expect(html).toContain(fr.documents.add);
     expect(html).not.toContain("data-pagination");
   });
+  it("Documents narrowed to a property names it, keeps it in every folder and search, and leads back to it", async () => {
+    const { default: Page } = await import("@/app/app/documents/page");
+    const html = text(renderToString(await Page({ searchParams: Promise.resolve({ bien: "prop-1" }) })));
+    expect(html).toContain("data-documents-property");
+    expect(html).toContain('href="/app/biens/prop-1?onglet=documents"');
+    expect(html).toContain("Acte Maison Schmit.pdf");
+    // The folders stay inside the property.
+    expect(html).toContain('href="/app/documents?groupe=title&bien=prop-1"');
+    expect(html).not.toContain('href="/app/documents?groupe=title"');
+  });
   it("A property's technique tab opens when its energy certificate has no issue date", async () => {
     const { default: Page } = await import("@/app/app/biens/[id]/page");
     const html = text(renderToString(await Page({ params: Promise.resolve({ id: "prop-1" }), searchParams: Promise.resolve({ onglet: "technique" }) })));
     expect(html).toContain(fr.bien.cadastreTitle);
   });
+  it("A property's overview keeps to what is open: the request in progress, not the papers or the facts of the head", async () => {
+    const { default: Page } = await import("@/app/app/biens/[id]/page");
+    const html = text(renderToString(await Page({ params: Promise.resolve({ id: "prop-1" }), searchParams: Promise.resolve({}) })));
+    expect(html).toContain(fr.bien.openInterventions);
+    expect(html).toContain("Chaudière en panne");
+    expect(html).toContain("/app/biens/prop-1?onglet=interventions");
+    // The deed is in the Documents tab; the year built in Technique.
+    expect(html).not.toContain("Acte Maison Schmit.pdf");
+    expect(html).not.toContain(">2015<");
+    const technique = text(renderToString(await Page({ params: Promise.resolve({ id: "prop-1" }), searchParams: Promise.resolve({ onglet: "technique" }) })));
+    expect(technique).toContain(">2015<");
+    expect(technique).toContain(fr.biens.type);
+  });
+  it("A property's Documents tab lists its pieces and adds one there", async () => {
+    const { default: Page } = await import("@/app/app/biens/[id]/page");
+    const html = text(renderToString(await Page({ params: Promise.resolve({ id: "prop-1" }), searchParams: Promise.resolve({ onglet: "documents" }) })));
+    expect(html).toContain("Acte Maison Schmit.pdf");
+    // Its name opens the file, as in the register.
+    expect(html).toContain('href="/api/documents/doc-1/fichier"');
+    expect(html).toContain(fr.documents.add);
+    // The register, narrowed to this property.
+    expect(html).toContain('href="/app/documents?bien=prop-1"');
+    expect(html).toContain(fr.bien.allDocuments);
+  });
   it("Interventions opens the ticket's sheet", async () => {
     const { default: Page } = await import("@/app/app/interventions/page");
-    const html = text(renderToString(await Page()));
+    const html = text(renderToString(await Page({ searchParams: Promise.resolve({}) })));
     expect(html).toContain("Chaudière en panne");
     expect(html).toContain('data-intervention-open="t-1"');
   });

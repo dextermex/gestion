@@ -119,7 +119,7 @@ export default function ArrearsActions({
   const conflict = (code: string | undefined) => (code === "needs_ar" ? labels.needsAr : labels.already);
   const dateField = (label: string, min?: string) => (
     <label className="block">
-      <span className="mb-1 block text-[11px] font-semibold uppercase tracking-wide text-ink-soft">{label}</span>
+      <span className="mb-1 block text-xs font-semibold uppercase tracking-wide text-ink-soft">{label}</span>
       <DateField value={date} min={min} max={todayISO} onChange={setDate} placeholder={labels.datePlaceholder} className="w-40 max-sm:w-full" disabled={busy} />
     </label>
   );
@@ -197,7 +197,7 @@ export default function ArrearsActions({
           {error}
         </p>
       )}
-      {!writable && sampleNote && <p className="mt-2 text-[11px] text-amber-900/80">{sampleNote}</p>}
+      {!writable && sampleNote && <p className="mt-2 text-xs text-amber-900/80">{sampleNote}</p>}
     </div>
   );
 }

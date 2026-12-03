@@ -8,8 +8,11 @@ import GestionLogo from "@/components/gestion/GestionLogo";
 import { getSupabase } from "@/lib/supabase/browser";
 import { fmt, htmlLang, LOCALES, LOCALE_LABELS, plural, type Locale } from "@/lib/i18n/config";
 import { signupCopy, type SignupCopy } from "@/lib/i18n/signup";
-import { arrivedFromRecoveryLink, emailConfirmed, funnelStep, resumeStep, safeSignupNext, type OfferOutcome, type SignupRole, type SignupStep } from "@/lib/signup/model";
-import { normalizePhone } from "@/lib/signup/phone";
+import { arrivedFromRecoveryLink, emailConfirmed, funnelStep, mailLinkArrival, resumeStep, safeSignupNext, type OfferOutcome, type SignupRole, type SignupStep } from "@/lib/signup/model";
+import { accountLabel } from "@/lib/account-label";
+import { countriesFor, normalizePhone } from "@/lib/signup/phone";
+import { parseIdentity, type BillingIdentity, type IdentityField } from "@/lib/billing/identity";
+import SegmentedSwitch from "./SegmentedSwitch";
 import { MORADA_URL } from "@/lib/constants";
 import { AUTH_APP_URL } from "@/lib/auth/redirects";
 import { logSignupFailure, signupErrorKey, unknownNumberAtLogin, type SignupStage } from "@/lib/signup/errors";
@@ -18,24 +21,29 @@ import Turnstile from "./Turnstile";
 import SocialButtons from "./SocialButtons";
 import PhoneConfirmation from "./PhoneConfirmation";
 import { confirmedEmail, LINK_INTENT_KEY, oauthReturnUrl, socialProviders, type SocialProvider } from "@/lib/signup/social";
-import { TRIAL_DAYS, type Rhythm } from "@/domain/billing/pricing";
+import { MAX_LOTS, TRIAL_DAYS } from "@/domain/billing/pricing";
 import { price } from "@/lib/billing/format";
 import { apiProblem, type ApiErrorCopy } from "@/lib/api-errors";
-import { answerForUnits, unitsFromAnswer, webProperties, WINBACK_PCT, type UnitsAnswer } from "@/lib/signup/offer";
+import { answerForUnits, clampUnits, offerQuote, webProperties, WINBACK_PCT } from "@/lib/signup/offer";
 import { EMPTY_ANSWERS, QUIZ_STEPS, answer, answerOf, answersFromStored, questionFromParam, storedQuiz, type QuizAnswers } from "@/lib/signup/quiz";
 import { dashboardFromQuiz, fromInterests, visibleWidgets, type DashboardPrefs, type Watch } from "@/lib/signup/dashboard";
 import { JOURNEY, journeyProgress, quizStep, type JourneyStep } from "@/lib/signup/journey";
-import { afterOfferClosed, afterPlan, arrivalFor, billingState, checkoutTarget, offerFrom, priceLine, spaceAddress, winbackLine, type BillingState } from "@/lib/signup/flow";
+import { afterOfferClosed, afterPlan, arrivalFor, billingState, checkoutTarget, offerDraft, priceLine, spaceAddress, winbackLine, type BillingState } from "@/lib/signup/flow";
+import { TEAM_EMAIL } from "@/lib/constants";
 import { TESTIMONIALS, reviewsAvailable } from "@/lib/signup/reviews";
 import {
-  InterestsChips, PlanReady, PotentialCurve, PricePanel, PriceLine, ProductShot, QuizChoices, ReminderBell, ReviewsWall, SetupCount, TrialRows, UnderstandLink, WinbackCard,
-  chosenLabel, interestsCount, midSentence, priceSentence, winbackBadge, type InterestsValue,
+  InterestsChips, OfferControls, PlanReady, PotentialCurve, PricePanel, PriceLine, ProductShot, QuizChoices, ReminderBell, ReviewsWall, SetupCount, TrialRows, UnderstandLink, WinbackCard,
+  chosenLabel, interestsCount, midSentence, periodLabel, priceSentence, winbackBadge, type InterestsValue,
 } from "./Onboarding";
 
 /** The answers, kept in this tab between questions so a reload stays put (no name, no number, no address: only the keys tapped). */
 const ANSWERS_KEY = "morada.signup.answers";
 /** The one-time offer was shown in this tab: closing the offer again leads to the space. */
 const WINBACK_KEY = "morada.signup.winback";
+/** The lots and the rhythm set on the offer, kept in this tab so a reload, or the way back from the billing step, shows the same price. */
+const OFFER_KEY = "morada.signup.offer";
+interface OfferChoice { lots?: number | null; billing?: "month" | "year"; band?: number | null }
+const NO_RENTS: readonly number[] = [];
 /** How long "Nous créons votre espace" counts, while the server finishes the account. */
 export const SETUP_MS = 3200;
 /**
@@ -47,9 +55,23 @@ const EMAIL_CODE_MIN = 6;
 const EMAIL_CODE_MAX = 8;
 const EMAIL_CODE = new RegExp(`^\\d{${EMAIL_CODE_MIN},${EMAIL_CODE_MAX}}$`);
 const emailCodeSlots = (typed: number) => Math.min(EMAIL_CODE_MAX, Math.max(EMAIL_CODE_MIN, typed));
-/** The design preview's billing: payments on, a trial to offer, so every screen can be seen. */
-const PREVIEW_BILLING: BillingState = { configured: true, access: "locked", reason: "no_trial", trialOffered: true };
+/** The design preview's billing: payments on, a trial to offer, so every screen can be seen; `let` lots already let (`?loues=`), at rents across the bands. */
+const PREVIEW_RENTS = [95000, 125000, 148000, 182000, 215000];
+const previewBilling = (let_: number): BillingState => ({ configured: true, access: "locked", reason: "no_trial", trialOffered: true, rents: Array.from({ length: Math.min(Math.max(0, let_), 60) }, (_, i) => PREVIEW_RENTS[i % PREVIEW_RENTS.length]) });
 const NO_INTERESTS: InterestsValue = { first: [], horizon: null, watch: [] };
+const NO_IDENTITY: BillingIdentity = { kind: "natural", name: "", street: "", postalCode: "", city: "", country: "LU", vat: "" };
+/** The field of the billing step each problem is about, so the first one that will not do takes the caret. */
+const IDENTITY_FIELD_ID: Record<IdentityField, string> = { kind: "billing-kind", name: "billing-name", street: "billing-street", postalCode: "billing-postal", city: "billing-city", country: "billing-country", vat: "billing-vat" };
+
+/** Who the workspace is, as its settings hold it; no answer is `null` (the step is then shown, to be filled). */
+async function readIdentity(): Promise<{ identity: BillingIdentity | null; complete: boolean } | null> {
+  try {
+    const response = await fetch("/api/espace/identite", { cache: "no-store", signal: AbortSignal.timeout(10000) });
+    if (!response.ok) return null;
+    const body = (await response.json().catch(() => null)) as { identity?: BillingIdentity | null; complete?: unknown } | null;
+    return body ? { identity: body.identity ?? null, complete: body.complete === true } : null;
+  } catch { return null; }
+}
 
 function readSession<T>(key: string): T | null {
   try { const raw = sessionStorage.getItem(key); return raw ? JSON.parse(raw) as T : null; } catch { return null; }
@@ -117,8 +139,11 @@ function errorMessage(stage: SignupStage, failure: { code?: string; status?: num
 /** A session delivered by an email link (confirmation, magic link, recovery). */
 const fromAuthLink = (url: URL) => /access_token=|refresh_token=|type=(signup|magiclink|recovery|invite|email_change)|[?&]code=/.test(url.hash + url.search);
 
-export default function SignupFunnel({ locale: initialLocale, preview = false, signedIn = false, next, loginMode = false, phoneLogin = false, oauthIntent, initialEmail = "", recovery = false, placement, entry, cancelled = false, question, apiErrors }: {
-  locale: Locale; preview?: boolean; signedIn?: boolean; next?: string; loginMode?: boolean; phoneLogin?: boolean; oauthIntent?: "link" | "login";
+export default function SignupFunnel({ locale: initialLocale, preview = false, previewLet = 0, signedIn = false, next, loginMode = false, phoneLogin = false, oauthIntent, initialEmail = "", recovery = false, placement, entry, cancelled = false, question, apiErrors }: {
+  locale: Locale; preview?: boolean;
+  /** The design preview only: how many lots its workspace already lets. */
+  previewLet?: number;
+  signedIn?: boolean; next?: string; loginMode?: boolean; phoneLogin?: boolean; oauthIntent?: "link" | "login";
   /** An invitation's address: prefilled, never trusted (Auth confirms it). */
   initialEmail?: string;
   /** Arriving from a password-recovery email: choose a new password. */
@@ -158,8 +183,22 @@ export default function SignupFunnel({ locale: initialLocale, preview = false, s
   const [interests, setInterests] = useState<InterestsValue>(NO_INTERESTS);
   const [dashboard, setDashboard] = useState<DashboardPrefs | null>(null);
   const [billing, setBilling] = useState<BillingState | null>(null);
-  const [rhythm, setRhythm] = useState<Rhythm>("year");
+  // The offer as the person set it: by the month or by the year, and the lots to the unit (null until they are touched: the bracket answered, then).
+  const [rhythm, setRhythm] = useState<"month" | "year">(() => (readSession<OfferChoice>(OFFER_KEY)?.billing === "month" ? "month" : "year"));
+  const [lots, setLots] = useState<number | null>(() => {
+    const kept = readSession<OfferChoice>(OFFER_KEY)?.lots;
+    return typeof kept === "number" && Number.isInteger(kept) ? clampUnits(kept) : null;
+  });
+  // The rent band chosen on the offer itself, as distinct from the one answered or recorded earlier.
+  const [chosenBand, setChosenBand] = useState<number | null>(() => {
+    const kept = readSession<OfferChoice>(OFFER_KEY)?.band;
+    return typeof kept === "number" && Number.isInteger(kept) ? kept : null;
+  });
   const [panel, setPanel] = useState(false);
+  // Who the workspace is, asked once on the way to the payment page; `billingFor` is the offer its button was pressed on.
+  const [identity, setIdentity] = useState<BillingIdentity>(NO_IDENTITY);
+  const [identityProblem, setIdentityProblem] = useState<IdentityField | null>(null);
+  const [billingFor, setBillingFor] = useState<"offer" | "winback">("offer");
   const [setupPct, setSetupPct] = useState(0);
   const [setupRun, setSetupRun] = useState(0);
   const [setupFailed, setSetupFailed] = useState(false);
@@ -213,14 +252,14 @@ export default function SignupFunnel({ locale: initialLocale, preview = false, s
   // The offer, for an account whose sign-up is done (`?etape=offre`): only while this workspace is locked on a deployment that takes payments.
   // `funnelAccount` is false for an account from before this funnel: with nothing to pay it goes to its space, not to a sign-up's "Bienvenue".
   const openOffer = useCallback(async (storedOutcome?: unknown, funnelAccount = true) => {
-    const state = preview ? PREVIEW_BILLING : await readBillingState();
+    const state = preview ? previewBilling(previewLet) : await readBillingState();
     setBilling(state);
     if (!state || !state.configured || state.access === "open") {
       if (funnelAccount) go("welcome"); else window.location.assign(safeSignupNext(next, "landlord"));
       return;
     }
     go(cancelled && !winbackSeen(storedOutcome) ? "winback" : "offer");
-  }, [preview, go, cancelled, winbackSeen, next]);
+  }, [preview, previewLet, go, cancelled, winbackSeen, next]);
 
   // Signing in (password, phone code, email link) opens the space directly
   // when the profile is complete; an unfinished signup resumes where it stopped.
@@ -232,12 +271,13 @@ export default function SignupFunnel({ locale: initialLocale, preview = false, s
 
   const restoreUser = useCallback(async (user: User, arriving = false) => {
     const meta = user.user_metadata?.morada_signup;
-    const mobile = (user.user_metadata?.morada_mobile ?? {}) as { quiz?: Record<string, unknown>; offer?: { units?: unknown; band?: unknown } };
-    setAccount(user.email || user.phone || "");
+    const mobile = (user.user_metadata?.morada_mobile ?? {}) as { quiz?: Record<string, unknown>; offer?: { units?: unknown; band?: unknown; billing?: unknown } };
+    // Named by its person first, then by what it signs in with: never the bare digits of a phone account.
+    setAccount(accountLabel({ firstName: user.user_metadata?.first_name, lastName: user.user_metadata?.last_name, email: user.email, phone: user.phone, pendingEmail: user.new_email }));
     setPhone(user.phone ? "+" + user.phone.replace(/^\+/, "") : "");
     setFirstName(user.user_metadata?.first_name ?? "");
     setLastName(user.user_metadata?.last_name ?? "");
-    setEmail(user.new_email || user.email || initialEmail);
+    setEmail(user.new_email || user.email || meta?.email_typed || initialEmail);
     setEmailPending(!!user.new_email);
     setEmailVerified(confirmedEmail(user));
     setRole(meta?.role === "tenant" ? "tenant" : meta?.role === "landlord" ? "landlord" : null);
@@ -246,15 +286,20 @@ export default function SignupFunnel({ locale: initialLocale, preview = false, s
     const fromAccount = answersFromStored(mobile.quiz, storedBand);
     if (!fromAccount.units && typeof mobile.offer?.units === "number") fromAccount.units = answerForUnits(mobile.offer.units);
     setAnswers((current) => (Object.values(current).some((value) => value !== null) ? current : fromAccount));
+    // The lots and the rhythm of the offer, when this tab set none: what the account recorded (either surface may have written it).
+    if (readSession<OfferChoice>(OFFER_KEY) === null) {
+      if (typeof mobile.offer?.units === "number" && Number.isInteger(mobile.offer.units)) setLots(clampUnits(mobile.offer.units));
+      if (mobile.offer?.billing === "month" || mobile.offer?.billing === "year") setRhythm(mobile.offer.billing);
+    }
     const target = funnelStep(user, invited);
     if (target === "properties") { openQuestion(question ?? 1); return; }
     if (target !== "existing") { go(target); return; }
-    const landing = arrivalFor({ entry, funnel: !!meta, role: meta?.role === "tenant" ? "tenant" : meta?.role === "landlord" ? "landlord" : null, invited, arriving, loginMode });
+    const landing = arrivalFor({ entry, funnel: !!meta, role: meta?.role === "tenant" ? "tenant" : meta?.role === "landlord" ? "landlord" : null, invited, arriving, loginMode, serverSession: signedIn });
     if (landing === "welcome") go("welcome");
     else if (landing === "offer") await openOffer(mobile.quiz?.offer, !!meta);
-    else if (landing === "space") window.location.assign(safeSignupNext(next, "landlord"));
+    else if (landing === "space") window.location.assign(safeSignupNext(next, meta?.role === "tenant" ? "tenant" : "landlord"));
     else go("existing");
-  }, [go, initialEmail, invited, openQuestion, question, entry, openOffer, loginMode, next]);
+  }, [go, initialEmail, invited, openQuestion, question, entry, openOffer, loginMode, next, signedIn]);
 
   useEffect(() => {
     if (preview) {
@@ -271,6 +316,16 @@ export default function SignupFunnel({ locale: initialLocale, preview = false, s
     const callbackReason = url.searchParams.get("error_description") ?? new URLSearchParams(url.hash.slice(1)).get("error_description") ?? "";
     const callbackFailed = url.searchParams.has("error") || new URLSearchParams(url.hash.slice(1)).has("error");
     const linkSession = fromAuthLink(url);
+    // The link of a confirmation mail: it went through, or it had expired. Neither is a sign-in with Google or Apple.
+    const mail = !oauthIntent && !recovery ? mailLinkArrival(url) : null;
+    if (mail) {
+      // Read once, then gone from the address: a reload, the history and a copied link carry neither the link's
+      // tokens nor its refusal. The browser client takes no session from a mail link (src/lib/supabase/browser.ts),
+      // so the session already here, if any, is the one that counts.
+      for (const key of ["error", "error_code", "error_description", "type"]) url.searchParams.delete(key);
+      url.hash = "";
+      window.history.replaceState(window.history.state, "", url.pathname + url.search);
+    }
     // The new-password form opens for the recovery link only, never for a session
     // that merely exists: a password is changed by whoever reads the account's mail.
     const recoveryArrival = recovery && arrivedFromRecoveryLink(url);
@@ -296,9 +351,21 @@ export default function SignupFunnel({ locale: initialLocale, preview = false, s
           data.user?.phone_confirmed_at && data.user.identities?.some((identity) => identity.provider === intent.provider);
         if (callbackFailed || !linked) setError(copyRef.current.linkError);
       } else if (!authError && data.user) {
-        if (!(loginMode && (linkSession || oauthIntent === "login") && land(data.user))) await restoreUser(data.user, true);
+        // A mail link's arrival stays on the page, which says what the link did; any other arrival goes where the account goes.
+        if (mail) await restoreUser(data.user);
+        else if (!(loginMode && (linkSession || oauthIntent === "login") && land(data.user))) await restoreUser(data.user, true);
       } else if (signedIn || oauthIntent) go(loginMode ? "login" : "phone");
-      if (callbackFailed || (oauthIntent === "login" && (authError || !data.user))) setError(callbackReason.includes("morada_phone_signup_required") ? copyRef.current.socialNoAccount : copyRef.current.socialError);
+      // The link was opened where nobody is signed in (another device, another browser): the door, with what the link did.
+      else if (mail) go("login");
+      if (mail) {
+        const copy = copyRef.current;
+        const here = !authError && data.user ? data.user : null;
+        // "Confirmed" is said of the account signed in here only when it is that account's address that is confirmed.
+        if (mail === "confirmed") setStatus(here && emailConfirmed(here) ? copy.linkConfirmed : copy.linkConfirmedSignIn);
+        else if (!here) setError(copy.linkExpiredSignIn);
+        else if (emailConfirmed(here)) setStatus(copy.linkExpiredConfirmed);
+        else setError(here.new_email ? copy.linkExpiredPending : copy.linkExpired);
+      } else if (callbackFailed || (oauthIntent === "login" && (authError || !data.user))) setError(callbackReason.includes("morada_phone_signup_required") ? copyRef.current.socialNoAccount : copyRef.current.socialError);
     }).catch((failure) => { if (active) { go(loginMode ? "login" : "phone"); setError(errorMessage("login", failure, copyRef.current)); } }).finally(() => {
       if (!active) return;
       setBusy(false);
@@ -449,13 +516,15 @@ export default function SignupFunnel({ locale: initialLocale, preview = false, s
     return () => { clearInterval(interval); document.removeEventListener("visibilitychange", check); };
   }, [step, preview]);
 
-  const resendEmail = () => void run(async () => {
+  // The confirmation mail again, asked of our own server: it sends to the address the account already holds, pending.
+  const resendEmail = (sentence: string = c.emailResent) => void run(async () => {
     if (Date.now() < retryAt) return;
     if (!preview) {
-      const result = await getSupabase().auth.resend({ type: "email_change", email });
-      if (result.error) { setError(errorMessage("send", result.error, c)); return; }
+      const result = await save({ action: "email_resend" });
+      if (!result) return;
+      if (result.confirmed === true) { setEmailPending(false); setEmailVerified(true); setStatus(c.linkConfirmed); return; }
     }
-    setRetryAt(Date.now() + 60000); setRemaining(60); setStatus(c.emailResent);
+    setRetryAt(Date.now() + 60000); setRemaining(60); setStatus(sentence);
   });
 
   // "Nous créons votre espace": the answers saved on the account (stage complete, the web's preferences, the
@@ -473,7 +542,7 @@ export default function SignupFunnel({ locale: initialLocale, preview = false, s
     const start = Date.now();
     setSetupPct(0); setSetupFailed(false);
     const work: Promise<{ ok: boolean; state: BillingState | null }> = (async () => {
-      if (preview) return { ok: true, state: PREVIEW_BILLING };
+      if (preview) return { ok: true, state: previewBilling(previewLet) };
       if (!(await saveRef.current(setupBody.current))) return { ok: false, state: null };
       if (invited) return { ok: true, state: null };
       // The space the payment is for: opened now (idempotent), as /app would on first entry. A failure is not fatal: /app opens it then.
@@ -494,10 +563,16 @@ export default function SignupFunnel({ locale: initialLocale, preview = false, s
       });
     }, 40);
     return () => { alive = false; clearInterval(id); };
-  }, [step, setupRun, preview, invited, go]);
+  }, [step, setupRun, preview, previewLet, invited, go]);
 
-  const offer = offerFrom(answers.units, answers.rent, rhythm);
+  // The offer on the screen: the lots the workspace already lets first, each at its own rent, then the answers for the lots counted beyond them.
+  const letRents = billing?.rents ?? NO_RENTS;
+  const draft = offerDraft({ lots, answer: answers.units, band: answers.rent, chosenBand, billing: rhythm, letRents });
+  const offer = draft.offer;
   const trial = billing?.trialOffered ?? true;
+  const chooseLots = (value: number) => { setLots(value); writeSession(OFFER_KEY, { lots: value, billing: rhythm, band: chosenBand }); setError(""); };
+  const chooseRhythm = (value: "month" | "year") => { setRhythm(value); writeSession(OFFER_KEY, { lots, billing: value, band: chosenBand }); setError(""); };
+  const chooseBand = (band: number) => { setChosenBand(band); setAnswers((current) => ({ ...current, rent: band })); writeSession(OFFER_KEY, { lots, billing: rhythm, band }); setError(""); };
 
   /** What the offer screen came to, kept on the account beside the answers (bookkeeping: access is the subscription's). */
   const recordOutcome = async (outcome: OfferOutcome, quoted = offer) => {
@@ -508,15 +583,16 @@ export default function SignupFunnel({ locale: initialLocale, preview = false, s
     }).catch(() => null);
   };
 
-  const checkout = (winback: boolean) => void run(async () => {
+  /** Stripe's payment page for the offer quoted; `vat` is the number a company gave, handed to Stripe and kept nowhere here. */
+  const openCheckout = async (winback: boolean, vat = "") => {
     const quoted = winback ? { ...offer, billing: "year" as const } : offer;
-    if (preview) { go("welcome"); return; }
-    await recordOutcome(winback ? "winback" : "paywall", quoted);
     let response: Response;
     try {
       response = await fetch("/api/abonnement/checkout", {
         method: "POST", headers: { "Content-Type": "application/json" }, signal: AbortSignal.timeout(20000),
-        body: JSON.stringify({ source: "signup", ...quoted, ...(winback ? { winback: true } : {}) }),
+        // `expected` is the charge this screen showed: priced otherwise on the server (a lot let or freed meanwhile), nothing opens.
+        // An account that used its free days resumes: it returns to its space, not to a sign-up's "Bienvenue".
+        body: JSON.stringify({ source: trial ? "signup" : "resume", ...quoted, expected: offerQuote(quoted, letRents).charged, ...(winback ? { winback: true } : {}), ...(vat ? { vat } : {}) }),
       });
     } catch { setError(k.offer.checkoutFailed); return; }
     const body: unknown = await response.json().catch(() => null);
@@ -525,11 +601,46 @@ export default function SignupFunnel({ locale: initialLocale, preview = false, s
       if (target) { window.location.assign(target); return; }
       setError(k.offer.checkoutFailed); return;
     }
-    // A subscription already runs for this space: nothing to pay, welcome.
-    if (response.status === 409) { go("welcome"); return; }
+    if (response.status === 409) {
+      const refused = body as { error?: unknown; rents?: unknown } | null;
+      if (refused?.error === "price_changed") {
+        // The lots let are not those the price was shown for: it is shown again, on them, before anybody pays.
+        const rents = billingState({ configured: true, access: "locked", rents: refused.rents })?.rents ?? [];
+        setBilling((current) => (current ? { ...current, rents } : current));
+        go(winback ? "winback" : "offer", true);
+        setError(k.offer.priceChanged);
+        return;
+      }
+      if (refused?.error === "too_many_lots") { go("offer", true); setError(fmt(k.offer.beyondTerms, { max: MAX_LOTS })); return; }
+      // A subscription already runs for this space: nothing to pay, welcome.
+      go("welcome"); return;
+    }
     const copy = apiErrors?.[locale];
     const own = { billing_unavailable: k.offer.unavailable, invalid: k.offer.checkoutFailed };
     setError(copy ? apiProblem(response.status, body, copy, { codes: own, fallback: k.offer.checkoutFailed }).message : (response.status === 503 ? k.offer.unavailable : k.offer.checkoutFailed));
+  };
+
+  /** The form of the billing step, opened with what is known: the settings' row, else the name given at sign-up. */
+  const openBilling = (winback: boolean, known: BillingIdentity | null) => {
+    const person = [firstName, lastName].map((part) => part.trim()).filter(Boolean).join(" ");
+    // A landlord who manages for clients is, more often than not, a company; anyone else lets in their own name.
+    const kind = known?.name ? known.kind : answers.manage === "clients" ? "legal" : "natural";
+    setIdentity({ ...NO_IDENTITY, ...(known ?? {}), kind, name: known?.name || (kind === "natural" ? person : ""), vat: "" });
+    setIdentityProblem(null);
+    setBillingFor(winback ? "winback" : "offer");
+    go("billing");
+  };
+
+  // The offer's button. Who the workspace is (a person or a company, the name, the address) is asked once,
+  // before the payment page: known already, the page opens at once.
+  const checkout = (winback: boolean) => void run(async () => {
+    if (!draft.ready) return;
+    const quoted = winback ? { ...offer, billing: "year" as const } : offer;
+    if (preview) { openBilling(winback, null); return; }
+    await recordOutcome(winback ? "winback" : "paywall", quoted);
+    const known = await readIdentity();
+    if (known?.complete) { await openCheckout(winback); return; }
+    openBilling(winback, known?.identity ?? null);
   });
 
   const leaveOffer = () => void run(async () => {
@@ -634,11 +745,11 @@ export default function SignupFunnel({ locale: initialLocale, preview = false, s
       } else if (step === "email") {
         const value = String(data.get("email") ?? "").trim().toLowerCase(); setEmail(value);
         if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(value)) { invalid(c.invalidEmail, "signup-email"); return; }
-        const result = await save({ action: "email", email: value, ...(marketing && role === "landlord" ? { marketing: true } : {}) });
+        const result = await save({ action: "email", email: value, ...(marketing && role === "landlord" ? { marketing: true } : {}), ...(invited ? { confirm: true } : {}) });
         if (!result) return;
         setEmailPending(result.emailPending === true);
-        setEmailCode(""); setRetryAt(Date.now() + 60000); setRemaining(60);
-        // The address is recorded and its confirmation mail goes out; only an invitation waits for it.
+        setEmailCode(""); setRetryAt(invited ? Date.now() + 60000 : 0); setRemaining(invited ? 60 : 0);
+        // The address is recorded; its confirmation mail goes out with the password (one mail, whose link works). Only an invitation waits for it.
         if (invited && result.emailPending === true) go("email-code"); else await continueAfterEmail(result.next);
       } else if (step === "email-code") {
         const token = String(data.get("email-code") ?? "").replace(/\s/g, "");
@@ -661,7 +772,29 @@ export default function SignupFunnel({ locale: initialLocale, preview = false, s
           if (data.user) await restoreUser(data.user, true); else go("phone");
           return;
         }
+        // The address went to the account system with the password. One another account holds is asked again, in words.
+        if (result.email === "exists") { setEmailPending(false); go("email", true); invalid(c.emailExists, "signup-email"); return; }
+        if (result.email === "sent") setEmailPending(true); else if (result.email === "unsent") setEmailPending(false);
         if (result.stage === "complete" || role === "tenant") go("welcome"); else openQuestion(1);
+      } else if (step === "billing") {
+        const parsed = parseIdentity({ ...identity });
+        if ("problem" in parsed) { setIdentityProblem(parsed.problem); invalid(k.billing.problems[parsed.problem], IDENTITY_FIELD_ID[parsed.problem]); return; }
+        setIdentityProblem(null);
+        if (preview) { go("welcome"); return; }
+        let saved: Response | null = null;
+        try {
+          saved = await fetch("/api/espace/identite", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(parsed), signal: AbortSignal.timeout(15000) });
+        } catch { saved = null; }
+        if (saved && saved.status === 400) {
+          // The server reads the same rules: a field it will not take is said on that field.
+          const refused = (await saved.json().catch(() => null)) as { problem?: IdentityField } | null;
+          const field = refused?.problem && refused.problem in k.billing.problems ? refused.problem : null;
+          if (field) { setIdentityProblem(field); invalid(k.billing.problems[field], IDENTITY_FIELD_ID[field]); } else setError(k.billing.saveFailed);
+          return;
+        }
+        // Details that could not be saved never stand between a person and their payment: Stripe's page asks what it needs.
+        if (!saved?.ok) console.warn("[morada-signup] billing identity not saved", { status: saved?.status ?? null });
+        await openCheckout(billingFor === "winback", parsed.vat);
       } else if (step === "properties") {
         if (answerOf(answers, quizKey) === null) { invalid(c.selectOption); return; }
         if (q < QUIZ_STEPS.length) openQuestion(q + 1, "push"); else afterQuestions();
@@ -676,6 +809,7 @@ export default function SignupFunnel({ locale: initialLocale, preview = false, s
     if (busy) return;
     if (step === "properties" && q > 1) { setCode(""); openQuestion(q - 1, "replace", true); return; }
     if (step === "interests") { openQuestion(QUIZ_STEPS.length, "replace", true); return; }
+    if (step === "billing") { go(billingFor, true); return; }
     // Once the password is set and the space created, there is no way back into them.
     const previous: Partial<Record<SignupStep, SignupStep>> = { password: "login", verify: "phone", name: "role", email: "name", "email-code": "email", potential: "interests", reviews: "potential", try: "ready", reminder: "try" };
     if (previous[step]) { setCode(""); setEmailCode(""); go(previous[step]!, true); }
@@ -687,7 +821,8 @@ export default function SignupFunnel({ locale: initialLocale, preview = false, s
       const result = await getSupabase().auth.signOut({ scope: "local" });
       if (result.error) { setError(c.unavailable); return; }
     }
-    writeSession(ANSWERS_KEY, null); writeSession(WINBACK_KEY, null);
+    writeSession(ANSWERS_KEY, null); writeSession(WINBACK_KEY, null); writeSession(OFFER_KEY, null);
+    setLots(null); setRhythm("year"); setChosenBand(null);
     setRole(null); setPhone(""); setPhoneInput(""); setFirstName(""); setLastName(""); setEmail(""); setCode("");
     setAnswers(EMPTY_ANSWERS); setDashboard(null); setEmailPending(false); setEmailVerified(false); setCaptchaGeneration((value) => value + 1); go(loginMode ? "login" : "phone");
   });
@@ -708,7 +843,7 @@ export default function SignupFunnel({ locale: initialLocale, preview = false, s
 
   const openSpace = () => {
     if (preview) { setPreviewDone(true); return; }
-    writeSession(ANSWERS_KEY, null); writeSession(WINBACK_KEY, null);
+    writeSession(ANSWERS_KEY, null); writeSession(WINBACK_KEY, null); writeSession(OFFER_KEY, null);
     // A landlord starts with the first property (its type from the first question), or on the home screen without a lot yet.
     window.location.assign(step !== "welcome" || role === "tenant" || invited ? safeSignupNext(next, role ?? "landlord") : spaceAddress(answers));
   };
@@ -716,28 +851,29 @@ export default function SignupFunnel({ locale: initialLocale, preview = false, s
   const challenge = answers.challenge ?? "rent";
   const sections = visibleWidgets(dashboard ?? dashboardFromQuiz(answers.challenge, answers.late)).slice(0, 3);
   const watched: Watch[] = (dashboard?.watch.length ? dashboard.watch : ["arrears" as Watch]).slice(0, 2);
-  const lots = plural(locale, unitsFromAnswer(answers.units), k.offer.lots.one, k.offer.lots.many);
+  const lotsLabel = plural(locale, offer.units, k.offer.lots.one, k.offer.lots.many);
   const setupItems = [
     fmt(k.setup.items.answers, { challenge: midSentence(k.quiz.challenge.options[challenge].label, locale) }),
     fmt(k.setup.items.home, { sections: sections.map((w) => k.interests.chips[w]).join(" · ") }),
     fmt(k.setup.items.alerts, { watch: watched.map((w) => k.interests.watches[w]).join(", ").toLowerCase() }),
-    fmt(k.setup.items.price, { n: lots }),
+    fmt(k.setup.items.price, { n: lotsLabel }),
   ];
   const goalLabel = answers.goal ? k.quiz.goal.options[answers.goal] : null;
   const nextAfterPlan = afterPlan(billing, invited);
   const journey = journeyOf(step, q);
   const fill = journey ? journeyProgress(journey) : 0;
   const hasBar = journey !== null && !["phone", "login", "password", "existing", "welcome", "reset"].includes(step);
-  const canBack = ["password", "verify", "name", "email", "email-code", "interests", "potential", "reviews", "try", "reminder"].includes(step) || (step === "properties" && q > 1);
-  const showNav = hasBar || step === "try" || step === "reminder";
-  const { perPeriod } = priceLine(offer);
-  const period = offer.billing === "year" ? k.offer.periodYear : k.offer.periodQuarter;
+  const canBack = ["password", "verify", "name", "email", "email-code", "interests", "potential", "reviews", "try", "reminder", "billing"].includes(step) || (step === "properties" && q > 1);
+  const showNav = hasBar || step === "try" || step === "reminder" || step === "billing";
+  const { perPeriod } = priceLine(offer, letRents);
+  const period = periodLabel(c, offer.billing);
 
   const titles: Record<SignupStep, string> = {
     login: c.loginTitle, password: c.passwordTitle, phone: loginMode ? c.login : c.secure, verify: c.codeTitle, role: c.roleTitle, name: c.nameTitle, email: c.emailTitle,
     "email-code": c.emailCodeTitle, "create-password": c.createPasswordTitle,
     properties: k.quiz[quizKey].title, interests: k.interests.title, potential: k.potential.title, reviews: k.reviews.title, setup: k.setup.title, ready: k.ready.title,
     try: k.tryFree.title, reminder: k.reminder.title, offer: trial ? fmt(k.offer.onUsTitle, { days: TRIAL_DAYS }) : k.offer.nowTitle, winback: fmt(k.winback.title, { pct: WINBACK_PCT }),
+    billing: k.billing.title,
     welcome: fmt(c.welcomeTitle, { name: firstName || "Morada" }), existing: c.existingTitle, reset: c.resetTitle,
   };
   const intros: Record<SignupStep, string> = {
@@ -747,16 +883,18 @@ export default function SignupFunnel({ locale: initialLocale, preview = false, s
     potential: goalLabel ? fmt(k.potential.introGoal, { goal: midSentence(goalLabel, locale) }) : k.potential.intro,
     reviews: "", setup: k.setup.intro, ready: fmt(k.ready.intro, { challenge: midSentence(k.quiz.challenge.options[challenge].label, locale) }),
     try: "", reminder: k.reminder.intro, offer: trial ? "" : k.offer.nowSub, winback: trial ? k.winback.sub : k.winback.subCharged,
+    billing: k.billing.intro,
     welcome: role === "tenant" ? c.tenantWelcome : c.welcomeIntro, existing: fmt(c.existingIntro, { account }), reset: c.resetIntro,
   };
   const count = interestsCount(interests);
-  const buttonText = step === "verify" ? c.verify : step === "email-code" ? c.verifyEmail : step === "reset" ? c.savePassword
+  const buttonText = step === "verify" ? c.verify : step === "email-code" ? c.verifyEmail : step === "reset" ? c.savePassword : step === "billing" ? k.billing.cta
     : step === "interests" && count > 0 ? `${c.continue} · ${chosenLabel(c, locale, count)}` : c.continue;
   const baseUrl = preview ? "/inscription/apercu" : "/inscription";
   const routeParams = "lang=" + locale + (next ? "&next=" + encodeURIComponent(safeSignupNext(next, role ?? "landlord")) : "");
   const loginUrl = baseUrl + "?mode=login&" + routeParams;
-  const formSteps: SignupStep[] = ["login", "password", "reset", "phone", "verify", "email-code", "create-password", "role", "name", "email", "properties", "interests"];
-  const line = priceSentence(c, locale, offer, trial);
+  const formSteps: SignupStep[] = ["login", "password", "reset", "phone", "verify", "email-code", "create-password", "role", "name", "email", "properties", "interests", "billing"];
+  const setIdentityField = (field: keyof BillingIdentity, value: string) => { setIdentity((current) => ({ ...current, [field]: value })); if (identityProblem === field) { setIdentityProblem(null); setError(""); } };
+  const line = priceSentence(c, locale, offer, trial, letRents);
 
   return <main className="signup-page" lang={htmlLang(locale)} data-preview={preview || undefined}>
     {preview && <div className="signup-preview-banner">{c.preview}</div>}
@@ -780,10 +918,16 @@ export default function SignupFunnel({ locale: initialLocale, preview = false, s
           <h1 id="signup-title" ref={title} tabIndex={-1} className="font-display font-bold">{titles[step]}</h1>
           {intros[step] && <p className="signup-intro">{intros[step]}{step === "verify" && <><br /><strong dir="ltr">{phone}</strong><button type="button" className="signup-inline-link" onClick={() => go("phone", true)} disabled={busy}>{c.editNumber}</button></>}{step === "email-code" && <><br /><strong>{email}</strong><button type="button" className="signup-inline-link" onClick={() => go("email", true)} disabled={busy}>{c.changeEmail}</button></>}</p>}
 
-          {step === "existing" ? <div className="signup-actions">
-            <button type="button" className="signup-primary" onClick={openSpace} disabled={busy}>{c.useAccount}</button>
-            <button type="button" className="signup-text-button" onClick={useOtherAccount} disabled={busy}>{c.otherAccount}</button>
-          </div> : step === "welcome" ? <>
+          {step === "existing" ? <>
+            {emailPending && email && <p className="signup-email-note"><Icon name="mail" />{fmt(c.existingPending, { email })}</p>}
+            {status && <p className="signup-status" role="status">{status}</p>}
+            {error && <p className="signup-error" role="alert">{error}</p>}
+            <div className="signup-actions signup-actions-stack">
+              <button type="button" className="signup-primary" onClick={openSpace} disabled={busy}>{c.useAccount}</button>
+              {emailPending && email && <button type="button" className="signup-text-button" onClick={() => resendEmail(fmt(c.confirmationSent, { email }))} disabled={busy || remaining > 0}>{remaining > 0 ? fmt(c.resendIn, { seconds: remaining }) : c.resendConfirmation}</button>}
+              <button type="button" className="signup-text-button" onClick={useOtherAccount} disabled={busy}>{c.otherAccount}</button>
+            </div>
+          </> : step === "welcome" ? <>
             <div className="signup-welcome-summary"><Icon name="shield" /><div><strong>{c.verified}</strong><span>{c.saved}</span></div></div>
             {emailPending && <p className="signup-email-note"><Icon name="mail" />{c.emailPending}</p>}
             {previewDone ? <div className="signup-preview-end" role="status"><p>{c.previewDone}</p><button className="signup-primary" type="button" onClick={() => window.location.reload()}>{c.restart}</button></div> :
@@ -814,19 +958,30 @@ export default function SignupFunnel({ locale: initialLocale, preview = false, s
             <button className="signup-primary" type="button" onClick={() => go("offer")}>{k.reminder.cta}</button>
           </> : step === "offer" ? <>
             {trial && <TrialRows c={c} />}
-            <PriceLine c={c} locale={locale} offer={offer} trial={trial} />
+            <OfferControls c={c} locale={locale} idPrefix="offer" draft={draft} letCount={letRents.length} billing={rhythm} onBilling={chooseRhythm} onLots={chooseLots} onBand={chooseBand} disabled={busy} />
+            {/* The price and its button, together: on a phone they stay in view while the lots and the rent are set above them. */}
+            <div className="signup-offer-bar">
+              {draft.beyondTerms
+                ? <p className="signup-offer-need" role="status">{fmt(k.offer.beyondTerms, { max: MAX_LOTS })} <a className="signup-inline-button" href={`mailto:${TEAM_EMAIL}`}>{k.offer.teamCta}</a></p>
+                : draft.ready ? <PriceLine c={c} locale={locale} offer={offer} trial={trial} letRents={letRents} />
+                  : <p className="signup-offer-need" role="status" data-price-needed>{k.offer.rentNeeded}</p>}
+              {error && <p className="signup-error" id="signup-error" role="alert">{error}</p>}
+              <button className="signup-primary" type="button" disabled={busy || !draft.ready} onClick={() => checkout(false)}>
+                {busy ? <><span className="signup-spinner" />{c.working}</> : trial ? fmt(k.offer.start, { days: TRIAL_DAYS }) : k.offer.startNow}
+              </button>
+            </div>
             <UnderstandLink c={c} locale={locale} units={offer.units} open={panel} onOpen={() => setPanel(true)} />
-            {error && <p className="signup-error" id="signup-error" role="alert">{error}</p>}
-            <button className="signup-primary" type="button" disabled={busy} onClick={() => checkout(false)}>
-              {busy ? <><span className="signup-spinner" />{c.working}</> : trial ? fmt(k.offer.start, { days: TRIAL_DAYS }) : k.offer.startNow}
-            </button>
             <p className="signup-free">{trial ? k.offer.noCharge : fmt(k.offer.finePrintNow, { amount: price(perPeriod, locale), period })}</p>
             <button type="button" className="signup-skip" disabled={busy} onClick={leaveOffer}>{k.offer.notNow}</button>
           </> : step === "winback" ? <>
-            <WinbackCard c={c} locale={locale} offer={offer} trial={trial} />
+            {draft.ready ? <WinbackCard c={c} locale={locale} offer={offer} trial={trial} letRents={letRents} /> : <>
+              {/* The rent was never given (an account from before this screen): asked here, in place of a card priced on nothing. */}
+              {!draft.beyondTerms && <OfferControls c={c} locale={locale} idPrefix="winback" draft={draft} letCount={letRents.length} onLots={chooseLots} onBand={chooseBand} disabled={busy} />}
+              <p className="signup-offer-need" role="status" data-price-needed>{draft.beyondTerms ? fmt(k.offer.beyondTerms, { max: MAX_LOTS }) : k.offer.rentNeeded}</p>
+            </>}
             <UnderstandLink c={c} locale={locale} units={offer.units} open={panel} onOpen={() => setPanel(true)} />
             {error && <p className="signup-error" id="signup-error" role="alert">{error}</p>}
-            <button className="signup-primary" type="button" disabled={busy} onClick={() => checkout(true)}>
+            <button className="signup-primary" type="button" disabled={busy || !draft.ready} onClick={() => checkout(true)}>
               {busy ? <><span className="signup-spinner" />{c.working}</> : trial ? fmt(k.winback.cta, { days: TRIAL_DAYS }) : k.winback.ctaCharged}
             </button>
             <p className="signup-free">{k.winback.noCommit}</p>
@@ -887,7 +1042,43 @@ export default function SignupFunnel({ locale: initialLocale, preview = false, s
                 <input type="checkbox" name="marketing" checked={marketing} onChange={(event) => setMarketing(event.target.checked)} />
                 <span><span className="signup-optin-label">{c.marketingOptIn}</span><span className="signup-optin-hint">{c.marketingOptInHint}</span></span>
               </label>}
-              {step === "properties" && <QuizChoices c={c} step={quizKey} selected={answerOf(answers, quizKey)} onSelect={(value) => { setAnswers((current) => answer(current, quizKey, value)); setError(""); }} />}
+              {step === "billing" && <div className="signup-fields-stack signup-billing">
+                <SegmentedSwitch name="billing-kind" label={k.billing.kind} value={identity.kind} disabled={busy}
+                  options={[{ value: "natural", label: k.billing.natural }, { value: "legal", label: k.billing.legal }]}
+                  onChange={(kind) => {
+                    // The person's own name is not a company's: it leaves the field with the switch, and comes back with it, unless something else was typed.
+                    const person = [firstName, lastName].map((part) => part.trim()).filter(Boolean).join(" ");
+                    setIdentity((current) => ({ ...current, kind, name: kind === "legal" ? (current.name.trim() === person ? "" : current.name) : (current.name.trim() === "" ? person : current.name) }));
+                    setIdentityProblem(null); setError("");
+                  }} />
+                <FloatingField id="billing-name" name="billing-name" label={identity.kind === "legal" ? k.billing.companyName : k.billing.personName} autoComplete={identity.kind === "legal" ? "organization" : "name"}
+                  value={identity.name} onChange={(event) => setIdentityField("name", event.target.value)} maxLength={160} required error={identityProblem === "name"} />
+                {identity.kind === "legal" && <>
+                  <FloatingField id="billing-vat" name="billing-vat" label={k.billing.vat} autoComplete="off" autoCapitalize="characters" spellCheck={false}
+                    value={identity.vat} onChange={(event) => setIdentityField("vat", event.target.value)} maxLength={24} error={identityProblem === "vat"} aria-describedby="billing-vat-hint" />
+                  <p id="billing-vat-hint" className="signup-helper signup-field-hint">{k.billing.vatHint}</p>
+                </>}
+                <FloatingField id="billing-street" name="billing-street" label={k.billing.street} autoComplete="address-line1"
+                  value={identity.street} onChange={(event) => setIdentityField("street", event.target.value)} maxLength={160} required error={identityProblem === "street"} />
+                <div className="signup-field-row">
+                  <FloatingField id="billing-postal" name="billing-postal" label={k.billing.postalCode} autoComplete="postal-code"
+                    value={identity.postalCode} onChange={(event) => setIdentityField("postalCode", event.target.value)} maxLength={12} required error={identityProblem === "postalCode"} />
+                  <FloatingField id="billing-city" name="billing-city" label={k.billing.city} autoComplete="address-level2"
+                    value={identity.city} onChange={(event) => setIdentityField("city", event.target.value)} maxLength={80} required error={identityProblem === "city"} />
+                </div>
+                <div className="signup-field signup-select">
+                  <select id="billing-country" name="billing-country" autoComplete="country" value={identity.country} onChange={(event) => setIdentityField("country", event.target.value)}>
+                    {countriesFor(locale).map((country) => <option key={country.code} value={country.code}>{country.name}</option>)}
+                  </select>
+                  <label htmlFor="billing-country">{k.billing.country}</label>
+                </div>
+              </div>}
+              {step === "properties" && <QuizChoices c={c} step={quizKey} selected={answerOf(answers, quizKey)} onSelect={(value) => {
+                setAnswers((current) => answer(current, quizKey, value)); setError("");
+                // A new answer to the lots or the rent question is the fresher statement: what was set on the offer before it gives way.
+                if (quizKey === "units" && lots !== null) { setLots(null); writeSession(OFFER_KEY, { lots: null, billing: rhythm, band: chosenBand }); }
+                if (quizKey === "rent" && chosenBand !== null) { setChosenBand(null); writeSession(OFFER_KEY, { lots, billing: rhythm, band: null }); }
+              }} />}
               {step === "interests" && <InterestsChips c={c} value={interests} onChange={(value) => { setInterests(value); setError(""); }} />}
             </fieldset>
             {step === "email" && emailVerified && <p className="signup-verified signup-email-verified"><Icon name="check" />{c.emailConfirmed}</p>}
@@ -896,8 +1087,10 @@ export default function SignupFunnel({ locale: initialLocale, preview = false, s
             <button className="signup-primary" type="submit" disabled={busy || (step === "phone" && (!ready || (!preview && !captcha))) || (step === "password" && ready && !preview && !captcha)}>
               {busy ? <><span className="signup-spinner" />{c.working}</> : buttonText}
             </button>
+            {step === "billing" && <p className="signup-free">{k.billing.secure}</p>}
             {step === "interests" && <button type="button" className="signup-skip" disabled={busy} onClick={() => afterInterests(true)}>{c.skip}</button>}
             {((step === "email" && linkingEnabled && !emailVerified) || (step === "login" && socialLoginEnabled)) && <SocialButtons providers={providers} copy={c} disabled={busy} onContinue={continueWithProvider} />}
+            {step === "password" && ready && error === c.wrongPassword && <p className="signup-helper signup-login-hint">{c.phoneLoginHint}</p>}
             {step === "password" && ready && <a className="signup-alternative" href={baseUrl + "?mode=phone&" + routeParams}>{c.phoneLogin}</a>}
             {step === "login" && <>
               {ready && <a className="signup-alternative" href={baseUrl + "?mode=phone&" + routeParams}>{c.phoneLogin}</a>}
@@ -909,7 +1102,7 @@ export default function SignupFunnel({ locale: initialLocale, preview = false, s
             </>}
             {step === "email-code" && <div className="signup-resend">
               <span>{c.noCode}</span>
-              <button type="button" className="signup-text-button" disabled={busy || remaining > 0} onClick={resendEmail}>{remaining > 0 ? fmt(c.resendIn, { seconds: remaining }) : c.resendEmail}</button>
+              <button type="button" className="signup-text-button" disabled={busy || remaining > 0} onClick={() => resendEmail()}>{remaining > 0 ? fmt(c.resendIn, { seconds: remaining }) : c.resendEmail}</button>
             </div>}
             {step === "verify" && <div className="signup-resend">
               <span>{c.noCode}</span>
@@ -917,17 +1110,15 @@ export default function SignupFunnel({ locale: initialLocale, preview = false, s
               {!preview && remaining === 0 && <Turnstile key={captchaGeneration} siteKey={siteKey} onToken={setCaptcha} copy={c} locale={locale} />}
             </div>}
           </form> : null}
-          {(step === "existing" || step === "welcome") && error && <p className="signup-error" role="alert">{error}</p>}
+          {step === "welcome" && error && <p className="signup-error" role="alert">{error}</p>}
         </div>
       </div>
       <footer className="signup-footer"><span>© {new Date().getFullYear()} Morada</span><a href={MORADA_URL + "/" + locale + "/legal#confidentialite"}>{c.privacy}</a></footer>
     </section>
     <PhoneConfirmation number={pendingPhone} busy={busy} error={error} copy={c} onConfirm={() => void run(() => sendCode(pendingPhone))} onClose={() => { setPendingPhone(""); setError(""); }} />
-    {(step === "offer" || step === "winback") && <PricePanel c={c} locale={locale} open={panel} onClose={() => setPanel(false)} units={offer.units} band={offer.band}
-      billing={step === "offer" ? rhythm : undefined} onBilling={step === "offer" ? setRhythm : undefined}
-      onUnits={(value: UnitsAnswer) => setAnswers((current) => ({ ...current, units: value }))} onBand={(band) => setAnswers((current) => ({ ...current, rent: band }))}
-      resultLabel={step === "offer" ? (offer.billing === "year" ? k.offer.plans.year : k.offer.plans.quarter) : k.winback.plan}
-      result={step === "offer" ? `${line.amount} ${line.tail}` : fmt(k.winback.firstYear, { amount: price(winbackLine(offer).firstYear, locale), full: price(winbackLine(offer).fullYear, locale) })} />}
+    {(step === "offer" || step === "winback") && <PricePanel c={c} locale={locale} open={panel} onClose={() => setPanel(false)} draft={draft} letCount={letRents.length} onLots={chooseLots} onBand={chooseBand}
+      resultLabel={step === "offer" ? k.offer.plans[rhythm] : k.winback.plan}
+      result={!draft.ready ? "" : step === "offer" ? [line.amount, line.tail].filter(Boolean).join(" ") : fmt(k.winback.firstYear, { amount: price(winbackLine(offer, letRents).firstYear, locale), full: price(winbackLine(offer, letRents).fullYear, locale) })} />}
     <aside className="signup-visual" aria-label={c.sideLabel}>
       <div className="signup-visual-copy"><h2 className="font-display font-bold">{c.sideTitle}</h2><span>{c.sideBody}</span></div>
       <div className="signup-art"><Image src="/signup-key.webp" alt="" fill sizes="(min-width: 1024px) 46vw, 1px" priority /></div>

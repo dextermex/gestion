@@ -10,7 +10,7 @@ vi.mock("@/lib/demo", () => ({ isSampleData: vi.fn() }));
 vi.mock("@/lib/signup/update-user", () => ({ updateSignupUser: vi.fn() }));
 
 const request = (origin = "https://app.morada.lu") => new NextRequest("https://app.morada.lu/api/onboarding/tour", { method: "POST", headers: { origin } });
-const session = (metadata: Record<string, unknown>) => ({ userId: "user-1", email: "a@example.lu", accessToken: "token", metadata });
+const session = (metadata: Record<string, unknown>) => ({ userId: "user-1", email: "a@example.lu", contact: "a@example.lu", accessToken: "token", metadata });
 
 beforeEach(() => {
   vi.clearAllMocks();

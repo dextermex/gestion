@@ -7,6 +7,7 @@ import { Icon } from "@/components/pro/icons";
 import PropertyPhoto from "@/components/gestion/PropertyPhoto";
 import type { PropertyKind } from "@/lib/gestion/portfolio";
 import type { LotFamily } from "@/lib/gestion/building";
+import { chipClass, chipCountClass } from "@/components/gestion/filters";
 
 /**
  * The lots of a building, photograph first, the way Biens shows properties.
@@ -115,13 +116,10 @@ export default function LotGrid({
               type="button"
               onClick={() => setFamily(f)}
               aria-pressed={family === f}
-              className={
-                "tactile flex shrink-0 items-center gap-1.5 rounded-xl border px-3 py-1.5 text-sm font-semibold transition max-sm:min-h-10 " +
-                (family === f ? "border-brand-400 bg-brand-50 text-brand-800 ring-1 ring-brand-200" : "border-sand-200 bg-white text-ink-soft hover:border-brand-200 hover:text-ink")
-              }
+              className={chipClass(family === f)}
             >
               {labels.filters[f]}
-              <span className={"rounded-full px-1.5 text-[11px] tabular-nums " + (family === f ? "bg-brand-600 text-white" : "bg-sand-100 text-ink-soft")}>{countOf(f)}</span>
+              <span className={chipCountClass(family === f)}>{countOf(f)}</span>
             </button>
           ))}
         </div>
@@ -134,10 +132,10 @@ export default function LotGrid({
               value={query}
               onChange={(e) => setQuery(e.target.value)}
               placeholder={labels.search}
-              className="min-h-9 w-56 rounded-xl border border-sand-200 bg-white pl-9 pr-3 text-sm text-ink max-sm:min-h-11 max-sm:w-full max-sm:text-base pointer-coarse:text-base placeholder:text-ink-soft focus:border-brand-400 focus:outline-none focus:ring-2 focus:ring-brand-100 max-sm:w-full"
+              className="crm-filter-control w-56 text-ink placeholder:text-ink-soft max-sm:w-full"
             />
           </label>
-          <div role="group" aria-label={labels.viewAria} className="flex rounded-xl border border-sand-200 bg-sand-50 p-1">
+          <div role="group" aria-label={labels.viewAria} className="flex rounded-full border border-sand-200/80 bg-white/70 p-1">
             {(["grid", "list"] as const).map((v) => (
               <button
                 key={v}
@@ -145,8 +143,8 @@ export default function LotGrid({
                 onClick={() => pick(v)}
                 aria-pressed={view === v}
                 className={
-                  "flex items-center gap-1.5 rounded-lg px-2.5 py-1 text-xs font-semibold transition max-sm:min-h-9 max-sm:px-3 " +
-                  (view === v ? "bg-white text-brand-800 shadow-sm" : "text-ink-soft hover:text-ink")
+                  "flex min-h-9 items-center gap-1.5 rounded-full px-3.5 text-sm font-semibold transition max-sm:min-h-11 pointer-coarse:min-h-11 " +
+                  (view === v ? "bg-brand-700 text-white shadow-sm" : "text-ink-soft hover:text-ink")
                 }
               >
                 {v === "grid" ? (
@@ -213,7 +211,7 @@ export default function LotGrid({
                       {l.rentLabel || labels.none}
                     </p>
                     <div className="mt-auto flex items-center justify-between pt-3">
-                      <span className="rounded-lg bg-sand-100 px-2 py-0.5 text-[11px] font-semibold text-ink-soft">{l.kindLabel}</span>
+                      <span className="rounded-lg bg-sand-100 px-2 py-0.5 text-xs font-semibold text-ink-soft">{l.kindLabel}</span>
                       <Icon name="chevron-right" size={16} className="text-ink-soft transition group-hover:translate-x-0.5 group-hover:text-brand-700" />
                     </div>
                   </div>
@@ -224,7 +222,7 @@ export default function LotGrid({
         </ul>
       ) : (
         <Card className="overflow-hidden">
-          <div className="hidden grid-cols-[minmax(0,2fr)_minmax(0,1.5fr)_minmax(0,1fr)_minmax(0,1fr)_1.5rem] gap-3 border-b border-sand-100 bg-sand-50/60 px-4 py-2.5 text-[11px] font-semibold uppercase tracking-wide text-ink-soft sm:grid">
+          <div className="hidden grid-cols-[minmax(0,2fr)_minmax(0,1.5fr)_minmax(0,1fr)_minmax(0,1fr)_1.5rem] gap-3 border-b border-sand-100 bg-sand-50/60 px-4 py-2.5 text-xs font-semibold uppercase tracking-wide text-ink-soft sm:grid">
             <span>{labels.colLot}</span>
             <span>{labels.colTenant}</span>
             <span className="text-right">{labels.colRent}</span>

@@ -4,6 +4,7 @@ import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { Icon } from "@/components/pro/icons";
 import { PIECE_ACCEPT, pieceLine, preparePieces, sendPieces, type PieceLabels, type PieceOutcome } from "@/lib/portal/pieces";
+import { buttonClass } from "@/components/pro/button-class";
 
 /**
  * More files for a request already sent (photographs, or a PDF): the same
@@ -102,10 +103,7 @@ export default function TenantAddPhotos({
   return (
     <div className="flex flex-col items-end gap-1.5">
       <label
-        className={
-          "tactile inline-flex min-h-11 cursor-pointer items-center gap-2 rounded-xl border border-sand-200 bg-white px-3.5 text-sm font-semibold text-brand-700 shadow-sm transition hover:border-brand-300 has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-offset-2 has-[:focus-visible]:outline-brand-600 " +
-          (state === "uploading" ? "pointer-events-none opacity-60" : "")
-        }
+        className={buttonClass("secondary", "sm", `cursor-pointer has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-offset-2 has-[:focus-visible]:outline-brand-600 ${state === "uploading" ? "pointer-events-none opacity-60" : ""}`)}
       >
         <Icon name="camera" size={18} className="shrink-0" />
         {state === "uploading" ? labels.uploading : labels.add}

@@ -62,8 +62,8 @@ beforeEach(() => {
   requestHeaders = { host: "app.morada.lu", "x-forwarded-proto": "https", origin: APP };
   permissions = new Set(["gestion.finance.edit"]);
   withinLimit = true;
-  vi.mocked(getSession).mockResolvedValue({ userId: "user-1", email: "anne@example.lu", accessToken: "token" });
-  vi.mocked(getIdentity).mockResolvedValue({ userId: "user-1", email: "anne@example.lu", displayName: "Anne", workspaces: [ORG], active: ORG });
+  vi.mocked(getSession).mockResolvedValue({ userId: "user-1", email: "anne@example.lu", contact: "anne@example.lu", accessToken: "token" });
+  vi.mocked(getIdentity).mockResolvedValue({ userId: "user-1", email: "anne@example.lu", contact: "anne@example.lu", displayName: "Anne", workspaces: [ORG], active: ORG });
   vi.mocked(refuseWhenLocked).mockResolvedValue(null);
   vi.mocked(authedClient).mockReturnValue({ schema: () => ({ rpc }) } as never);
   vi.mocked(sampleDataEnabled).mockReturnValue(false);
@@ -84,7 +84,7 @@ describe("the bank connection's diagnosis", () => {
   });
 
   it("tells an account without a workspace, and a member who may not edit the finances, only that it is alive", async () => {
-    vi.mocked(getIdentity).mockResolvedValueOnce({ userId: "user-1", email: "", displayName: "", workspaces: [], active: null });
+    vi.mocked(getIdentity).mockResolvedValueOnce({ userId: "user-1", email: "", contact: "", displayName: "", workspaces: [], active: null });
     const none = await get();
     expect(none.status).toBe(200);
     expect(JSON.stringify(await none.json())).not.toMatch(DEPLOYMENT);

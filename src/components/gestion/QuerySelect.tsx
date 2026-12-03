@@ -14,7 +14,7 @@ export default function QuerySelect({ label, value, options, className }: { labe
     <Select
       aria-label={label}
       value={value}
-      className={"crm-filter crm-filters-select " + (className ?? "")}
+      className={"crm-filter crm-filters-select crm-filter-control " + (className ?? "")}
       onChange={(e) => {
         const next = options.find((o) => o.value === e.target.value);
         if (next) router.push(next.href, { scroll: false });

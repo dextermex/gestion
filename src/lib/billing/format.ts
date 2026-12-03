@@ -23,7 +23,13 @@ export function price(cents: number, locale: Locale): string {
 
 type BillingCopy = Dict["billing"];
 
-export const periodName = (b: BillingCopy, rhythm: Rhythm) => (rhythm === "quarter" ? b.periodQuarter : b.periodYear);
+export const periodName = (b: BillingCopy, rhythm: Rhythm) => (rhythm === "month" ? b.periodMonth : rhythm === "quarter" ? b.periodQuarter : b.periodYear);
+/** The rhythm as a plan is named ("Mensuelle", "Annuelle"). */
+export const rhythmName = (b: BillingCopy, rhythm: Rhythm) => (rhythm === "month" ? b.rhythmMonth : rhythm === "quarter" ? b.rhythmQuarter : b.rhythmYear);
+/** "Facturé 42 € par mois", by rhythm. */
+export const billedLine = (b: BillingCopy, rhythm: Rhythm) => (rhythm === "month" ? b.billedMonth : rhythm === "quarter" ? b.billedQuarter : b.billedYear);
+/** "42 € par mois", by rhythm. */
+export const chargedLine = (b: BillingCopy, rhythm: Rhythm) => (rhythm === "month" ? b.chargedMonth : rhythm === "quarter" ? b.chargedQuarter : b.chargedYear);
 
 /** "12 lots", "1 lot". */
 export const lotsLabel = (b: BillingCopy, locale: Locale, n: number) => plural(locale, n, b.lotsOne, b.lotsMany);

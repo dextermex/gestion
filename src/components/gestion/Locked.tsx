@@ -7,13 +7,15 @@ import { fmt } from "@/lib/i18n/config";
 import type { Dict } from "@/lib/i18n/fr";
 import { TEAM_EMAIL } from "@/lib/constants";
 import type { LockReason } from "@/domain/billing/trial";
-import type { Offer } from "@/lib/signup/offer";
 
 /**
  * The one screen of a workspace whose subscription does not run (the
  * iPhone app's app/locked.tsx, for the web): why it is locked, the one button
  * that fixes it, that nothing was deleted, the account's address, signing
- * out and asking for the account's deletion. The layout renders it in place
+ * out and asking for the account's deletion. Starting and resuming both lead
+ * to the offer (/inscription?etape=offre), where the price is shown on the
+ * lots the workspace lets, by the month or by the year, before any payment
+ * page: nothing is quoted from here. The layout renders it in place
  * of the whole space, on every page under /app; the tenant space is never
  * locked. Deletion is asked of the team by e-mail, as the account page's own
  * request is completed by the team.
@@ -23,18 +25,13 @@ export interface LockedProps {
   email: string;
   /** The owner and admins may subscribe; other members are told whom to ask. */
   canManage: boolean;
-  /** The offer the sign-up recorded (`morada_mobile.offer`), resumed as it was. */
-  offer: Offer | null;
   trialDays: number;
   copy: Dict["billing"]["lock"];
   errGeneric: string;
   signOut: string;
 }
 
-/** Without a recorded offer, resuming quotes one lot in the first band, by the year: the least a subscription bills. */
-const DEFAULT_OFFER: Offer = { units: 1, band: 0, billing: "year" };
-
-export default function Locked({ reason, email, canManage, offer, trialDays, copy, errGeneric, signOut }: LockedProps) {
+export default function Locked({ reason, email, canManage, trialDays, copy, errGeneric, signOut }: LockedProps) {
   const [busy, setBusy] = useState(false);
   const [failed, setFailed] = useState(false);
   const [leaving, setLeaving] = useState(false);
@@ -87,9 +84,7 @@ export default function Locked({ reason, email, canManage, offer, trialDays, cop
           ) : reason === "no_trial" ? (
             <a href="/inscription?etape=offre" className={primary} data-locked-action="start">{fmt(copy.start, { days: trialDays })}</a>
           ) : reason === "ended" ? (
-            <Button className="min-h-12 px-6 text-[15px]" loading={busy} onClick={() => leaveFor("/api/abonnement/checkout", { source: "resume", ...(offer ?? DEFAULT_OFFER) })} data-locked-action="resume">
-              {copy.resume}
-            </Button>
+            <a href="/inscription?etape=offre" className={primary} data-locked-action="resume">{copy.resume}</a>
           ) : (
             <Button className="min-h-12 px-6 text-[15px]" loading={busy} onClick={() => leaveFor("/api/abonnement/portail", { flow: "payment_method_update" })} data-locked-action="update-card">
               {copy.updateCard}

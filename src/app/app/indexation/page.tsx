@@ -1,4 +1,5 @@
 import Link from "next/link";
+import PropertyFilter, { lotsOf, withProperty } from "@/components/gestion/PropertyFilter";
 import { Badge, PageHeader, EmptyState } from "@/components/pro/ui";
 import { AdjustmentSteps, CapitalEditor, LagReminder, type LetterStep } from "@/components/gestion/IndexationActions";
 import GenerateDocument from "@/components/gestion/GenerateDocument";
@@ -14,10 +15,17 @@ import {
   computeCapitalInvesti,
   proposeResidentialAdjustment,
 } from "@/domain/indexation/engine";
+import { buttonClass } from "@/components/pro/button-class";
 
-export default async function IndexationPage() {
+export default async function IndexationPage({ searchParams }: { searchParams: Promise<{ bien?: string }> }) {
+  const params = await searchParams;
   const { locale, d } = await getI18n();
-  const { LEASES, ORG, REGISTERED_LETTERS, RENT_PERIODS, TODAY, generatedFor, leaseTenantNames, leaseUnitLabel } = await getDemo();
+  const { LEASES: everyLease, ORG, PROPERTIES, UNITS, REGISTERED_LETTERS, RENT_PERIODS, TODAY, generatedFor, leaseTenantNames, leaseUnitLabel } = await getDemo();
+  // Narrowed to a property (`?bien=`): its lots' tenancies, the rest of the page unchanged.
+  const property = PROPERTIES.find((p) => p.id === params.bien) ?? null;
+  const lots = lotsOf(UNITS, property?.id ?? null);
+  const LEASES = lots ? everyLease.filter((l) => lots.has(l.unitId)) : everyLease;
+  const filter = <PropertyFilter d={d} properties={PROPERTIES} current={property?.id ?? null} hrefFor={(id) => withProperty("/app/indexation", {}, id)} propertyTab="location" />;
   const sample = await isSampleData();
   const writable = !sample;
   const sampleNote = sample ? fmt(d.shell.sampleBanner, { cabinet: ORG.shortName }) : null;
@@ -26,9 +34,10 @@ export default async function IndexationPage() {
 
   // A real account with nothing in it: say so rather than reach for a
   // showcase record that no longer exists.
-  if (LEASES.length === 0)
+  if (everyLease.length === 0)
     return (
       <div>
+        <PageHeader title={d.indexation.title} subtitle={d.indexation.subtitle} />
         <EmptyState title={fmt(d.common.emptyTitle, { section: d.hubs.indexation })} body={d.common.emptyBody} />
       </div>
     );
@@ -101,12 +110,13 @@ export default async function IndexationPage() {
   return (
     <div>
       <PageHeader title={d.indexation.title} subtitle={d.indexation.subtitle} />
+      {filter}
 
       <Panel title={d.indexation.residentialTitle}>
         <div className="table-scroll table-stack">
           <table className="w-full text-sm">
             <thead>
-              <tr className="border-b border-sand-100 bg-sand-50/60 text-left text-[11px] uppercase tracking-wide text-ink-soft">
+              <tr className="border-b border-sand-100 bg-sand-50/60 text-left text-xs uppercase tracking-wide text-ink-soft">
                 <th className="px-4 py-2.5 font-semibold">{d.indexation.colLease}</th>
                 <th className="px-3 py-2.5 text-right font-semibold">{d.indexation.colCurrent}</th>
                 <th className="px-3 py-2.5 text-right font-semibold">{d.indexation.colCeiling}</th>
@@ -212,7 +222,7 @@ export default async function IndexationPage() {
               <LagReminder leaseId={lagLease.id} message={fmt(d.indexation.lagMessage, lagFacts)} writable={writable} labels={indexationLabels} />
               <Link
                 href="/app/banque"
-                className="inline-flex items-center rounded-xl border border-sand-200 bg-white px-3 py-1.5 text-xs font-semibold text-ink-soft hover:border-brand-300 hover:text-brand-700 max-sm:min-h-10"
+                className={buttonClass("secondary", "sm")}
               >
                 {d.indexation.lagView}
               </Link>

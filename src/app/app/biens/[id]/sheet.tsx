@@ -1,11 +1,22 @@
 import Link from "next/link";
+import InterventionSheet from "@/components/gestion/InterventionSheet";
+import { dayKey } from "@/lib/portal/format";
+import { decompteBalance } from "@/lib/gestion/charges";
+import { documentsOf } from "@/lib/documents/of-property";
 import { Badge, Card, EmptyState } from "@/components/pro/ui";
+import { buttonClass } from "@/components/pro/button-class";
 import { Icon } from "@/components/pro/icons";
 import { CollapsiblePanel, LegalNote, MetaBadge, Panel } from "@/components/gestion/bits";
 import InvitePanel from "@/components/gestion/InvitePanel";
 import { inviteLabels, partyInvitations } from "@/lib/portal/owner";
-import { isIntervention } from "@/lib/portal/types";
+import { isIntervention, isRequestOpen, requestStatusOf } from "@/lib/portal/types";
+import RequestsDesk from "@/components/gestion/RequestsDesk";
+import { buildRequestViews, messagesLabels } from "@/lib/gestion/request-views";
 import DraftDossierActions from "@/components/gestion/DraftDossier";
+import StandingBlock from "@/components/gestion/Standing";
+import RentDetail from "@/components/gestion/RentDetail";
+import { buildRentBook } from "@/lib/gestion/rent-book";
+import { standingText } from "@/lib/gestion/standing-view";
 import { dossierOf } from "@/lib/gestion/dossier";
 import type { DemoData } from "@/lib/demo";
 import { isLettable, occupancyOf, type PropertyCard, type UnitLine } from "@/lib/gestion/portfolio";
@@ -21,18 +32,33 @@ import {
   formatMonth,
   formatNumber,
   rentStatusMeta,
+  workOrderStatusMeta,
+  chargePeriodStatusMeta,
+  deadlineStatusMeta,
   ticketSeverityMeta,
   ticketStatusMeta,
   inviteStateMeta,
+  requestStatusMeta,
 } from "@/lib/types";
 import { fmt, ordinalDay, plural } from "@/lib/i18n/config";
 import {
   cpeExpiryDeadline,
   deadlineStatus,
+  licenceExpiryDeadline,
   syndicMandateDeadline,
   vacancyClock,
 } from "@/domain/compliance/deadlines";
 import { computeCapitalInvesti, proposeResidentialAdjustment } from "@/domain/indexation/engine";
+import { billDay, unpaidBills, yearResult } from "@/domain/finance/overview";
+import { isTicketClosed } from "@/lib/gestion/interventions";
+import BillRow from "@/components/gestion/BillRow";
+import BillUpload from "@/components/gestion/BillUpload";
+import HeroCreate from "@/components/gestion/HeroCreate";
+import ActiveTabInView from "@/components/gestion/ActiveTabInView";
+import DocumentUpload from "@/components/gestion/DocumentUpload";
+import { documentClassLabels } from "@/lib/documents/class-labels";
+import { recognitionConfigured } from "@/lib/documents/recognition";
+import { Row, Rows as FlatRows, Section } from "@/components/gestion/Hero";
 
 /**
  * The lenses of a property sheet, shared by three pages: a home (one lot),
@@ -42,7 +68,7 @@ import { computeCapitalInvesti, proposeResidentialAdjustment } from "@/domain/in
  * units. Nothing is copied; a tab is a lens on the same rows.
  */
 
-export const TABS = ["apercu", "lots", "location", "technique", "interventions", "documents", "historique"] as const;
+export const TABS = ["apercu", "lots", "location", "finances", "technique", "interventions", "documents", "historique"] as const;
 export type Tab = (typeof TABS)[number];
 
 export function tabLabel(d: Dict, t: Tab): string {
@@ -50,6 +76,7 @@ export function tabLabel(d: Dict, t: Tab): string {
     apercu: d.bien.tabOverview,
     lots: d.bien.tabLots,
     location: d.bien.tabRental,
+    finances: d.bien.tabFinances,
     technique: d.bien.tabTechnical,
     interventions: d.bien.tabInterventions,
     documents: d.bien.tabDocuments,
@@ -57,15 +84,24 @@ export function tabLabel(d: Dict, t: Tab): string {
   }[t];
 }
 
-/** The tab row: lenses on one object, never separate records. */
+/**
+ * The tab row: lenses on one object, never separate records. A change of
+ * tab replaces the history entry instead of adding one: the address still
+ * names the tab (a reload, a shared link land on it), and the browser's
+ * back button leaves the sheet in one move instead of walking back through
+ * every tab that was looked at.
+ */
 export function TabBar({ base, visible, tab, d }: { base: string; visible: readonly Tab[]; tab: Tab; d: Dict }) {
   const href = (t: Tab) => (t === "apercu" ? base : `${base}?onglet=${t}`);
   return (
-    <div className="scroll-x mb-5 flex gap-1 border-b border-sand-200">
+    <div className="scroll-x relative mb-5 flex gap-1 border-b border-sand-200">
+      <ActiveTabInView />
       {visible.map((t) => (
         <Link
           key={t}
           href={href(t)}
+          replace
+          scroll={false}
           aria-current={t === tab ? "page" : undefined}
           className={
             "shrink-0 border-b-2 px-3 py-2.5 text-sm font-semibold transition " +
@@ -117,7 +153,7 @@ export function LotAction({ line, demo, d, className = "" }: { line: UnitLine; d
   return (
     <Link
       href={href}
-      className={`tactile inline-flex min-h-9 items-center gap-1.5 rounded-xl bg-brand-600 px-3.5 py-1.5 text-sm font-semibold text-white transition hover:bg-brand-700 max-sm:min-h-11 max-sm:w-full max-sm:justify-center ${className}`}
+      className={buttonClass("primary", "md", `tactile max-sm:w-full ${className}`)}
     >
       {!draft && <Icon name="plus" size={15} />}
       {label}
@@ -204,32 +240,10 @@ export function DraftDossiers({
   );
 }
 
-/** The month's rent on one tenancy, phrased the way an owner reads it. */
-export function RentStatusLine({ line, d, locale }: { line: UnitLine; d: Dict; locale: Locale }) {
-  const meta = rentStatusMeta(d);
-  if (!line.period || !line.status) return <p className="text-sm text-ink-soft">{d.bien.noLedgerYet}</p>;
-  const paid = line.status === "paid";
-  return (
-    <div
-      className={`flex items-start gap-2.5 rounded-xl p-3.5 ${paid ? "bg-emerald-50" : "bg-sand-50"}`}
-    >
-      <span className={`mt-0.5 shrink-0 ${paid ? "text-emerald-600" : "text-ink-soft"}`}>
-        <Icon name={paid ? "check" : "clock"} size={18} />
-      </span>
-      <div className="min-w-0">
-        <p className="font-display text-sm font-bold text-ink">
-          {fmt(d.bien.rentOfMonth, { month: formatMonth(line.period.period, locale), status: meta[line.status].label })}
-        </p>
-        <p className="mt-0.5 text-xs text-ink-soft">
-          {paid
-            ? fmt(d.biens.paidOn, { date: formatDate(line.period.dueDate, locale) })
-            : fmt(d.bien.openAmount, {
-                amount: euros(line.period.totalCents - line.period.allocatedCents, locale),
-              })}
-        </p>
-      </div>
-    </div>
-  );
+/** This month's rent in one line ("Loyer de août 2026 : Payé"): what the standing says under "up to date". */
+export function monthLine(line: UnitLine, d: Dict, locale: Locale): string {
+  if (!line.period || !line.status) return d.bien.noLedgerYet;
+  return fmt(d.bien.rentOfMonth, { month: formatMonth(line.period.period, locale), status: rentStatusMeta(d)[line.status].label });
 }
 
 /* --------------------------------- tabs ---------------------------------- */
@@ -253,55 +267,39 @@ export function Overview({
   const sheet = base ?? `/app/biens/${card.property.id}`;
   const p = card.property;
   const single = card.single;
-  const unit = single?.unit;
   // Everyone on the lease, not the first name standing for all.
   const tenants = single?.lease
     ? single.lease.tenantContactIds.map((id) => demo.contactById(id)).filter((c) => c !== undefined)
     : [];
-  const docs = documentsFor(demo, card).slice(0, 3);
-  const tickets = ticketsFor(demo, card).slice(0, 3);
+  // The tenancy's conversation: the thread when one was started, else a first word to it while the tenancy runs.
+  const lease = single?.lease;
+  const thread = lease ? demo.CONVERSATIONS.find((c) => c.scopeType === "lease" && c.scopeId === lease.id) : undefined;
+  const writeHref = thread
+    ? `/app/messages?fil=${encodeURIComponent(thread.id)}`
+    : lease && (lease.status === "active" || lease.status === "notice")
+      ? `/app/messages?fil=${encodeURIComponent(`lease:${lease.id}`)}`
+      : null;
+  // What is still open on the property; the closed ones are in its Interventions tab.
+  const open = ticketsFor(demo, card).filter((t) => !isTicketClosed(t.status));
   const tMeta = ticketStatusMeta(d);
 
-  const info: Array<{ k: string; v: React.ReactNode }> = [
-    { k: d.biens.type, v: p.type || d.common.none },
-    ...(unit && unit.areaSqm > 0 ? [{ k: d.bien.surface, v: fmt(d.biens.sqm, { n: unit.areaSqm }) }] : []),
-    ...(unit && unit.rooms > 0 ? [{ k: d.bien.rooms, v: formatNumber(unit.rooms, locale) }] : []),
-    ...(unit?.bedrooms ? [{ k: d.bien.bedrooms, v: formatNumber(unit.bedrooms, locale) }] : []),
-    ...(unit?.floor && unit.floor !== "—" ? [{ k: d.bien.floor, v: unit.floor }] : []),
-    ...(p.constructionYear ? [{ k: d.biens.construction, v: String(p.constructionYear) }] : []),
-    ...(p.cadastralRef ? [{ k: d.bien.cadastral, v: p.cadastralRef }] : []),
-    { k: d.bien.address, v: p.address },
-  ];
-
+  // The overview keeps to what needs the owner now: the rent, the people, what is open.
+  // The facts (surface, rooms, address) are in the head above; the cadastre, the energy
+  // certificate and the year built in Technique; the money in Finances; the papers in Documents.
+  // Each panel keeps its own height: a short one is not stretched into an empty card.
   return (
-    <div className="grid grid-cols-1 gap-5 lg:grid-cols-2">
-      <Panel title={d.bien.mainInfo}>
-        <Rows items={info} />
-      </Panel>
-
+    <div className="grid grid-cols-1 items-start gap-5 lg:grid-cols-2">
       {single && !single.vacant ? (
         <Panel
           title={d.bien.rentStatus}
           action={
-            <Link href="/app/loyers" className="text-sm font-semibold text-brand-700 hover:underline max-sm:inline-flex max-sm:min-h-10 max-sm:items-center">
+            // The payments are on this property's own Location tab, beside its lease: no need to leave it for the portfolio's list.
+            <Link href={`${sheet}?onglet=location`} className="text-sm font-semibold text-brand-700 hover:underline max-sm:inline-flex max-sm:min-h-10 max-sm:items-center">
               {d.bien.seePayments}
             </Link>
           }
         >
-          <RentStatusLine line={single} d={d} locale={locale} />
-          <div className="mt-3">
-            <Rows
-              items={[
-                { k: d.bien.rentExclCharges, v: euros(single.lease!.rentCents, locale) },
-                { k: d.bien.charges, v: euros(single.lease!.chargesCents, locale) },
-                {
-                  k: d.bien.monthlyTotal,
-                  v: <span className="font-display text-base font-bold">{euros(single.monthlyCents, locale)}</span>,
-                },
-                { k: d.bien.dueDay, v: fmt(d.bien.dueDayValue, { n: ordinalDay(locale, single.lease!.paymentDay) }) },
-              ]}
-            />
-          </div>
+          <StandingBlock standing={single.standing!} leaseId={single.lease!.id} d={d} locale={locale} quiet={monthLine(single, d, locale)} />
         </Panel>
       ) : single ? (
         <Panel title={d.bien.rentStatus}>
@@ -324,30 +322,52 @@ export function Overview({
         >
           <Rows
             items={[
-              {
-                k: d.bien.occupancy,
-                v: `${plural(locale, card.occupied, d.biens.occupiedOneN, d.biens.occupiedManyN)} \u00b7 ${plural(
-                  locale,
-                  card.vacant,
-                  d.biens.vacantOneN,
-                  d.biens.vacantManyN,
-                )}`,
-              },
-              {
-                k: d.bien.monthlyTotal,
-                v: (
-                  <span className="font-display text-base font-bold">{euros(card.monthlyCents, locale)}</span>
-                ),
-              },
               ...(card.mix.paid
                 ? [{ k: d.status.rent.paid, v: plural(locale, card.mix.paid, d.biens.mixPaidOne, d.biens.mixPaidMany) }]
-                : []),
-              ...(card.mix.late
-                ? [{ k: d.status.rent.late, v: plural(locale, card.mix.late, d.biens.mixLateOne, d.biens.mixLateMany) }]
                 : []),
               ...(card.nextDue ? [{ k: d.bien.nextDue, v: formatDate(card.nextDue, locale) }] : []),
             ]}
           />
+          {/* What is unpaid past its due date, lot by lot and every month together: each line opens that lot's tenancy. */}
+          {card.owed.overdueCents > 0 && (
+            <div className="mt-4 border-t border-sand-100 pt-3.5" data-owed-by-lot>
+              <div className="flex items-baseline justify-between gap-3">
+                <p className="text-xs font-semibold uppercase tracking-wide text-ink-soft">{d.bien.owedByLot}</p>
+                <p className="font-display text-base font-bold tabular-nums text-red-800">{euros(card.owed.overdueCents, locale)}</p>
+              </div>
+              <ul className="mt-1 divide-y divide-sand-100">
+                {card.lots
+                  .filter((l) => (l.standing?.overdueCents ?? 0) > 0)
+                  .sort((a, b) => b.standing!.overdueCents - a.standing!.overdueCents)
+                  .map((l) => (
+                    <li key={l.unit.id}>
+                      <Link
+                        href={`/app/biens/${p.id}/lots/${l.unit.id}?onglet=location`}
+                        className="group flex min-h-12 items-center justify-between gap-3 rounded-xl px-1 py-2.5 transition hover:bg-sand-50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-600"
+                      >
+                        <span className="min-w-0">
+                          <span className="block truncate text-sm font-semibold text-ink">
+                            {l.unit.label}
+                            {l.tenantNames.length > 0 && ` \u00b7 ${l.tenantNames.join(", ")}`}
+                          </span>
+                          <span className="block text-xs text-ink-soft">{standingText(l.standing, d, locale).short}</span>
+                        </span>
+                        <span className="flex shrink-0 items-center gap-1.5">
+                          <span className="text-sm font-bold tabular-nums text-red-800">{euros(l.standing!.overdueCents, locale)}</span>
+                          <Icon name="chevron-right" size={15} className="text-ink-soft/70 transition group-hover:text-brand-700" />
+                        </span>
+                      </Link>
+                    </li>
+                  ))}
+              </ul>
+              {/* The portfolio's view of the same rents, narrowed to this building. */}
+              <p className="mt-2 text-sm">
+                <Link href={`/app/loyers?propriete=${encodeURIComponent(p.id)}&vue=retard`} className="font-semibold text-brand-700 hover:underline max-sm:inline-flex max-sm:min-h-10 max-sm:items-center">
+                  {d.loyers.actSection}
+                </Link>
+              </p>
+            </div>
+          )}
         </Panel>
       )}
 
@@ -357,12 +377,10 @@ export function Overview({
         <Panel
           title={tenants.length > 1 ? d.bien.currentTenants : d.bien.currentTenant}
           action={
-            tenants.length === 1 ? (
-              <Link
-                href={`/app/contacts/${tenants[0].id}`}
-                className="text-sm font-semibold text-brand-700 hover:underline max-sm:inline-flex max-sm:min-h-10 max-sm:items-center"
-              >
-                {d.bien.seeProfile}
+            // Their conversation, one tap away (the names open their profiles).
+            writeHref ? (
+              <Link href={writeHref} className="text-sm font-semibold text-brand-700 hover:underline max-sm:inline-flex max-sm:min-h-10 max-sm:items-center">
+                {tenants.length > 1 ? d.bien.writeTenants : d.loyers.actWrite}
               </Link>
             ) : undefined
           }
@@ -374,67 +392,45 @@ export function Overview({
                   {tenant.name}
                 </Link>
                 <ul className="mt-1.5 space-y-1 text-sm text-ink-soft">
+                  {/* Written to or called from here: the address and the number are links. */}
                   {tenant.email && (
-                    <li className="flex items-center gap-2">
-                      <Icon name="mail" size={14} /> {tenant.email}
+                    <li>
+                      <a href={`mailto:${tenant.email}`} className="inline-flex items-center gap-2 [overflow-wrap:anywhere] hover:text-brand-700 hover:underline max-sm:min-h-10">
+                        <Icon name="mail" size={14} className="shrink-0" /> {tenant.email}
+                      </a>
                     </li>
                   )}
                   {tenant.phone && (
-                    <li className="flex items-center gap-2">
-                      <Icon name="phone" size={14} /> {tenant.phone}
+                    <li>
+                      <a href={`tel:${tenant.phone.replace(/[^\d+]/g, "")}`} className="inline-flex items-center gap-2 hover:text-brand-700 hover:underline max-sm:min-h-10">
+                        <Icon name="phone" size={14} className="shrink-0" /> {tenant.phone}
+                      </a>
                     </li>
                   )}
                 </ul>
               </li>
             ))}
           </ul>
-          <ul className="mt-3 space-y-1.5 border-t border-sand-100 pt-3 text-sm text-ink-soft">
-            <li className="flex items-center gap-2">
-              <Icon name="calendar" size={14} />
-              {fmt(d.bien.tenantSince, { date: formatDate(single!.lease!.startDate, locale) })}
-            </li>
-            {single!.lease!.endDate && (
-              <li className="flex items-center gap-2">
-                <Icon name="contract" size={14} />
-                {fmt(d.bien.leaseEnds, { date: formatDate(single!.lease!.endDate, locale) })}
-              </li>
-            )}
-          </ul>
+          {single!.lease!.endDate && (
+            <p className="mt-3 flex items-center gap-2 border-t border-sand-100 pt-3 text-sm text-ink-soft">
+              <Icon name="contract" size={14} />
+              {fmt(d.bien.leaseEnds, { date: formatDate(single!.lease!.endDate, locale) })}
+            </p>
+          )}
         </Panel>
       )}
 
-      <Panel
-        title={d.bien.recentDocuments}
-        action={
-          // This property's documents, in its own tab: the workspace's register cannot be narrowed to one property.
-          <Link href={`${sheet}?onglet=documents`} className="text-sm font-semibold text-brand-700 hover:underline max-sm:inline-flex max-sm:min-h-10 max-sm:items-center">
-            {d.bien.seeAll}
-          </Link>
-        }
-      >
-        {docs.length === 0 ? (
-          <p className="text-sm text-ink-soft">{d.bien.noDocuments}</p>
-        ) : (
+      {open.length > 0 && (
+        <Panel
+          title={d.bien.openInterventions}
+          action={
+            <Link href={`${sheet}?onglet=interventions`} className="text-sm font-semibold text-brand-700 hover:underline max-sm:inline-flex max-sm:min-h-10 max-sm:items-center">
+              {d.bien.seeAll}
+            </Link>
+          }
+        >
           <ul className="divide-y divide-sand-100">
-            {docs.map((doc) => (
-              <li key={doc.id} className="flex items-center gap-2.5 py-2.5 first:pt-0 last:pb-0">
-                <Icon name="documents" size={16} className="shrink-0 text-ink-soft" />
-                <span className="min-w-0 flex-1">
-                  <span className="block truncate text-sm font-semibold text-ink">{doc.name}</span>
-                  <span className="block text-xs text-ink-soft">{formatDate(doc.createdAt, locale)}</span>
-                </span>
-              </li>
-            ))}
-          </ul>
-        )}
-      </Panel>
-
-      <Panel title={d.bien.recentInterventions}>
-        {tickets.length === 0 ? (
-          <p className="text-sm text-ink-soft">{d.bien.noInterventions}</p>
-        ) : (
-          <ul className="divide-y divide-sand-100">
-            {tickets.map((t) => (
+            {open.slice(0, 3).map((t) => (
               <li key={t.id} className="flex items-center gap-3 py-2.5 first:pt-0 last:pb-0">
                 <span className="min-w-0 flex-1">
                   <span className="block truncate text-sm font-semibold text-ink">{t.title}</span>
@@ -444,9 +440,167 @@ export function Overview({
               </li>
             ))}
           </ul>
-        )}
-      </Panel>
+        </Panel>
+      )}
     </div>
+  );
+}
+
+/**
+ * The property's money: the year so far (rent received, other receipts, expenses, the result),
+ * the bills still to pay and the year's settled ones, with a bill entered or paid on the spot.
+ * Finances' own engines (`yearResult`, `unpaidBills`) and rows (`BillRow`) on this property's
+ * own records, so the figures are the ones Finances shows once filtered to it, and a bill paid
+ * here is paid there. Finances keeps what a portfolio needs: the months, the categories, the
+ * comparisons between properties and the books ("Voir dans Finances").
+ */
+export function PropertyFinances({ card, demo, d, locale, real, base }: { card: PropertyCard; demo: DemoData; d: Dict; locale: Locale; real: boolean; base?: string }) {
+  const units = unitIdsOf(demo, card);
+  const lot = card.scope === "lot" ? (card.single?.unit ?? null) : null;
+  const leaseIds = new Set(demo.LEASES.filter((l) => units.has(l.unitId)).map((l) => l.id));
+  const periods = demo.RENT_PERIODS.filter((rp) => leaseIds.has(rp.leaseId));
+  // A lot's own bills on a lot's sheet; the whole property's on the property's.
+  const bills = demo.BILLS.filter((b) => (lot ? b.unitId !== null && units.has(b.unitId) : b.propertyId === card.property.id));
+  const today = demo.TODAY;
+  const year = today.slice(0, 4);
+  const r = yearResult(periods, bills, year, today.slice(0, 7));
+  const toPay = unpaidBills(bills, today);
+  const toPayCents = toPay.reduce((a, b) => a + b.amountCents, 0);
+  // The year's settled operations, newest first; what is still to pay is listed once, above.
+  const settled = bills.filter((b) => billDay(b).slice(0, 4) === year && !(b.direction === "expense" && b.paidOn === null)).sort((a, b) => billDay(b).localeCompare(billDay(a)));
+  const SHOWN = 5;
+  const href = `/app/finance?bien=${encodeURIComponent(card.property.id)}`;
+  const seeLabel = lot ? fmt(d.bien.financeSeeProperty, { property: card.property.name }) : d.bien.financeSee;
+  const suppliers = demo.CONTACTS.filter((c) => c.roles.some((role) => role === "artisan" || role === "supplier" || role === "syndic")).map((c) => ({ id: c.id, name: c.name }));
+  const unitOptions = demo.UNITS.filter((u) => u.propertyId === card.property.id).map((u) => ({ id: u.id, label: u.label }));
+  const sampleNote = real ? null : fmt(d.shell.sampleBanner, { cabinet: demo.ORG.shortName });
+  // The service-charge statements of its lots' tenancies (ended ones too), the newest year first: what Charges locatives lists for it.
+  const endedOnLots = new Set(demo.ENDED_LEASES.filter((l) => l.unitId !== undefined && units.has(l.unitId)).map((l) => l.id));
+  const statements = demo.CHARGE_PERIODS.filter((cp) => leaseIds.has(cp.leaseId) || endedOnLots.has(cp.leaseId)).sort((a, b) => b.year - a.year);
+  const statementMeta = chargePeriodStatusMeta(d);
+  const statementUnit = (leaseId: string) => {
+    const live = demo.LEASES.find((l) => l.id === leaseId);
+    return live ? (demo.UNITS.find((u) => u.id === live.unitId)?.label ?? "") : (demo.ENDED_LEASES.find((l) => l.id === leaseId)?.label ?? "");
+  };
+  const nothing = r.rentCents === 0 && r.otherIncomeCents === 0 && r.expenseCents === 0 && toPay.length === 0 && settled.length === 0 && statements.length === 0;
+  const add = (
+    <BillUpload
+      d={d}
+      inbox={demo.ORG.billInbox}
+      suppliers={suppliers}
+      unitOptions={unitOptions}
+      ocr={null}
+      writable={real}
+      sampleNote={sampleNote}
+      property={{ id: card.property.id, name: card.property.name }}
+      defaultUnitId={lot?.id ?? ""}
+      returnTo={`${base ?? `/app/biens/${card.property.id}`}?onglet=finances`}
+    />
+  );
+  if (nothing) {
+    return (
+      <div className="space-y-4" data-property-finances>
+        <EmptyState icon="euro" title={fmt(d.bien.financeTitle, { year })} body={d.bien.financeNone} />
+        <div className="flex justify-center">{add}</div>
+      </div>
+    );
+  }
+  return (
+    <div className="space-y-7" data-property-finances>
+      <Panel
+        title={fmt(d.bien.financeTitle, { year })}
+        action={
+          <Link href={href} className="text-sm font-semibold text-brand-700 hover:underline max-sm:inline-flex max-sm:min-h-10 max-sm:items-center">
+            {seeLabel}
+          </Link>
+        }
+      >
+        <Rows
+          items={[
+            { k: d.bien.financeRent, v: euros(r.rentCents, locale) },
+            ...(r.otherIncomeCents > 0 ? [{ k: d.bien.financeOther, v: euros(r.otherIncomeCents, locale) }] : []),
+            { k: d.bien.financeExpenses, v: euros(r.expenseCents, locale) },
+            {
+              k: d.bien.financeResult,
+              v: <span className={`font-display text-base font-bold tabular-nums ${r.resultCents < 0 ? "text-red-700" : "text-emerald-700"}`}>{euros(r.resultCents, locale)}</span>,
+            },
+          ]}
+        />
+      </Panel>
+
+      <Section
+        title={toPay.length > 0 ? `${d.finance.toPay} · ${euros(toPayCents, locale)}` : d.finance.toPay}
+        action={add}
+      >
+        {toPay.length === 0 ? (
+          <p className="px-1 text-sm text-ink-soft">{d.finance.toPayNone}</p>
+        ) : (
+          <FlatRows>
+            {toPay.map((b) => (
+              <BillRow key={b.id} bill={b} today={today} locale={locale} d={d} writable={real} />
+            ))}
+          </FlatRows>
+        )}
+      </Section>
+
+      {statements.length > 0 && (
+        <Section
+          title={d.hubs.statements}
+          action={
+            <Link href={`/app/charges?bien=${encodeURIComponent(card.property.id)}`} className="text-sm font-semibold text-brand-700 hover:underline max-sm:inline-flex max-sm:min-h-10 max-sm:items-center">
+              {d.bien.seeStatements}
+            </Link>
+          }
+        >
+          <FlatRows>
+            {statements.map((cp) => {
+              const due = decompteBalance(cp.actualCents, cp.advancesBilledCents);
+              return (
+                <Row
+                  key={cp.id}
+                  href={`/app/charges?periode=${encodeURIComponent(cp.id)}&bien=${encodeURIComponent(card.property.id)}`}
+                  icon="documents"
+                  title={fmt(d.charges.decompteTitle, { year: cp.year, unit: statementUnit(cp.leaseId) })}
+                  sub={statementMeta[cp.status].label}
+                  right={`${due > 0 ? "+" : due < 0 ? "−" : ""} ${euros(Math.abs(due), locale)}`.trim()}
+                  rightTone={due > 0 ? "late" : due < 0 ? "in" : "plain"}
+                />
+              );
+            })}
+          </FlatRows>
+        </Section>
+      )}
+
+      {settled.length > 0 && (
+        <Section
+          title={fmt(d.bien.financeSettled, { year })}
+          action={
+            settled.length > SHOWN ? (
+              <Link href={`${href}&vue=charges`} className="text-sm font-semibold text-brand-700 hover:underline max-sm:inline-flex max-sm:min-h-10 max-sm:items-center">
+                {seeLabel}
+              </Link>
+            ) : undefined
+          }
+        >
+          <FlatRows>
+            {settled.slice(0, SHOWN).map((b) => (
+              <BillRow key={b.id} bill={b} today={today} locale={locale} d={d} writable={real} />
+            ))}
+          </FlatRows>
+        </Section>
+      )}
+    </div>
+  );
+}
+
+/** A summary's way to its full section of the lease, in Baux. */
+function SectionLink({ href, label }: { href: string; label: string }) {
+  return (
+    <p className="mt-3 text-sm">
+      <Link href={href} className="font-semibold text-brand-700 hover:underline max-sm:inline-flex max-sm:min-h-10 max-sm:items-center">
+        {label}
+      </Link>
+    </p>
   );
 }
 
@@ -480,20 +634,21 @@ export function Rental({
   }
   const depMeta = depositStatusMeta(d);
   const edlMeta = edlStatusMeta(d);
+  const books = buildRentBook(demo);
+  /** This tab's own address, for the papers' controls. */
+  const sheetHref = (line: UnitLine) => (card.scope === "lot" ? `/app/biens/${card.property.id}/lots/${line.unit.id}?onglet=location` : `/app/biens/${card.property.id}?onglet=location`);
+  /** Loyers, filtered to this property, the lot chosen. */
+  const loyersHref = (line: UnitLine) => `/app/loyers?propriete=${encodeURIComponent(card.property.id)}&bien=${encodeURIComponent(line.unit.id)}`;
 
   return (
     <div className="space-y-5">
       {live.map((line) => {
         const lease = line.lease!;
+        const book = books.find((b) => b.key === line.unit.id && b.lease.id === lease.id) ?? null;
         const deposit = demo.DEPOSITS.find((x) => x.leaseId === lease.id) ?? null;
         const edls = demo.EDLS.filter((e) => e.leaseId === lease.id);
         const policies = demo.INSURANCES.filter((i) => i.leaseId === lease.id);
         const payers = demo.IBAN_BINDINGS.filter((b) => b.leaseId === lease.id);
-        const periods = demo.RENT_PERIODS.filter((rp) => rp.leaseId === lease.id)
-          .slice()
-          .sort((a, b) => (a.period < b.period ? 1 : -1))
-          .slice(0, 6);
-        const meta = rentStatusMeta(d);
 
         // The indexation engine already knows everything it needs; the owner
         // should not have to go and ask a separate screen.
@@ -519,58 +674,39 @@ export function Rental({
                 </Link>
               }
             >
-              <div className="grid grid-cols-1 gap-5 sm:grid-cols-2">
-                <div>
-                  <RentStatusLine line={line} d={d} locale={locale} />
-                  <div className="mt-3">
-                    <Rows
-                      items={[
-                        { k: d.bien.tenant, v: line.tenantNames.join(", ") },
-                        { k: d.bien.rentExclCharges, v: euros(lease.rentCents, locale) },
-                        { k: d.bien.charges, v: euros(lease.chargesCents, locale) },
-                        {
-                          k: d.bien.monthlyTotal,
-                          v: (
-                            <span className="font-display text-base font-bold">
-                              {euros(line.monthlyCents, locale)}
-                            </span>
-                          ),
-                        },
-                        { k: d.bien.dueDay, v: fmt(d.bien.dueDayValue, { n: ordinalDay(locale, lease.paymentDay) }) },
-                        { k: d.bien.reference, v: lease.rfReference || d.common.none },
-                      ]}
-                    />
-                  </div>
-                </div>
-                <div>
-                  <p className="text-[11px] font-semibold uppercase tracking-wide text-ink-soft">
-                    {d.bien.paymentHistory}
-                  </p>
-                  {periods.length === 0 && <p className="mt-2 text-sm text-ink-soft">{d.bien.noLedgerYet}</p>}
-                  <ul className="mt-2 divide-y divide-sand-100">
-                    {periods.map((rp) => (
-                      <li key={rp.id} className="flex items-center justify-between gap-3 py-2 first:pt-0">
-                        <span className="text-sm text-ink">{formatMonth(rp.period, locale)}</span>
-                        <span className="flex items-center gap-2.5">
-                          <span className="text-sm tabular-nums text-ink-soft">{euros(rp.totalCents, locale)}</span>
-                          <MetaBadge meta={meta[rp.status]} />
-                        </span>
-                      </li>
-                    ))}
-                  </ul>
-                  {/* Money received above what was due: said here, corrected (with every payment) on the lease sheet. */}
-                  {(demo.LEASE_CREDITS[lease.id] ?? 0) > 0 && (
-                    <p className="mt-3 rounded-xl bg-emerald-50 px-3.5 py-2.5 text-sm text-emerald-900" data-lease-credit>
-                      {fmt(d.baux.creditLine, { amount: euros(demo.LEASE_CREDITS[lease.id], locale) })}
-                    </p>
-                  )}
-                  <p className="mt-3 text-sm">
-                    <Link href={`/app/baux/${lease.id}?onglet=loyer`} className="font-semibold text-brand-700 hover:underline max-sm:inline-flex max-sm:min-h-10 max-sm:items-center">
-                      {d.baux.paymentsTitle}
-                    </Link>
-                  </p>
-                </div>
+              {/* The rent, as Loyers shows it: the same history, the same figures and the same
+                  actions (payment, reminders, papers), so nothing routine needs another screen. */}
+              {book ? (
+                <RentDetail
+                  mode="embedded"
+                  book={book}
+                  demo={demo}
+                  d={d}
+                  locale={locale}
+                  sample={!real}
+                  opened={null}
+                  listHref={loyersHref(line)}
+                  backTo={sheetHref(line)}
+                  sectionHref={loyersHref(line)}
+                />
+              ) : (
+                <p className="text-sm text-ink-soft">{d.bien.noLedgerYet}</p>
+              )}
+              <div className="mt-5 border-t border-sand-100 pt-3">
+                {/* What the figures above do not already say: who, the day it is due, the reference a transfer carries. */}
+                <Rows
+                  items={[
+                    { k: d.bien.tenant, v: line.tenantNames.join(", ") },
+                    { k: d.bien.dueDay, v: fmt(d.bien.dueDayValue, { n: ordinalDay(locale, lease.paymentDay) }) },
+                    { k: d.bien.reference, v: lease.rfReference || d.common.none },
+                  ]}
+                />
               </div>
+              <p className="mt-2 text-sm">
+                <Link href={`/app/baux/${lease.id}?onglet=loyer`} className="font-semibold text-brand-700 hover:underline max-sm:inline-flex max-sm:min-h-10 max-sm:items-center">
+                  {d.baux.paymentsTitle}
+                </Link>
+              </p>
               {/* Every running tenancy ends the same way: through the guided
                   departure, resumable where it stands. */}
               <div className="mt-5 flex flex-col gap-2.5 border-t border-sand-100 pt-4 sm:flex-row sm:items-center sm:justify-between">
@@ -583,7 +719,7 @@ export function Rental({
                 </p>
                 <Link
                   href={`/app/biens/depart?bail=${lease.id}`}
-                  className="tactile inline-flex min-h-9 items-center justify-center rounded-xl border border-sand-200 bg-white px-3.5 py-1.5 text-sm font-semibold text-ink shadow-sm transition hover:border-brand-300 hover:text-brand-700"
+                  className={buttonClass("secondary", "sm")}
                 >
                   {lease.status === "notice" && lease.endDate ? d.bien.departureChange : lease.departure ? d.bien.departureResume : d.modify.departure}
                 </Link>
@@ -626,6 +762,7 @@ export function Rental({
                 ) : (
                   <p className="text-sm text-ink-soft">{d.bien.noDeposit}</p>
                 )}
+                <SectionLink href={`/app/baux/${lease.id}?onglet=garantie`} label={d.bien.openRental} />
               </CollapsiblePanel>
 
               <CollapsiblePanel title={d.hubs.indexation}>
@@ -642,7 +779,7 @@ export function Rental({
                         })}
                       </p>
                       <Link
-                        href="/app/indexation"
+                        href={`/app/baux/${lease.id}?onglet=indexation`}
                         className="mt-2 inline-block text-sm font-semibold text-brand-700 hover:underline"
                       >
                         {d.bien.indexationReview}
@@ -660,6 +797,7 @@ export function Rental({
                 ) : (
                   <p className="text-sm text-ink-soft">{d.bien.indexationNone}</p>
                 )}
+                {!proposal?.allowed && <SectionLink href={`/app/baux/${lease.id}?onglet=indexation`} label={d.bien.openRental} />}
               </CollapsiblePanel>
 
               <CollapsiblePanel title={d.hubs.edl}>
@@ -681,6 +819,7 @@ export function Rental({
                     ))}
                   </ul>
                 )}
+                <SectionLink href={`/app/baux/${lease.id}?onglet=edl`} label={d.bien.openRental} />
               </CollapsiblePanel>
 
               {policies.length > 0 && (
@@ -732,10 +871,27 @@ export function Technical({
   const syndic = p.syndicMandateStart ? syndicMandateDeadline(p.syndicName ?? "", p.syndicMandateStart) : null;
   const unitLabel = (id: string | null) =>
     id ? demo.UNITS.find((u) => u.id === id)?.label ?? d.biens.metersCommon : d.biens.metersCommon;
+  // A policy's expiry in words, by the rule Assurances reads it with.
+  const expiryMeta = deadlineStatusMeta(d);
+  // Who owns it, each a way to their contact sheet.
+  const owners = p.ownerContactIds.map((id) => demo.CONTACTS.find((c) => c.id === id)).filter((c): c is NonNullable<typeof c> => Boolean(c));
+  const sectionLink = (href: string, label: string) => (
+    <Link href={href} className="text-sm font-semibold text-brand-700 hover:underline max-sm:inline-flex max-sm:min-h-10 max-sm:items-center">
+      {label}
+    </Link>
+  );
 
   return (
     <div className="grid grid-cols-1 gap-5 lg:grid-cols-2">
-      <Panel title={d.bien.energyTitle}>
+      <Panel
+        title={d.bien.energyTitle}
+        action={
+          // Every legal date of this property (certificate, syndic, assemblies, declarations) in one calendar, narrowed to it.
+          <Link href={`/app/conformite?bien=${encodeURIComponent(p.id)}`} className="text-sm font-semibold text-brand-700 hover:underline max-sm:inline-flex max-sm:min-h-10 max-sm:items-center">
+            {d.bien.seeDeadlines}
+          </Link>
+        }
+      >
         <Rows
           items={[
             {
@@ -770,7 +926,7 @@ export function Technical({
         />
       </Panel>
 
-      <Panel title={d.biens.metersTitle}>
+      <Panel title={d.biens.metersTitle} action={sectionLink(`/app/compteurs?bien=${encodeURIComponent(p.id)}`, d.bien.seeMeters)}>
         {meters.length === 0 ? (
           <p className="text-sm text-ink-soft">{d.biens.metersNone}</p>
         ) : (
@@ -797,7 +953,7 @@ export function Technical({
         )}
       </Panel>
 
-      <Panel title={d.hubs.assurances}>
+      <Panel title={d.hubs.assurances} action={sectionLink(`/app/assurances?bien=${encodeURIComponent(p.id)}`, d.bien.seeInsurance)}>
         {policies.length === 0 ? (
           <p className="text-sm text-ink-soft">{d.bien.noInsurance}</p>
         ) : (
@@ -813,7 +969,12 @@ export function Technical({
                 </span>
                 <span className="shrink-0 text-right text-sm tabular-nums text-ink-soft">
                   {i.premiumCents > 0 ? euros(i.premiumCents, locale) : ""}
-                  {i.expiresOn && <span className="block text-xs">{formatDate(i.expiresOn, locale)}</span>}
+                  {i.expiresOn && (
+                    <span className="mt-0.5 flex items-center justify-end gap-1.5 text-xs">
+                      {formatDate(i.expiresOn, locale)}
+                      <MetaBadge meta={expiryMeta[deadlineStatus(licenceExpiryDeadline(i.provider, i.expiresOn, i.policyNumber), demo.TODAY)]} />
+                    </span>
+                  )}
                 </span>
               </li>
             ))}
@@ -824,6 +985,21 @@ export function Technical({
       <Panel title={d.bien.cadastreTitle}>
         <Rows
           items={[
+            { k: d.biens.type, v: p.type || d.common.none },
+            {
+              k: d.bien.owners,
+              v:
+                owners.length === 0
+                  ? d.common.none
+                  : owners.map((c, i) => (
+                      <span key={c.id}>
+                        {i > 0 && ", "}
+                        <Link href={`/app/contacts/${encodeURIComponent(c.id)}`} className="text-brand-700 hover:underline">
+                          {c.name}
+                        </Link>
+                      </span>
+                    )),
+            },
             { k: d.bien.cadastral, v: p.cadastralRef || d.common.none },
             { k: d.bien.commune, v: p.commune || d.common.none },
             { k: d.biens.copro, v: p.isCopropriete ? d.common.yes : d.common.none },
@@ -844,43 +1020,105 @@ export function Interventions({
   demo,
   d,
   locale,
+  real = false,
 }: {
   card: PropertyCard;
   demo: DemoData;
   d: Dict;
   locale: Locale;
+  real?: boolean;
 }) {
   const tickets = ticketsFor(demo, card);
   const sMeta = ticketStatusMeta(d);
   const vMeta = ticketSeverityMeta(d);
+  // Each opens on the same sheet as in Interventions: the work order, its artisan, its date, its closing.
+  const woMeta = workOrderStatusMeta(d);
+  const artisans = demo.CONTACTS.filter((c) => c.roles.includes("artisan")).map((c) => ({ id: c.id, name: c.name }));
+  const sheetLabels = { ...d.interventions, close: d.common.close, datePlaceholder: d.loyers.datePlaceholder };
+  const sampleNote = real ? null : fmt(d.shell.sampleBanner, { cabinet: demo.ORG.shortName });
+  // Asked for here, an intervention is this property's: on this lot, or on one of the building's.
+  const lot = card.single?.unit.id;
+  const add = (
+    <HeroCreate
+      kind="ticket"
+      unitId={lot}
+      propertyId={card.property.id}
+      className="ui-button inline-flex min-h-11 items-center gap-2 rounded-full bg-brand-700 px-4 py-2 text-sm font-semibold text-white hover:bg-brand-800"
+    >
+      <Icon name="plus" size={16} />
+      {d.interventions.add}
+    </HeroCreate>
+  );
+  // A tenant's request on one of its lots that still waits for a decision: decided here, on the
+  // same desk and with the same actions as in Interventions; once settled it lives there and in
+  // its conversation, so the tab stays a list of work.
+  const unitIds = unitIdsOf(demo, card);
+  const waiting = demo.TICKETS.filter((t) => unitIds.has(t.unitId) && !isIntervention(t) && isRequestOpen(requestStatusOf(t.status)));
+  const desk =
+    waiting.length > 0 ? (
+      <RequestsDesk
+        requests={buildRequestViews(demo, d, locale, waiting)}
+        statusMeta={requestStatusMeta(d)}
+        labels={messagesLabels(d)}
+        title={d.interventions.requestsTitle}
+        lead={d.interventions.requestsLead}
+        writable={real}
+        sampleNote={sampleNote}
+      />
+    ) : null;
   if (tickets.length === 0) {
-    return <EmptyState icon="tasks" title={d.bien.noInterventionsTitle} body={d.bien.noInterventionsBody} />;
+    const empty = <EmptyState icon="tasks" title={d.bien.noInterventionsTitle} body={d.bien.noInterventionsBody} action={add} />;
+    return desk ? (
+      <div>
+        {desk}
+        {empty}
+      </div>
+    ) : (
+      empty
+    );
   }
   return (
-    <Panel
-      title={d.hubs.interventions}
-      action={
-        // The list here is already this property's own: the link says it leaves for the whole workspace's.
-        <Link href="/app/interventions" className="text-sm font-semibold text-brand-700 hover:underline max-sm:inline-flex max-sm:min-h-10 max-sm:items-center">
-          {d.bien.allInterventions}
-        </Link>
-      }
-    >
-      <ul className="divide-y divide-sand-100">
-        {tickets.map((t) => (
-          <li key={t.id} className="flex flex-wrap items-center gap-x-3 gap-y-2 py-3 first:pt-0 last:pb-0">
-            <span className="min-w-0 flex-1">
-              <span className="block truncate text-sm font-semibold text-ink">{t.title}</span>
-              <span className="block text-xs text-ink-soft">
-                {t.ref} · {formatDate(t.createdAt, locale)}
+    <div>
+      {desk}
+      <Panel
+        title={d.hubs.interventions}
+        action={
+          <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
+            {/* The section, narrowed to this property: priorities, costs and deadlines across its lots. */}
+            <Link href={`/app/interventions?bien=${encodeURIComponent(card.property.id)}`} className="text-sm font-semibold text-brand-700 hover:underline max-sm:inline-flex max-sm:min-h-10 max-sm:items-center">
+              {d.bien.allInterventions}
+            </Link>
+            {add}
+          </div>
+        }
+      >
+        <ul className="divide-y divide-sand-100">
+          {tickets.map((t) => (
+            <li key={t.id} className="flex flex-wrap items-center gap-x-3 gap-y-2 py-3 first:pt-0 last:pb-0">
+              <span className="min-w-0 flex-1">
+                <span className="block truncate text-sm font-semibold text-ink">{t.title}</span>
+                <span className="block text-xs text-ink-soft">
+                  {t.ref} · {formatDate(t.createdAt, locale)}
+                </span>
               </span>
-            </span>
-            <MetaBadge meta={vMeta[t.severity]} />
-            <MetaBadge meta={sMeta[t.status]} />
-          </li>
-        ))}
-      </ul>
-    </Panel>
+              <MetaBadge meta={vMeta[t.severity]} />
+              <MetaBadge meta={sMeta[t.status]} />
+              <InterventionSheet
+                ticket={{ id: t.id, ref: t.ref, title: t.title, unitLabel: t.unitLabel, closed: isTicketClosed(t.status), workOrder: t.workOrder, waiting: t.status === "pending_tenant", dueOn: t.slaDueAt ? dayKey(t.slaDueAt) : null }}
+                ticketMeta={sMeta[t.status]}
+                workOrderMeta={t.workOrder ? woMeta[t.workOrder.status] : null}
+                artisans={artisans}
+                todayISO={demo.TODAY}
+                locale={locale}
+                writable={real}
+                sampleNote={sampleNote}
+                labels={sheetLabels}
+              />
+            </li>
+          ))}
+        </ul>
+      </Panel>
+    </div>
   );
 }
 
@@ -889,26 +1127,62 @@ export function Documents({
   demo,
   d,
   locale,
+  real = false,
 }: {
   card: PropertyCard;
   demo: DemoData;
   d: Dict;
   locale: Locale;
+  real?: boolean;
 }) {
   const docs = documentsFor(demo, card);
+  // Added here, a piece is this property's: a lot's goes on its tenancy in force (its tenants may then read it), the rest on the property.
+  const lease = card.scope === "lot" ? card.single?.lease : undefined;
+  const cls = documentClassLabels(d);
+  const add = (
+    <DocumentUpload
+      classes={Object.keys(cls).map((value) => ({ value, label: cls[value] }))}
+      properties={demo.PROPERTIES.map((p) => ({ id: p.id, label: p.name }))}
+      leases={demo.LEASES.filter((l) => l.status !== "draft").map((l) => ({ id: l.id, label: [demo.leaseUnitLabel(l), demo.leaseTenantNames(l).filter(Boolean).join(", ")].filter(Boolean).join(" · ") }))}
+      writable={real}
+      sampleNote={real ? null : fmt(d.shell.sampleBanner, { cabinet: demo.ORG.shortName })}
+      labels={{ ...d.documents, close: d.common.close }}
+      recognition={recognitionConfigured()}
+      locale={locale}
+      defaultRelated={lease ? `lease:${lease.id}` : `property:${card.property.id}`}
+    />
+  );
   if (docs.length === 0) {
-    return <EmptyState icon="documents" title={d.bien.noDocumentsTitle} body={d.bien.noDocumentsBody} />;
+    return <EmptyState icon="documents" title={d.bien.noDocumentsTitle} body={d.bien.noDocumentsBody} action={add} />;
   }
   return (
-    <Panel title={d.hubs.library}>
+    <Panel
+      title={d.hubs.library}
+      action={
+        <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
+          {/* The register narrowed to this property: the same pieces, searched and filed by class. */}
+          <Link href={`/app/documents?bien=${encodeURIComponent(card.property.id)}`} className="text-sm font-semibold text-brand-700 hover:underline max-sm:inline-flex max-sm:min-h-10 max-sm:items-center">
+            {d.bien.allDocuments}
+          </Link>
+          {add}
+        </div>
+      }
+    >
       <ul className="divide-y divide-sand-100">
         {docs.map((doc) => (
           <li key={doc.id} className="flex flex-wrap items-center gap-x-3 gap-y-1.5 py-3 first:pt-0 last:pb-0">
             <Icon name="documents" size={16} className="shrink-0 text-ink-soft" />
             <span className="min-w-0 flex-1">
-              <span className="block truncate text-sm font-semibold text-ink">{doc.name}</span>
+              {/* The name opens the file, as in the register. */}
+              {doc.hasFile ? (
+                <a href={`/api/documents/${encodeURIComponent(doc.id)}/fichier`} className="block truncate text-sm font-semibold text-brand-700 hover:underline" data-document-file={doc.id}>
+                  {doc.name}
+                </a>
+              ) : (
+                <span className="block truncate text-sm font-semibold text-ink">{doc.name}</span>
+              )}
               <span className="block truncate text-xs text-ink-soft">
-                {doc.relatedLabel} · {formatDate(doc.createdAt, locale)}
+                {[doc.relatedLabel, formatDate(doc.createdAt, locale)].filter(Boolean).join(" · ")}
               </span>
             </span>
             {doc.sealed && <Badge className="bg-sand-100 text-ink-soft">{d.documents.sealedAria}</Badge>}
@@ -986,7 +1260,14 @@ export function History({
       )}
 
       {rentals.length > 0 && (
-        <Panel title={d.bien.rentalsTitle}>
+        <Panel
+          title={d.bien.rentalsTitle}
+          action={
+            <Link href={`/app/baux?bien=${encodeURIComponent(card.property.id)}`} className="text-sm font-semibold text-brand-700 hover:underline max-sm:inline-flex max-sm:min-h-10 max-sm:items-center">
+              {d.bien.openRental}
+            </Link>
+          }
+        >
           <ul className="space-y-3">
             {rentals.map((r) => (
               <li
@@ -1020,7 +1301,7 @@ export function History({
                     ...(r.edls > 0 ? [{ k: d.hubs.edl, v: String(r.edls) }] : []),
                   ].map((x) => (
                     <div key={x.k}>
-                      <dt className="text-[11px] uppercase tracking-wide text-ink-soft">{x.k}</dt>
+                      <dt className="text-xs uppercase tracking-wide text-ink-soft">{x.k}</dt>
                       <dd className="text-sm font-semibold tabular-nums text-ink">{x.v}</dd>
                     </div>
                   ))}
@@ -1059,18 +1340,9 @@ export function ticketsFor(demo: DemoData, card: PropertyCard) {
     .sort((a, b) => (a.createdAt < b.createdAt ? 1 : -1));
 }
 
+/** The card's pieces: the property's own (on a building or a single let), its lots', their tenancies' and interventions'. */
 export function documentsFor(demo: DemoData, card: PropertyCard) {
-  const unitIds = unitIdsOf(demo, card);
-  const leaseIds = new Set(demo.LEASES.filter((l) => unitIds.has(l.unitId)).map((l) => l.id));
-  const labels = new Set<string>(card.scope === "lot" ? [] : [card.property.name]);
-  for (const line of card.lots) labels.add(line.unit.label);
-  return demo.DOCUMENTS.filter(
-    (doc) =>
-      leaseIds.has(doc.id) ||
-      [...labels].some((l) => l && doc.relatedLabel.includes(l)),
-  )
-    .slice()
-    .sort((a, b) => (a.createdAt < b.createdAt ? 1 : -1));
+  return documentsOf(demo, { propertyId: card.scope === "lot" ? null : card.property.id, unitIds: unitIdsOf(demo, card) });
 }
 
 export function OccupancyPill({ card, d }: { card: PropertyCard; d: Dict }) {
@@ -1085,21 +1357,48 @@ export function HeroStat({
   label,
   value,
   sub,
+  tone = "plain",
+  className = "",
 }: {
-  icon: "user" | "euro" | "calendar" | "clock";
+  icon: "user" | "euro" | "calendar" | "clock" | "alert";
   label: string;
   value: string;
   sub?: string;
+  /** `late` for money behind: the label and the figure take the warning tone, the tile stays a tile. */
+  tone?: "plain" | "late";
+  className?: string;
 }) {
+  const late = tone === "late";
   return (
-    <Card className="p-3.5">
-      <p className="flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-wide text-ink-soft">
+    <Card className={`p-3.5 ${className}`}>
+      <p className={"flex items-center gap-1.5 text-xs font-semibold uppercase tracking-wide " + (late ? "text-red-700" : "text-ink-soft")}>
         <Icon name={icon} size={13} />
         {label}
       </p>
-      <p className="mt-1 truncate font-display text-sm font-bold text-ink">{value}</p>
-      {sub && <p className="mt-0.5 truncate text-xs tabular-nums text-ink-soft">{sub}</p>}
+      <p className={"mt-1 truncate font-display text-sm font-bold tabular-nums " + (late ? "text-red-800" : "text-ink")}>{value}</p>
+      {sub && <p className="mt-0.5 text-xs leading-snug tabular-nums text-ink-soft">{sub}</p>}
     </Card>
+  );
+}
+
+/**
+ * The tile that answers "does this tenant owe me anything". Behind: the
+ * amount, every month together, and how many rents it covers. Up to date:
+ * this month's status as before, with "nothing late" under it. A free lot
+ * has no tenancy to speak of.
+ */
+export function OwedStat({ line, d, locale }: { line: UnitLine; d: Dict; locale: Locale }) {
+  const text = standingText(line.standing, d, locale);
+  // On a phone what is owed is the first figure, above the fold (the others follow in their order).
+  if (text.behind) return <HeroStat icon="alert" label={d.bien.owed} value={text.amount} sub={text.short} tone="late" className="max-sm:order-first" />;
+  return (
+    <HeroStat
+      icon="calendar"
+      label={d.bien.thisMonth}
+      value={line.status ? rentStatusMeta(d)[line.status].label : d.common.none}
+      sub={line.standing ? text.short : undefined}
+      className="max-sm:order-first"
+    />
   );
 }
 

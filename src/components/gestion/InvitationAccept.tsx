@@ -8,6 +8,7 @@ import { fmt } from "@/lib/i18n/config";
 import type { Dict } from "@/lib/i18n/fr";
 import { MORADA_URL } from "@/lib/constants";
 import { signOutEverywhere } from "@/lib/supabase/browser";
+import { buttonClass } from "@/components/pro/button-class";
 
 type InviteStrings = Dict["tenant"]["invite"];
 
@@ -112,8 +113,8 @@ export default function InvitationAccept({
     return null;
   };
 
-  const primary = "tactile inline-flex min-h-11 items-center justify-center rounded-xl bg-brand-600 px-5 py-2.5 text-sm font-semibold text-white transition hover:bg-brand-700 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-600";
-  const secondary = "tactile inline-flex min-h-11 items-center justify-center rounded-xl border border-sand-200 bg-white px-5 py-2.5 text-sm font-semibold text-ink transition hover:border-brand-300 hover:text-brand-700 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-600";
+  const primary = buttonClass("primary");
+  const secondary = buttonClass("secondary");
   const switchButton = (
     <button type="button" onClick={switchAccount} disabled={switching} className={secondary}>
       {t.otherAccount}
@@ -154,7 +155,7 @@ export default function InvitationAccept({
                 {preview.expiresOn && <p className="text-xs text-ink-soft">{fmt(t.pageExpires, { date: preview.expiresOn })}</p>}
               </div>
 
-              <p className="mt-5 text-[11px] font-semibold uppercase tracking-wide text-ink-soft">{t.pageWhat}</p>
+              <p className="mt-5 text-xs font-semibold uppercase tracking-wide text-ink-soft">{t.pageWhat}</p>
               <ul className="mt-2 space-y-2">
                 {[t.pagePoint1, t.pagePoint2, t.pagePoint3].map((p) => (
                   <li key={p} className="flex items-start gap-2.5 text-sm text-ink">

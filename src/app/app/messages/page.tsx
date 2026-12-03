@@ -1,24 +1,25 @@
-import { EmptyState } from "@/components/pro/ui";
+import { EmptyState, PageHeader } from "@/components/pro/ui";
 import MessagesCenter, { type MessageView, type PhoneView, type RequestView, type Tab, type ThreadView } from "@/components/gestion/MessagesCenter";
+import { redirect } from "next/navigation";
 import { getDemo, isSampleData } from "@/lib/demo";
+import { buildRequestViews, messagesLabels } from "@/lib/gestion/request-views";
 import { getI18n } from "@/lib/i18n";
 import { fmt } from "@/lib/i18n/config";
 import { byMostRecent, threadMessageLine } from "@/lib/gestion/threads";
 import { whenShort } from "@/lib/portal/format";
-import { requestStatusOf } from "@/lib/portal/types";
-import { formatDate, requestStatusMeta } from "@/lib/types";
+import { requestStatusMeta } from "@/lib/types";
 
 /**
  * Messages, the desk's side: one continuous conversation per tenancy (and
- * the mandate or contact threads the workspace keeps), and the tenants'
- * requests tracked to their resolution. A request sits in its tenancy's
+ * the mandate or contact threads the workspace keeps). A request sits in its tenancy's
  * conversation as the message that carries it; its status is the ticket's;
  * its photos are the ticket's documents. The page shapes the active dataset
  * for the screen and computes nothing the screen could not read back from
  * the database.
  *
- * `?onglet=demandes` opens the tracking view, `?demande=<id>` a request
- * inside its conversation, `?fil=<id>` any conversation. A laptop opens the
+ * The requests are followed in Interventions (`?onglet=demandes`, the old
+ * tracking view, leads there); `?demande=<id>` opens a request inside its
+ * conversation, `?fil=<id>` any conversation. A laptop opens the
  * first conversation by itself; a phone shows the list until one is tapped,
  * unless the address named one.
  *
@@ -29,14 +30,10 @@ import { formatDate, requestStatusMeta } from "@/lib/types";
  * own. Every hour is printed on Luxembourg's clock.
  */
 
-/** The tenant's words, without the kind tag a non-technical request carries in storage. */
-function plainDescription(description: string | null): string | null {
-  const text = (description ?? "").replace(/^\[(document|question|other)\]\s*/, "").trim();
-  return text === "" ? null : text;
-}
-
 export default async function MessagesPage({ searchParams }: { searchParams: Promise<{ onglet?: string; demande?: string; fil?: string }> }) {
   const params = await searchParams;
+  // The tracking view moved to Interventions, the requests' home: its old address leads there.
+  if (params.onglet === "demandes" && !params.demande) redirect("/app/interventions#demandes");
   const { locale, d } = await getI18n();
   // A tenancy nobody has written to yet is addressed as `lease:<id>`: no conversation to read.
   const fil = params.fil && !params.fil.startsWith("lease:") ? params.fil : undefined;
@@ -50,37 +47,13 @@ export default async function MessagesPage({ searchParams }: { searchParams: Pro
   if (CONVERSATIONS.length === 0 && requestTickets.length === 0 && liveLeases.length === 0) {
     return (
       <div>
+        <PageHeader title={m.title} subtitle={m.subtitle} />
         <EmptyState title={fmt(d.common.emptyTitle, { section: d.hubs.messages })} body={d.common.emptyBody} />
       </div>
     );
   }
 
-  const conversationById = new Map(CONVERSATIONS.map((c) => [c.id, c]));
-  const requests: RequestView[] = requestTickets.map((t) => {
-    const lease = t.leaseId ? LEASES.find((l) => l.id === t.leaseId) : undefined;
-    const thread = t.conversationId ? conversationById.get(t.conversationId) : undefined;
-    const tenantName = (lease ? leaseTenantNames(lease).join(", ") : "") || thread?.participantName || d.common.none;
-    const lastOfThread = thread?.messages[thread.messages.length - 1]?.at ?? "";
-    const activityAt = lastOfThread > t.updatedAt ? lastOfThread : t.updatedAt;
-    const n = t.attachments.length;
-    return {
-      id: t.id,
-      ref: t.ref,
-      title: t.title,
-      description: plainDescription(t.description),
-      status: requestStatusOf(t.status),
-      tenantName,
-      placeLabel: t.unitLabel || d.common.none,
-      createdLabel: formatDate(t.createdAt, locale),
-      openedLabel: fmt(m.requestOpened, { date: formatDate(t.createdAt, locale) }),
-      activityAt,
-      activityLabel: whenShort(activityAt, locale, TODAY),
-      threadId: thread?.id ?? null,
-      interventionId: t.interventionId,
-      attachments: t.attachments,
-      attachmentsLabel: n === 0 ? null : n === 1 ? m.attachmentOne : fmt(m.attachmentsCount, { n }),
-    };
-  });
+  const requests: RequestView[] = buildRequestViews(demo, d, locale, requestTickets);
   const requestById = new Map(requests.map((r) => [r.id, r]));
 
   const toMessage = (msg: (typeof CONVERSATIONS)[number]["messages"][number]): MessageView => {
@@ -152,55 +125,7 @@ export default async function MessagesPage({ searchParams }: { searchParams: Pro
         initialRequestId={askedRequest && askedRequest.threadId === initialThreadId ? askedRequest.id : null}
         writable={!sample}
         sampleNote={sample ? fmt(d.shell.sampleBanner, { cabinet: demo.ORG.shortName }) : null}
-        labels={{
-          tabConversations: m.tabConversations,
-          tabRequests: m.tabRequests,
-          requestBadge: m.requestBadge,
-          emptyThreads: m.emptyThreads,
-          emptyRequests: m.emptyRequests,
-          requestsHint: m.requestsHint,
-          detailsTitle: m.detailsTitle,
-          refuse: m.refuse,
-          fieldTenant: m.fieldTenant,
-          fieldProperty: m.fieldProperty,
-          fieldCreated: m.fieldCreated,
-          fieldActivity: m.fieldActivity,
-          fieldStatus: m.fieldStatus,
-          attachmentsTitle: m.attachmentsTitle,
-          createIntervention: m.createIntervention,
-          interventionCreated: m.interventionCreated,
-          interventionOpen: m.interventionOpen,
-          you: m.you,
-          replyPlaceholder: m.replyPlaceholder,
-          send: d.common.send,
-          sent: m.replySent,
-          sentNoMail: m.replySentNoMail,
-          sendFailed: m.sendFailed,
-          sessionEnded: m.sessionEnded,
-          signInAgain: m.signInAgain,
-          sendLocked: m.sendLocked,
-          sendForbidden: m.sendForbidden,
-          statusFailed: m.statusFailed,
-          statusHeld: m.statusHeld,
-          interventionFailed: m.interventionFailed,
-          unreadAria: m.unreadAria,
-          colSubject: m.colSubject,
-          colTenant: m.colTenant,
-          colProperty: m.colProperty,
-          colDate: m.colDate,
-          colActivity: m.colActivity,
-          colStatus: m.colStatus,
-          openThread: m.openThread,
-          noThreadYet: m.noThreadYet,
-          viewRequest: m.viewRequest,
-          close: d.common.close,
-          backToThreads: m.backToThreads,
-          backToRequests: m.backToRequests,
-          loading: d.common.loading,
-          loadFailed: m.threadLoadFailed,
-          retry: m.threadRetry,
-          showEarlier: m.threadEarlier,
-        }}
+        labels={messagesLabels(d)}
       />
     </div>
   );

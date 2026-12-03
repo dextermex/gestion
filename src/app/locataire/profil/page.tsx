@@ -9,6 +9,7 @@ import { fmt } from "@/lib/i18n/config";
 import { getTenantAccount } from "@/lib/portal/account";
 import { getTenantView } from "@/lib/portal/space";
 import { formatDate } from "@/lib/types";
+import { buttonClass } from "@/components/pro/button-class";
 
 /**
  * "Mon profil": two cards that must not be confused. The first is the
@@ -80,6 +81,7 @@ export default async function TenantProfilePage() {
             emailNew: t.emailNew,
             emailSend: t.emailSend,
             emailCodeSent: t.emailPending,
+            emailWaiting: t.emailWaiting,
             emailCode: t.emailCode,
             emailInvalid: t.emailInvalid,
             emailExists: t.emailExists,
@@ -118,7 +120,7 @@ export default async function TenantProfilePage() {
           {!ended && (
             <Link
               href="/locataire/demandes?nouvelle=correction"
-              className="tactile mt-4 inline-flex min-h-11 items-center gap-2 rounded-xl border border-sand-200 bg-white px-3.5 text-sm font-semibold text-brand-700 transition hover:border-brand-300 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-600"
+              className={buttonClass("secondary", "sm", "mt-4")}
             >
               <Icon name="documents" size={18} className="shrink-0" />
               {t.askCorrection}

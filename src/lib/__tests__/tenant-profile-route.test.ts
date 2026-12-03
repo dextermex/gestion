@@ -42,7 +42,7 @@ beforeEach(() => {
   db = database();
   rpc = vi.fn(async () => ({ data: [{ lease_id: "l-1", org_id: "o-1", lease_status: "active", start_date: "2023-04-01", unit_label: "Apt 3B", property_name: "Résidence Beaulieu" }], error: null }));
   vi.mocked(authedClient).mockReturnValue(db as unknown as ReturnType<typeof authedClient>);
-  vi.mocked(withTenant).mockResolvedValue({ g: { rpc } as never, session: { userId: USER.id, email: USER.email, accessToken: "tenant-token" } });
+  vi.mocked(withTenant).mockResolvedValue({ g: { rpc } as never, session: { userId: USER.id, email: USER.email, contact: USER.email, accessToken: "tenant-token" } });
   vi.mocked(updateSignupUser).mockResolvedValue({ error: null });
   vi.mocked(addTenantMessage).mockResolvedValue({ id: "m-1", conversationId: "c-1" });
 });

@@ -313,7 +313,7 @@ it("after the email the funnel goes straight to the password, then the first que
     user_metadata: { first_name: "Alex", last_name: "Example", morada_signup: { version: 1, role: "landlord", stage: "email" } } };
   auth.getUser.mockResolvedValue({ data: { user: phoneUser }, error: null });
   const calls: Record<string, unknown>[] = [];
-  const answers: Record<string, unknown> = { email: { ok: true, emailPending: true }, password: { ok: true, stage: "tailor" } };
+  const answers: Record<string, unknown> = { email: { ok: true, emailPending: true }, password: { ok: true, stage: "tailor", email: "sent" } };
   vi.stubGlobal("fetch", vi.fn(async (_url: string, init: { body: string }) => {
     const body = JSON.parse(init.body); calls.push(body);
     return { ok: true, status: 200, json: async () => answers[body.action] };
@@ -334,6 +334,8 @@ it("after the email the funnel goes straight to the password, then the first que
   host.querySelector<HTMLInputElement>("#confirm-password")!.value = "long-enough-1";
   await submit();
   expect(calls.map((call) => call.action)).toEqual(["email", "password"]);
+  // The address is not asked to be confirmed before the password: its one mail goes out with it.
+  expect(calls[0]).toEqual({ action: "email", email: "alex@example.test" });
   expect(calls[1]).toEqual({ action: "password", password: "long-enough-1" });
   expect(host.querySelector("h1")?.textContent).toBe("What do you let?");
   expect(new URL(window.location.href).searchParams.get("q")).toBe("1");
@@ -359,6 +361,8 @@ it("an invitation's sign-up still confirms its address with the code, which acce
   // The session is renewed once the address is confirmed: the token then carries it.
   expect(auth.refreshSession).toHaveBeenCalledTimes(1);
   expect(calls.map((call) => call.action)).toEqual(["email", "email_confirmed"]);
+  // An invitation waits for the confirmation, so its mail goes out at the e-mail step.
+  expect(calls[0]).toEqual({ action: "email", email: "tom@example.test", confirm: true });
   expect(host.querySelector("h1")?.textContent).toBe("Create your password");
   vi.unstubAllGlobals();
 });
@@ -371,4 +375,129 @@ it("an account finished before October 2026 with its address pending resumes at 
   expect(host.querySelector("h1")?.textContent).toBe("Create your password");
   expect(assign).not.toHaveBeenCalled();
   vi.unstubAllGlobals();
+});
+
+/** An account whose sign-up is done, opened with a phone number: no confirmed address unless one is given. */
+const finished = (extra: Record<string, unknown> = {}) => ({
+  id: "u9", phone: "352621492315", phone_confirmed_at: "2026-12-03", email: "", new_email: "", email_confirmed_at: undefined as string | undefined,
+  user_metadata: { first_name: "Georges", last_name: "Example", morada_signup: { version: 1, role: "landlord", stage: "complete", password_set_at: "2026-12-03T07:00:00Z", completed_at: "2026-12-03T07:02:00Z" } },
+  ...extra,
+});
+const DEAD_LINK = "#error=access_denied&error_code=otp_expired&error_description=Email+link+is+invalid+or+has+expired";
+function stubLocation() {
+  const assign = vi.fn();
+  vi.stubGlobal("location", { ...window.location, assign, protocol: "http:" });
+  return assign;
+}
+it("a confirmation link that has expired says so on the sign-in door, names the account by its person and offers the mail again", async () => {
+  window.history.replaceState(null, "", "/connexion" + DEAD_LINK);
+  const assign = stubLocation();
+  auth.getUser.mockResolvedValue({ data: { user: finished({ new_email: "georges@example.test" }) }, error: null });
+  const calls: Record<string, unknown>[] = [];
+  vi.stubGlobal("fetch", vi.fn(async (_url: string, init: { body: string }) => { calls.push(JSON.parse(init.body)); return { ok: true, status: 200, json: async () => ({ ok: true }) }; }));
+  await act(async () => root.render(<SignupFunnel locale="en" signedIn loginMode />));
+  expect(host.querySelector("h1")?.textContent).toBe("You’re already at home.");
+  // The person, then a number a person can read: never the bare digits.
+  expect(host.querySelector(".signup-intro")?.textContent).toBe("You’re signed in as Georges Example · +352\u00a0621\u00a0492\u00a0315.");
+  expect(host.querySelector('[role="alert"]')?.textContent).toContain("This confirmation link has expired or was replaced by a more recent email");
+  expect(host.textContent).not.toContain("Sign-in wasn’t completed");
+  expect(host.textContent).toContain("georges@example.test is still waiting for your confirmation.");
+  // The page stays: it is the one that says what the link did. Its refusal has left the address.
+  expect(assign).not.toHaveBeenCalled();
+  expect(document.location.hash).toBe("");
+  await click("Resend the confirmation email");
+  expect(calls).toEqual([{ action: "email_resend" }]);
+  expect(host.querySelector('[role="status"]')?.textContent).toBe("Confirmation email sent to georges@example.test. The link in an older email no longer works.");
+  vi.unstubAllGlobals();
+});
+it("an expired link whose address is confirmed all the same says the address is confirmed, as good news", async () => {
+  window.history.replaceState(null, "", "/inscription" + DEAD_LINK);
+  auth.getUser.mockResolvedValue({ data: { user: finished({ email: "georges@example.test", email_confirmed_at: "2026-12-03" }) }, error: null });
+  await act(async () => root.render(<SignupFunnel locale="en" signedIn />));
+  expect(host.querySelector("h1")?.textContent).toBe("You’re already at home.");
+  expect(host.querySelector('[role="alert"]')).toBeNull();
+  expect(host.querySelector('[role="status"]')?.textContent).toBe("This link was already used: your email address is confirmed.");
+  expect(host.querySelector(".signup-intro")?.textContent).toBe("You’re signed in as Georges Example · georges@example.test.");
+  expect(host.textContent).not.toContain("Resend the confirmation email");
+});
+it("a confirmation link opened where nobody is signed in leads to the door with what the link did, never to a bare sign-up form", async () => {
+  window.history.replaceState(null, "", "/inscription#access_token=a.b.c&refresh_token=r&token_type=bearer&type=email_change");
+  await act(async () => root.render(<SignupFunnel locale="en" />));
+  expect(host.querySelector("#signup-phone")).toBeNull();
+  expect(host.querySelector("#signup-email")).not.toBeNull();
+  expect(host.querySelector('[role="status"]')?.textContent).toBe("Your email address is confirmed. Log in to continue.");
+  // The link's tokens are not kept in the address, and install no session (the client is PKCE).
+  expect(document.location.hash).toBe("");
+  await act(async () => root.unmount());
+  root = createRoot(host);
+  window.history.replaceState(null, "", "/inscription" + DEAD_LINK);
+  await act(async () => root.render(<SignupFunnel locale="en" />));
+  expect(host.querySelector("#signup-email")).not.toBeNull();
+  expect(host.querySelector('[role="alert"]')?.textContent).toBe("This confirmation link has expired or was already used. Your account is fine: log in.");
+});
+it("a confirmation link that worked says so to the account signed in, and stays on the page", async () => {
+  window.history.replaceState(null, "", "/inscription#access_token=a.b.c&refresh_token=r&token_type=bearer&type=email_change");
+  const assign = stubLocation();
+  auth.getUser.mockResolvedValue({ data: { user: finished({ email: "georges@example.test", email_confirmed_at: "2026-12-03" }) }, error: null });
+  await act(async () => root.render(<SignupFunnel locale="en" signedIn />));
+  expect(host.querySelector("h1")?.textContent).toBe("You’re already at home.");
+  expect(host.querySelector('[role="status"]')?.textContent).toBe("Your email address is confirmed.");
+  expect(assign).not.toHaveBeenCalled();
+  vi.unstubAllGlobals();
+});
+it("the sign-in door opens the space for an account already signed in, only when the server read the session itself", async () => {
+  const assign = stubLocation();
+  auth.getUser.mockResolvedValue({ data: { user: finished({ new_email: "georges@example.test" }) }, error: null });
+  await act(async () => root.render(<SignupFunnel locale="en" signedIn loginMode next="/app/loyers" />));
+  expect(assign).toHaveBeenCalledWith("/app/loyers");
+  // A session this browser holds and the server did not see: the account is named, nobody is sent round in circles.
+  assign.mockClear();
+  await act(async () => root.unmount());
+  root = createRoot(host);
+  await act(async () => root.render(<SignupFunnel locale="en" loginMode next="/app/loyers" />));
+  expect(assign).not.toHaveBeenCalled();
+  expect(host.querySelector("h1")?.textContent).toBe("You’re already at home.");
+  vi.unstubAllGlobals();
+});
+it("the sign-in door sends a tenant already signed in to the tenant space", async () => {
+  const assign = stubLocation();
+  const tenant = finished({ email: "tenant@example.test", email_confirmed_at: "2026-12-03" });
+  tenant.user_metadata.morada_signup.role = "tenant";
+  auth.getUser.mockResolvedValue({ data: { user: tenant }, error: null });
+  await act(async () => root.render(<SignupFunnel locale="en" signedIn loginMode />));
+  expect(assign).toHaveBeenCalledWith("/locataire");
+  vi.unstubAllGlobals();
+});
+it("an address another account holds is asked again after the password, in words, and the password stays set", async () => {
+  const account = { id: "u1", phone: "352621123456", phone_confirmed_at: "2026-09-27", email: "", new_email: "", email_confirmed_at: undefined,
+    user_metadata: { first_name: "Alex", last_name: "Example", morada_signup: { version: 1, role: "landlord", stage: "password", email_typed: "held@example.test" } } };
+  auth.getUser.mockResolvedValue({ data: { user: account }, error: null });
+  vi.stubGlobal("fetch", vi.fn(async () => ({ ok: true, status: 200, json: async () => ({ ok: true, stage: "tailor", email: "exists" }) })));
+  await act(async () => root.render(<SignupFunnel locale="en" signedIn />));
+  // The address typed waits for the password: a page read again opens the password, with the address in its sentence.
+  expect(host.querySelector("h1")?.textContent).toBe("Create your password");
+  expect(host.querySelector(".signup-intro")?.textContent).toContain("held@example.test");
+  host.querySelector<HTMLInputElement>("#create-password")!.value = "long-enough-1";
+  host.querySelector<HTMLInputElement>("#confirm-password")!.value = "long-enough-1";
+  await submit();
+  expect(host.querySelector("h1")?.textContent).toBe("Add your email");
+  expect(host.querySelector('[role="alert"]')?.textContent).toBe("This email can’t be added. Use another address or log in to your existing account.");
+  vi.unstubAllGlobals();
+});
+it("a phone account with nothing else, created where the sign-up's first stage was never recorded, starts the funnel instead of being told it is at home", async () => {
+  auth.getUser.mockResolvedValue({ data: { user: { id: "u7", phone: "352621000111", phone_confirmed_at: "2026-12-03", email: "", user_metadata: {} } }, error: null });
+  await act(async () => root.render(<SignupFunnel locale="en" signedIn />));
+  expect(host.querySelector("h1")?.textContent).not.toBe("You’re already at home.");
+  expect(host.querySelectorAll('input[name="role"]').length).toBe(2);
+});
+it("a wrong password points an account opened by phone to the phone sign-in", async () => {
+  await act(async () => root.render(<SignupFunnel locale="en" loginMode />));
+  host.querySelector<HTMLInputElement>("#signup-email")!.value = "alex@example.test";
+  await submit();
+  expect(host.textContent).not.toContain("Account created with your phone number?");
+  host.querySelector<HTMLInputElement>("#login-password")!.value = "not-the-password";
+  auth.signInWithPassword.mockResolvedValue({ data: { user: null }, error: { code: "invalid_credentials" } });
+  await click("Solve test challenge"); await submit();
+  expect(host.querySelector('[role="alert"]')?.textContent).toBe("Incorrect email or password. Try again.");
+  expect(host.textContent).toContain("Account created with your phone number? Until your email address is confirmed, log in with your phone.");
 });

@@ -161,8 +161,10 @@ test("charges: a décompte entered, its blocked line at zero, issued and carried
   expect(ibody.balanceCents).toBe(600000 - created.advancesBilledCents);
   // The balance is never due before the décompte (issued today, due in 30 days): it lands on the
   // first rent nobody paid that falls due on that day or later (payment day 1), its own month if none.
-  const decompteDue = new Date(Date.now() + 30 * 86_400_000).toISOString().slice(0, 10);
-  const nextRent = monthAfter(today);
+  // Both on Luxembourg's calendar, as the server keeps it: between 23:00 and midnight UTC the two dates differ.
+  const luxToday = new Intl.DateTimeFormat("en-CA", { timeZone: "Europe/Luxembourg", year: "numeric", month: "2-digit", day: "2-digit" }).format(new Date());
+  const decompteDue = new Date(Date.parse(`${luxToday}T00:00:00Z`) + 30 * 86_400_000).toISOString().slice(0, 10);
+  const nextRent = monthAfter(luxToday);
   const expectedMonth = (nextRent >= decompteDue ? nextRent : monthAfter(nextRent)).slice(0, 7);
   expect(ibody.carriedTo, "the balance lands on the first rent due no earlier than the décompte").toBe(expectedMonth);
   await expect(item.getByRole("status")).toContainText("Décompte émis le");
