@@ -112,9 +112,20 @@ is read identically by both. A property links to its section already filtered to
 (`/app/loyers?propriete=<id>`, "Voir dans Loyers"); the section links back to the
 property. Nothing is shown twice on one screen. The same pairs hold for Finances
 (`/app/finance?bien=`), Interventions (`?bien=`, "Nouvelle intervention" on the property's
-lots), Baux (`?bien=`, the "À venir" view from `leaseAhead()`), Échéances légales
-(`?bien=`) and the lease: a property's Location tab summarises the tenancy and each summary
-opens its section of the lease in Baux ("Voir dans Baux"), which leads back to the property.
+lots, each intervention opening on the same work-order sheet at both levels), Baux (`?bien=`,
+the "À venir" view from `leaseAhead()`), Documents (`?bien=`, the pieces `documentsOf()` picks
+by the record each hangs off, never by a name), Échéances légales, Garanties, Indexation,
+États des lieux, Charges locatives, Assurances and Compteurs (all `?bien=`) and the lease: a
+property's Location tab summarises the tenancy and each summary opens its section of the
+lease in Baux ("Voir dans Baux"), which leads back to the property. Every section narrowed
+to a property says it the same way (`PropertyFilter`: the select of the portfolio's
+properties and "Voir le bien", on the tab where the same things sit).
+
+A tenant's request has one home, Interventions (`RequestsDesk`): those waiting for a
+decision first, then those settled without one; a request made an intervention is followed
+as that intervention. It opens on its words, photos and status, "Créer une intervention" and
+the way to its conversation. Messages keeps one conversation per tenancy, each request a card
+in it with the same decisions (`useRequestActions`), and says where requests are followed.
 
 Everything about a property is reachable from its page; not everything is on its overview.
 The head carries the facts and the four figures (tenant, monthly rent, what is owed, next
@@ -125,6 +136,13 @@ lease and every month), Finances (the year's money, the bills to pay and a bill 
 the spot, the same `BillRow` and engines as Finances), Technique (type, cadastre, energy,
 meters, insurance), Interventions, Documents, Historique. Clarity before the number of
 things on screen.
+
+One look per kind of control, measured on every page rather than judged by eye: a button
+or a link that acts as one is the 46px pill (`buttonClass`, 44px at least on a phone); a
+control that narrows a list (a property, a month, a shelf, a search) is the 44px pill of the
+chips beside it (`.crm-filter-control`), never a 56px form field; a view switch is a row of
+pills (`Segments`); page titles and section headings share the system/Inter stack and one
+weight per level.
 
 Show three recommended actions before a labelled disclosure. Recent activity uses
 separate dates, event titles, context and amounts. Preserve all facts and links.
