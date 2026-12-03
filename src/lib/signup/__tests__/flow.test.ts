@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { JOURNEY, journeyProgress, quizStep } from "../journey";
 import { EMPTY_ANSWERS, QUIZ_STEPS, answer, answerOf, answersFromStored, firstOpen, optionsOf, questionFromParam, storedQuiz } from "../quiz";
 import { DEFAULT_DASHBOARD, dashboardFromQuiz, fromInterests, visibleWidgets } from "../dashboard";
-import { afterOfferClosed, afterPlan, arrivalFor, billingState, checkoutTarget, offerFrom, priceLine, spaceAddress, winbackLine, REMINDER_DAY } from "../flow";
+import { afterOfferClosed, afterPlan, arrivalFor, billingState, checkoutTarget, offerDraft, offerFrom, priceLine, spaceAddress, winbackLine, REMINDER_DAY } from "../flow";
 import { TESTIMONIALS, averageStars, reviewsAvailable } from "../reviews";
 
 describe("the questions", () => {
@@ -68,7 +68,7 @@ describe("the home screen from the answers", () => {
 });
 
 describe("after the plan", () => {
-  const state = (configured: boolean, access: "open" | "locked") => ({ configured, access, reason: null, trialOffered: true });
+  const state = (configured: boolean, access: "open" | "locked") => ({ configured, access, reason: null, trialOffered: true, rents: [] });
   it("opens the trial screens only on a deployment that takes payments, for a locked workspace", () => {
     expect(afterPlan(state(true, "locked"), false)).toBe("try");
     expect(afterPlan(state(false, "open"), false)).toBe("welcome");
@@ -77,7 +77,11 @@ describe("after the plan", () => {
     expect(afterPlan(state(true, "locked"), true)).toBe("welcome");
   });
   it("reads the subscription state only in the contract's shape", () => {
-    expect(billingState({ configured: true, access: "locked", reason: "no_trial", trialOffered: false })).toEqual({ configured: true, access: "locked", reason: "no_trial", trialOffered: false });
+    expect(billingState({ configured: true, access: "locked", reason: "no_trial", trialOffered: false })).toEqual({ configured: true, access: "locked", reason: "no_trial", trialOffered: false, rents: [] });
+    // The rents of the lots already let: whole cents, nothing else, and never a list made to weigh on the page.
+    expect(billingState({ configured: true, access: "locked", rents: [95_000, 120_000.4, -1, "x", null, Number.NaN] })?.rents).toEqual([95_000, 120_000]);
+    expect(billingState({ configured: true, access: "locked", rents: "many" })?.rents).toEqual([]);
+    expect(billingState({ configured: true, access: "locked", rents: Array.from({ length: 900 }, () => 100_000) })?.rents).toHaveLength(500);
     expect(billingState({ configured: "yes", access: "locked" })).toBeNull();
     expect(billingState({ error: "unauthenticated" })).toBeNull();
     expect(billingState(null)).toBeNull();
@@ -143,6 +147,9 @@ describe("the offer's price line", () => {
   it("takes a quarter off the first year in the one-time offer, always yearly", () => {
     expect(winbackLine(offerFrom("2-5", 1, "quarter"))).toEqual({ firstYear: 31_500, monthly: 2_625, fullYear: 42_000, fullMonthly: 3_500 });
   });
+  it("quotes by the month what a month costs, with no yearly discount", () => {
+    expect(priceLine({ units: 3, band: 1, billing: "month" })).toEqual({ perPeriod: 4_200, monthly: 4_200 });
+  });
   it("puts the reminder two days before the trial's end", () => {
     expect(REMINDER_DAY).toBe(28);
   });
@@ -162,5 +169,43 @@ describe("the reviews step", () => {
     expect(reviewsAvailable()).toBe(false);
     const quote = { name: "A", place: "B", lead: { fr: "", en: "", de: "", lu: "" }, quote: { fr: "", en: "", de: "", lu: "" } };
     expect(averageStars([{ ...quote, stars: 5 }, { ...quote, stars: 4 }])).toBe(4.5);
+  });
+});
+
+describe("the offer as the screen holds it", () => {
+  const none = { lots: null, answer: null, band: null, billing: "year" as const };
+  it("starts from the bracket answered, then follows the lots set to the unit", () => {
+    expect(offerDraft({ ...none, answer: "2-5", band: 1 })).toMatchObject({ offer: { units: 3, band: 1, billing: "year" }, least: 1, usesBand: true, ready: true, beyondTerms: false });
+    expect(offerDraft({ ...none, answer: "2-5", band: 1, lots: 5 }).offer.units).toBe(5);
+    expect(offerDraft({ ...none, answer: "2-5", band: 1, lots: 0 }).offer.units).toBe(1);
+    expect(offerDraft({ ...none, answer: "2-5", band: 1, lots: 80 }).offer.units).toBe(50);
+    expect(offerDraft({ ...none, answer: "2-5", band: 1, billing: "month" }).offer.billing).toBe("month");
+  });
+  it("never shows the lowest rent's price as the person's own: without a rent, it asks for one", () => {
+    const draft = offerDraft({ ...none, answer: "2-5" });
+    expect(draft).toMatchObject({ usesBand: true, band: null, ready: false });
+    expect(offerDraft({ ...none }).ready).toBe(false);
+    expect(offerDraft({ ...none, band: 0 }).ready).toBe(true);
+  });
+  it("counts the lots the workspace already lets first, each at its own rent, and never fewer", () => {
+    // Nine lots let, recorded as one lot in the first band: nine are quoted, at their rents.
+    const letRents = [95_000, 125_000, 148_000, 182_000, 215_000, 95_000, 125_000, 148_000, 182_000];
+    const draft = offerDraft({ lots: 1, answer: "1", band: 0, billing: "year", letRents });
+    expect(draft).toMatchObject({ offer: { units: 9 }, least: 9, usesBand: false, ready: true });
+    const nine = priceLine(draft.offer, letRents);
+    expect(nine.perPeriod).toBeGreaterThan(priceLine({ units: 9, band: 0, billing: "year" }).perPeriod);
+    expect(nine.perPeriod).toBeGreaterThan(priceLine({ units: 1, band: 0, billing: "year" }).perPeriod * 9);
+    // The rent is not asked while every lot counted is let already; a tenth lot is priced in the band most of the nine fall in.
+    expect(offerDraft({ ...none, letRents }).ready).toBe(true);
+    const ten = offerDraft({ ...none, lots: 10, letRents });
+    expect(ten).toMatchObject({ offer: { units: 10, band: 1 }, usesBand: true, band: 1, ready: true });
+    expect(priceLine(ten.offer, letRents).perPeriod).toBeGreaterThan(nine.perPeriod);
+    // Its own rents say more than an answer recorded at sign-up; the band chosen on the screen has the last word.
+    expect(offerDraft({ ...none, lots: 10, band: 4, letRents }).offer.band).toBe(1);
+    expect(offerDraft({ ...none, lots: 10, band: 0, chosenBand: 4, letRents }).offer.band).toBe(4);
+  });
+  it("leaves a portfolio beyond the published terms to the team", () => {
+    const letRents = Array.from({ length: 51 }, () => 100_000);
+    expect(offerDraft({ ...none, letRents })).toMatchObject({ beyondTerms: true, ready: false, least: 50 });
   });
 });

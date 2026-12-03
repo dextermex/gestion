@@ -6,6 +6,9 @@ import SignupFunnel, { SETUP_MS } from "@/components/signup/SignupFunnel";
 import { getDict } from "@/lib/i18n";
 import { LOCALES, type Locale } from "@/lib/i18n/config";
 import type { ApiErrorCopy } from "@/lib/api-errors";
+import { quote } from "@/domain/billing/pricing";
+import { price } from "@/lib/billing/format";
+import { offerQuote } from "@/lib/signup/offer";
 
 /**
  * The sign-up after the account, the iPhone app's order: the eleven
@@ -85,6 +88,15 @@ async function click(text: string) {
   const button = [...host.querySelectorAll("button")].find((node) => node.textContent === text || node.getAttribute("aria-label") === text);
   if (!button) throw new Error(`no button "${text}" on "${h1()}"`);
   await act(async () => button.click());
+}
+/** Types into a field as a person does: the value, then React's own change. */
+async function typeIn(input: HTMLInputElement, value: string) {
+  const setter = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")!.set!;
+  await act(async () => { setter.call(input, value); input.dispatchEvent(new Event("input", { bubbles: true })); });
+}
+async function choose(select: HTMLSelectElement, value: string) {
+  const setter = Object.getOwnPropertyDescriptor(HTMLSelectElement.prototype, "value")!.set!;
+  await act(async () => { setter.call(select, value); select.dispatchEvent(new Event("change", { bubbles: true })); });
 }
 async function pick(value: string) {
   await act(async () => host.querySelector<HTMLInputElement>(`input[type="radio"][value="${value}"]`)!.click());
@@ -210,20 +222,40 @@ it("for a locked workspace, shows the three trial screens and the offer, priced 
   expect(host.querySelector("[data-price-line]")?.textContent).toBe("Try 30 days free, then €420 per year (€35 per month)");
   expect(host.querySelector(".signup-understand")?.textContent).toBe("Price for 3 units · Understand my price");
   expect(host.textContent).toContain("No payment today. Cancel anytime.");
-  // The panel: the year preselected with its two months, the quarter changes the price at once.
+  // On the screen itself: by the year first, with its two months; by the month changes the price at once.
+  const billing = (value: string) => host.querySelector<HTMLInputElement>(`input[name="offer-billing"][value="${value}"]`)!;
+  expect(billing("year").checked).toBe(true);
+  expect(billing("year").closest("label")?.textContent).toBe("Yearly2 months free");
+  await act(async () => billing("month").click());
+  expect(host.querySelector("[data-price-line]")?.textContent).toBe("Try 30 days free, then €42 per month");
+  // The lots, to the unit: the bracket answered quotes three; one more is four, and a figure typed is that figure.
+  const lots = () => host.querySelector<HTMLInputElement>("#offer-lots")!;
+  expect(lots().value).toBe("3");
+  expect(host.querySelector<HTMLSelectElement>("#offer-rent")?.value).toBe("1");
+  await click("One unit more");
+  expect(lots().value).toBe("4");
+  expect(host.querySelector("[data-price-line]")?.textContent).toBe("Try 30 days free, then €56 per month");
+  expect(host.querySelector(".signup-understand")?.textContent).toBe("Price for 4 units · Understand my price");
+  await typeIn(lots(), "12");
+  expect(host.querySelector("[data-price-line]")?.textContent).toBe(`Try 30 days free, then ${price(offerQuote({ units: 12, band: 1, billing: "month" }).charged, "en")} per month`);
+  await typeIn(lots(), "4");
+  // A dearer rent band is a dearer price, at once.
+  await choose(host.querySelector<HTMLSelectElement>("#offer-rent")!, "2");
+  expect(host.querySelector("[data-price-line]")?.textContent).toBe(`Try 30 days free, then ${price(offerQuote({ units: 4, band: 2, billing: "month" }).charged, "en")} per month`);
+  await choose(host.querySelector<HTMLSelectElement>("#offer-rent")!, "1");
+  // The panel explains the price and holds the same lots and rent.
   await click("Understand my price");
-  expect(host.querySelector<HTMLDialogElement>(".signup-price-panel")?.open).toBe(true);
-  expect(host.querySelector('[data-rhythm="year"]')?.getAttribute("data-on")).toBe("true");
-  expect(host.querySelector('[data-rhythm="year"]')?.textContent).toBe("Yearly · 2 months free");
-  await act(async () => host.querySelector<HTMLInputElement>('[data-rhythm="quarter"] input')!.click());
-  expect(host.querySelector("[data-price-line]")?.textContent).toBe("Try 30 days free, then €126 per quarter (€42 per month)");
-  await act(async () => host.querySelector<HTMLInputElement>('input[name="panel-units"]')!.click());
-  expect(host.querySelector("[data-panel-result]")?.textContent).toBe("€42 per quarter (€14 per month)");
+  const panel = host.querySelector<HTMLDialogElement>(".signup-price-panel")!;
+  expect(panel.open).toBe(true);
+  expect(panel.textContent).toContain("After that, your subscription follows the units actually let, each at its own rent.");
+  expect(panel.querySelector<HTMLInputElement>("#panel-lots")?.value).toBe("4");
+  expect(host.querySelector("[data-panel-result]")?.textContent).toBe("€56 per month");
   await click("Done");
-  expect(host.querySelector<HTMLDialogElement>(".signup-price-panel")?.open).toBe(false);
+  expect(panel.open).toBe(false);
   await click("Start my 30 free days");
-  expect(calls.find((call) => call.body?.action === "offer")?.body).toEqual({ action: "offer", outcome: "paywall", offer: { units: 1, band: 1, billing: "quarter" } });
-  expect(calls.find((call) => call.url === "/api/abonnement/checkout")?.body).toEqual({ source: "signup", units: 1, band: 1, billing: "quarter" });
+  expect(calls.find((call) => call.body?.action === "offer")?.body).toEqual({ action: "offer", outcome: "paywall", offer: { units: 4, band: 1, billing: "month" } });
+  // Stripe is asked for exactly what the screen showed: four lots, by the month, 56 euros.
+  expect(calls.find((call) => call.url === "/api/abonnement/checkout")?.body).toEqual({ source: "signup", units: 4, band: 1, billing: "month", expected: 5_600 });
   expect(assign).toHaveBeenCalledWith("https://checkout.stripe.com/c/pay/cs_test_1");
 });
 
@@ -271,8 +303,15 @@ it("back from a cancelled Checkout opens the one-time offer, whose button asks f
   etat = { configured: true, access: "locked", reason: "no_trial", trialOffered: true };
   await act(async () => root.render(<SignupFunnel locale="en" signedIn entry="offer" cancelled />));
   expect(h1()).toBe("25% off\nyour first year");
+  // No rent was ever given: nothing is priced on the lowest one in its place. The screen asks, and the button waits.
+  expect(host.querySelector(".signup-winback-card")).toBeNull();
+  expect(host.querySelector("[data-price-needed]")?.textContent).toBe("Tell us the average rent of your units to see your price.");
+  expect(host.querySelector<HTMLButtonElement>(".signup-step .signup-primary")?.disabled).toBe(true);
+  expect(host.querySelector<HTMLSelectElement>("#winback-rent")?.value).toBe("");
+  await choose(host.querySelector<HTMLSelectElement>("#winback-rent")!, "1");
+  expect(host.querySelector(".signup-winback-under")?.textContent).toBe("€315 the first year, then €420 per year");
   await click("Start my 30 free days");
-  expect(calls.find((call) => call.url === "/api/abonnement/checkout")?.body).toEqual({ source: "signup", units: 3, band: 0, billing: "year", winback: true });
+  expect(calls.find((call) => call.url === "/api/abonnement/checkout")?.body).toEqual({ source: "signup", units: 3, band: 1, billing: "year", expected: 42_000, winback: true });
   expect(calls.find((call) => call.body?.action === "offer")?.body).toMatchObject({ outcome: "winback" });
 });
 
@@ -285,6 +324,57 @@ it("promises no free days to a workspace that already had them: the subscription
   expect(host.querySelector("[data-price-line]")?.textContent).toBe("€420 per year (€35 per month)");
   expect(host.textContent).toContain("€420 per year, charged today and renewed automatically. Cancel anytime.");
   expect(host.querySelector(".signup-step .signup-primary")?.textContent).toBe("Start my subscription");
+  // It resumes: after paying it returns to its space, not to a sign-up's welcome.
+  await click("Start my subscription");
+  expect(calls.find((call) => call.url === "/api/abonnement/checkout")?.body).toEqual({ source: "resume", units: 3, band: 1, billing: "year", expected: 42_000 });
+});
+
+/** Nine lots let, at rents across the bands: what `/api/abonnement/etat` sends for a workspace that is already used. */
+const NINE = [95_000, 125_000, 148_000, 182_000, 215_000, 95_000, 125_000, 148_000, 182_000];
+
+it("quotes a workspace that already lets lots on those lots, each at its own rent, never on one lot at the lowest", async () => {
+  // The account recorded one lot in the first band (the old default), and lets nine.
+  auth.getUser.mockResolvedValue({ data: { user: landlord("complete", { quiz: { units: "1" }, offer: { units: 1, band: 0, billing: "year", addon: false } }) }, error: null });
+  etat = { configured: true, access: "locked", reason: "no_trial", trialOffered: true, rents: NINE };
+  await act(async () => root.render(<SignupFunnel locale="en" signedIn entry="offer" apiErrors={apiErrors} />));
+  const real = quote(NINE, "year", 1);
+  expect(host.querySelector<HTMLInputElement>("#offer-lots")?.value).toBe("9");
+  expect(host.querySelector(".signup-understand")?.textContent).toBe("Price for 9 units · Understand my price");
+  expect(host.querySelector("[data-price-line]")?.textContent).toBe(`Try 30 days free, then ${price(real.charged, "en")} per year (${price(real.shownMonthly, "en")} per month)`);
+  expect(real.charged).toBeGreaterThan(9 * 10_000);
+  expect(host.querySelector("[data-let-lots]")?.textContent).toBe("9 units already let in your space, counted at their actual rents.");
+  // The lots let are billed whatever is typed: no fewer than nine, and no rent to answer while every lot counted is let.
+  expect(host.querySelector<HTMLButtonElement>('[data-lots="fewer"]')?.disabled).toBe(true);
+  expect(host.querySelector("#offer-rent")).toBeNull();
+  await typeIn(host.querySelector<HTMLInputElement>("#offer-lots")!, "2");
+  await act(async () => host.querySelector<HTMLInputElement>("#offer-lots")!.dispatchEvent(new FocusEvent("focusout", { bubbles: true })));
+  expect(host.querySelector<HTMLInputElement>("#offer-lots")?.value).toBe("9");
+  // A tenth lot is priced in the band most of the nine fall in, which can be changed.
+  await click("One unit more");
+  expect(host.querySelector<HTMLSelectElement>("#offer-rent")?.value).toBe("1");
+  expect(host.querySelector("[data-price-line]")?.textContent).toContain(price(offerQuote({ units: 10, band: 1, billing: "year" }, NINE).charged, "en"));
+  await click("One unit fewer");
+  await click("Start my 30 free days");
+  expect(calls.find((call) => call.url === "/api/abonnement/checkout")?.body).toEqual({ source: "signup", units: 9, band: 1, billing: "year", expected: real.charged });
+});
+
+it("shows the price again, on the lots really let, when they changed before the payment page", async () => {
+  auth.getUser.mockResolvedValue({ data: { user: landlord("complete", { quiz: { units: "2-5" }, offer: { units: 3, band: 1, billing: "year", addon: false } }) }, error: null });
+  etat = { configured: true, access: "locked", reason: "no_trial", trialOffered: true };
+  checkout = { status: 409, body: { error: "price_changed", rents: NINE } };
+  await act(async () => root.render(<SignupFunnel locale="en" signedIn entry="offer" apiErrors={apiErrors} />));
+  expect(host.querySelector("[data-price-line]")?.textContent).toBe("Try 30 days free, then €420 per year (€35 per month)");
+  await click("Start my 30 free days");
+  // Nothing opened: the offer again, with the price of the nine lots and why it moved.
+  expect(assign).not.toHaveBeenCalled();
+  expect(h1()).toBe("Your first 30 days are on us.");
+  expect(host.querySelector('[role="alert"]')?.textContent).toBe("Your price was worked out again from the units let in your space. Check it, then continue.");
+  const real = quote(NINE, "year", 1);
+  expect(host.querySelector("[data-price-line]")?.textContent).toContain(price(real.charged, "en"));
+  checkout = { status: 200, body: { url: "https://checkout.stripe.com/c/pay/cs_test_2" } };
+  await click("Start my 30 free days");
+  expect(calls.filter((call) => call.url === "/api/abonnement/checkout").at(-1)?.body).toMatchObject({ units: 9, expected: real.charged });
+  expect(assign).toHaveBeenCalledWith("https://checkout.stripe.com/c/pay/cs_test_1".replace("_1", "_2"));
 });
 
 it("sends a complete landlord arriving at the sign-up to the space, and opens the welcome it is sent to", async () => {
@@ -351,7 +441,7 @@ it("asks who the workspace is before Stripe's page, once: a person by default, w
   expect(calls.find((call) => call.url === "/api/espace/identite" && call.body)?.body).toEqual({ kind: "natural", name: "Alex Example", street: "12, rue de la Gare", postalCode: "1611", city: "Luxembourg", country: "LU", vat: "" });
   // Saved first, then the payment page for the offer that was quoted.
   expect(calls.filter((call) => call.body && call.url !== "/api/signup/profile").map((call) => call.url)).toEqual(["/api/espace/identite", "/api/abonnement/checkout"]);
-  expect(calls.find((call) => call.url === "/api/abonnement/checkout")?.body).toEqual({ source: "signup", units: 3, band: 1, billing: "year" });
+  expect(calls.find((call) => call.url === "/api/abonnement/checkout")?.body).toEqual({ source: "signup", units: 3, band: 1, billing: "year", expected: 42_000 });
   expect(assign).toHaveBeenCalledWith("https://checkout.stripe.com/c/pay/cs_test_1");
 });
 
@@ -382,7 +472,7 @@ it("switches to a company with one tap: the company's name, an optional VAT numb
   await type("billing-vat", "LU 1234 5678");
   await submit();
   expect(calls.find((call) => call.url === "/api/espace/identite" && call.body)?.body).toMatchObject({ kind: "legal", name: "Immo Example S.à r.l.", vat: "LU 1234 5678" });
-  expect(calls.find((call) => call.url === "/api/abonnement/checkout")?.body).toEqual({ source: "signup", units: 3, band: 1, billing: "year", winback: true, vat: "LU 1234 5678" });
+  expect(calls.find((call) => call.url === "/api/abonnement/checkout")?.body).toEqual({ source: "signup", units: 3, band: 1, billing: "year", expected: 42_000, winback: true, vat: "LU 1234 5678" });
 });
 
 it("opens the payment page at once for a workspace that has said who it is, and offers a company first to someone who manages for clients", async () => {

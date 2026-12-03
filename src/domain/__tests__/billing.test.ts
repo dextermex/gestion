@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { BILLED_UNIT_KINDS, LOYALTY_PCT, MAX_LOTS, RENT_BANDS, RHYTHMS, VOLUME, bandOf, billedRents, fromPerLot, portfolioLots, quote, subscriptionYear } from "@/domain/billing/pricing";
+import { BILLED_UNIT_KINDS, DEFAULT_RHYTHM, LOYALTY_PCT, MAX_LOTS, OFFERED_RHYTHMS, PAID_MONTHS, RENT_BANDS, RHYTHMS, RHYTHM_MONTHS, VOLUME, bandOf, billedRents, fromPerLot, isRhythm, portfolioLots, quote, subscriptionYear } from "@/domain/billing/pricing";
 import { DAY, anyRowRuns, billingState, checkoutTrial, firstChargeOn, lockReasonOf, reasonFromRows, reminderDue, rowRuns, trialOffered, type BillingFacts, type SubscriptionFacts } from "@/domain/billing/trial";
 import { isLettable } from "@/lib/gestion/portfolio";
 import type { DemoUnit } from "@/lib/demo/data";
@@ -31,13 +31,29 @@ describe("the published pricing", () => {
     expect(fromPerLot("year")).toBe(833);
   });
 
+  // The owner's direction of 3 December 2026, the iPhone app's since October: by the month or by the year.
+  it("charges a month at the grid's own monthly figure: no new price, and the year still saves two of them", () => {
+    expect(RHYTHMS).toEqual(["month", "quarter", "year"]);
+    expect(OFFERED_RHYTHMS).toEqual(["month", "year"]);
+    expect(DEFAULT_RHYTHM).toBe("year");
+    expect([RHYTHM_MONTHS.month, PAID_MONTHS.month]).toEqual([1, 1]);
+    expect(quote(lots(3, 1), "month")).toMatchObject({ rhythm: "month", monthly: 4200, base: 4200, charged: 4200, shownMonthly: 4200, fullMonthly: 4200, shownPerLot: 1400, yearlySaving: 8400 });
+    // Twelve months cost twelve; the year costs ten of them.
+    expect(quote(lots(3, 1), "month").charged * 12 - quote(lots(3, 1), "year").charged).toBe(quote(lots(3, 1), "year").yearlySaving);
+    expect(quote(lots(20, 2), "month")).toMatchObject({ monthly: 34_200, charged: 34_200, shownMonthly: 34_200 });
+    expect([1, 2, 3].map((year) => quote(lots(3, 1), "month", year).charged)).toEqual([4200, 3990, 3780]);
+    expect(quote([], "month")).toMatchObject({ lots: 0, billed: 1, charged: 1000 });
+    expect(fromPerLot("month")).toBe(1000);
+    expect(["month", "quarter", "year", "week", "", null].map(isRhythm)).toEqual([true, true, true, false, false, false]);
+  });
+
   it("charges whole cents, the monthly figure times the months the rhythm costs", () => {
     for (const rhythm of RHYTHMS) {
       for (const n of [1, 5, 6, 16, 31, 50]) {
         for (const year of [1, 2, 3, 7]) {
           const q = quote([...lots(n, 1), RENT[3]], rhythm, year);
           expect(Number.isInteger(q.charged) && Number.isInteger(q.shownMonthly)).toBe(true);
-          expect(q.base).toBe(q.monthly * (rhythm === "year" ? 10 : 3));
+          expect(q.base).toBe(q.monthly * { month: 1, quarter: 3, year: 10 }[rhythm]);
           expect(q.loyaltyPct).toBe(LOYALTY_PCT[Math.min(year, 3) - 1]);
         }
       }

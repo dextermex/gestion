@@ -1,5 +1,5 @@
-import { RENT_BANDS, TRIAL_DAYS } from "@/domain/billing/pricing";
-import { offerQuote, unitsFromAnswer, WINBACK_PCT, type Offer, type UnitsAnswer } from "./offer";
+import { MAX_LOTS, RENT_BANDS, TRIAL_DAYS } from "@/domain/billing/pricing";
+import { clampUnits, offerQuote, typicalBand, unitsFromAnswer, WINBACK_PCT, type Offer, type UnitsAnswer } from "./offer";
 import type { Kind } from "./quiz";
 
 /**
@@ -13,7 +13,12 @@ export interface BillingState {
   access: "open" | "locked";
   reason: "no_trial" | "ended" | "payment" | null;
   trialOffered: boolean;
+  /** The rents of the lots the workspace already lets, in cents: the offer is quoted on them first. Empty for a new space, and when they could not be read. */
+  rents: number[];
 }
+
+/** The most rents an answer may carry: far beyond the published terms, short of a body made to weigh on the page. */
+const RENTS_READ = 500;
 
 /** Reads the answer of `/api/abonnement/etat`; anything else is no answer. */
 export function billingState(raw: unknown): BillingState | null {
@@ -21,7 +26,10 @@ export function billingState(raw: unknown): BillingState | null {
   const r = raw as Record<string, unknown>;
   if (typeof r.configured !== "boolean" || (r.access !== "open" && r.access !== "locked")) return null;
   const reason = r.reason === "no_trial" || r.reason === "ended" || r.reason === "payment" ? r.reason : null;
-  return { configured: r.configured, access: r.access, reason, trialOffered: r.trialOffered === true };
+  const rents = Array.isArray(r.rents)
+    ? r.rents.slice(0, RENTS_READ).filter((value): value is number => typeof value === "number" && Number.isFinite(value) && value >= 0).map((value) => Math.round(value))
+    : [];
+  return { configured: r.configured, access: r.access, reason, trialOffered: r.trialOffered === true, rents };
 }
 
 /**
@@ -76,15 +84,54 @@ export function offerFrom(units: UnitsAnswer | null, band: number | null, billin
   return { units: unitsFromAnswer(units), band: b, billing };
 }
 
+/**
+ * The offer as the screen holds it while the person adjusts it.
+ *
+ *  - The lots: what the person set; before that, the bracket they answered
+ *    by its typical case, and never fewer than the lots the workspace
+ *    already lets (those are billed whatever is typed).
+ *  - The band prices the lots counted beyond those already let: the one
+ *    chosen on this screen; else, for a workspace that lets lots, the band
+ *    most of them fall in (its own rents say more than an answer given at
+ *    sign-up, which an older screen may have filled in for the person);
+ *    else the answer given.
+ *  - `ready` is false when a lot depends on a band nobody gave: the screen
+ *    then asks for the rent instead of showing the lowest band's price as if
+ *    it were the person's.
+ */
+export interface OfferDraft {
+  offer: Offer;
+  /** The fewest lots the offer may count: those already let, one at least. */
+  least: number;
+  /** A lot is counted beyond those already let, so the band has a say in the price. */
+  usesBand: boolean;
+  /** The band shown as chosen; null when none is known. */
+  band: number | null;
+  ready: boolean;
+  /** More lots are let than the published terms take: the price is built with the team. */
+  beyondTerms: boolean;
+}
+
+export function offerDraft(input: { lots: number | null; answer: UnitsAnswer | null; band: number | null; chosenBand?: number | null; billing: Offer["billing"]; letRents?: readonly number[] }): OfferDraft {
+  const letRents = input.letRents ?? [];
+  const least = Math.max(1, Math.min(letRents.length, MAX_LOTS));
+  const units = clampUnits(input.lots ?? Math.max(unitsFromAnswer(input.answer), letRents.length), least);
+  const usesBand = units > letRents.length;
+  const within = (value: number | null | undefined) => (typeof value === "number" && Number.isInteger(value) ? Math.min(Math.max(0, value), RENT_BANDS.length - 1) : null);
+  const band = within(input.chosenBand) ?? typicalBand(letRents) ?? within(input.band);
+  const beyondTerms = letRents.length > MAX_LOTS;
+  return { offer: { units, band: band ?? 0, billing: input.billing }, least, usesBand, band, ready: !beyondTerms && (!usesBand || band !== null), beyondTerms };
+}
+
 /** The figures of one price line: one charge for the period and the month it amounts to, in cents. */
-export function priceLine(offer: Offer): { perPeriod: number; monthly: number } {
-  const q = offerQuote(offer);
+export function priceLine(offer: Offer, letRents: readonly number[] = []): { perPeriod: number; monthly: number } {
+  const q = offerQuote(offer, letRents);
   return { perPeriod: q.charged, monthly: q.shownMonthly };
 }
 
 /** The one-time offer on the yearly plan: a quarter off the first year, then the full year, in cents. */
-export function winbackLine(offer: Offer): { firstYear: number; monthly: number; fullYear: number; fullMonthly: number } {
-  const q = offerQuote({ ...offer, billing: "year" });
+export function winbackLine(offer: Offer, letRents: readonly number[] = []): { firstYear: number; monthly: number; fullYear: number; fullMonthly: number } {
+  const q = offerQuote({ ...offer, billing: "year" }, letRents);
   const firstYear = Math.round((q.charged * (100 - WINBACK_PCT)) / 100);
   return { firstYear, monthly: Math.round(firstYear / 12), fullYear: q.charged, fullMonthly: q.shownMonthly };
 }

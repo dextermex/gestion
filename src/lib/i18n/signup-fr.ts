@@ -399,6 +399,7 @@ export const signupFr = {
       "tryThen": "Essayez {days} jours gratuitement, puis",
       "periodYear": "par an",
       "periodQuarter": "par trimestre",
+      "periodMonth": "par mois",
       "monthlyEq": "({amount} par mois)",
       "priceFor": "Tarif pour {units}",
       "lots": {
@@ -423,9 +424,22 @@ export const signupFr = {
       "rhythm": "Facturation",
       "plans": {
         "year": "Annuel",
-        "quarter": "Trimestriel"
+        "quarter": "Trimestriel",
+        "month": "Mensuel"
       },
       "twoMonths": "2 mois offerts",
+      "lotsFewer": "Un lot de moins",
+      "lotsMore": "Un lot de plus",
+      "rentChoose": "Choisir",
+      "rentNeeded": "Indiquez le loyer moyen de vos lots pour voir votre tarif.",
+      "letLots": {
+        "one": "1 lot déjà loué dans votre espace, compté à son loyer réel.",
+        "many": "{n} lots déjà loués dans votre espace, comptés à leur loyer réel."
+      },
+      "beyondTerms": "Au-delà de {max} lots loués, votre tarif se construit avec l’équipe.",
+      "teamCta": "Écrire à l’équipe",
+      "priceChanged": "Votre tarif a été recalculé d’après les lots loués dans votre espace. Vérifiez-le, puis continuez.",
+      "follows": "Ensuite, votre abonnement suit les lots réellement loués, chacun à son loyer.",
       "launchNote": "Prix de lancement, en cours de validation : ils peuvent évoluer.",
       "done": "Terminé",
       "close": "Fermer"

@@ -62,7 +62,7 @@ export default async function BillingPreviewPage({ searchParams }: { searchParam
     return (
       <>
         {nav}
-        <Locked reason={state as LockReason} email="test@example.invalid" canManage offer={null} trialDays={TRIAL_DAYS} copy={d.billing.lock} errGeneric={d.billing.errGeneric} signOut={d.shell.signOut} />
+        <Locked reason={state as LockReason} email="test@example.invalid" canManage trialDays={TRIAL_DAYS} copy={d.billing.lock} errGeneric={d.billing.errGeneric} signOut={d.shell.signOut} />
       </>
     );
   }

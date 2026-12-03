@@ -21,24 +21,29 @@ import Turnstile from "./Turnstile";
 import SocialButtons from "./SocialButtons";
 import PhoneConfirmation from "./PhoneConfirmation";
 import { confirmedEmail, LINK_INTENT_KEY, oauthReturnUrl, socialProviders, type SocialProvider } from "@/lib/signup/social";
-import { TRIAL_DAYS, type Rhythm } from "@/domain/billing/pricing";
+import { MAX_LOTS, TRIAL_DAYS } from "@/domain/billing/pricing";
 import { price } from "@/lib/billing/format";
 import { apiProblem, type ApiErrorCopy } from "@/lib/api-errors";
-import { answerForUnits, unitsFromAnswer, webProperties, WINBACK_PCT, type UnitsAnswer } from "@/lib/signup/offer";
+import { answerForUnits, clampUnits, offerQuote, webProperties, WINBACK_PCT } from "@/lib/signup/offer";
 import { EMPTY_ANSWERS, QUIZ_STEPS, answer, answerOf, answersFromStored, questionFromParam, storedQuiz, type QuizAnswers } from "@/lib/signup/quiz";
 import { dashboardFromQuiz, fromInterests, visibleWidgets, type DashboardPrefs, type Watch } from "@/lib/signup/dashboard";
 import { JOURNEY, journeyProgress, quizStep, type JourneyStep } from "@/lib/signup/journey";
-import { afterOfferClosed, afterPlan, arrivalFor, billingState, checkoutTarget, offerFrom, priceLine, spaceAddress, winbackLine, type BillingState } from "@/lib/signup/flow";
+import { afterOfferClosed, afterPlan, arrivalFor, billingState, checkoutTarget, offerDraft, priceLine, spaceAddress, winbackLine, type BillingState } from "@/lib/signup/flow";
+import { TEAM_EMAIL } from "@/lib/constants";
 import { TESTIMONIALS, reviewsAvailable } from "@/lib/signup/reviews";
 import {
-  InterestsChips, PlanReady, PotentialCurve, PricePanel, PriceLine, ProductShot, QuizChoices, ReminderBell, ReviewsWall, SetupCount, TrialRows, UnderstandLink, WinbackCard,
-  chosenLabel, interestsCount, midSentence, priceSentence, winbackBadge, type InterestsValue,
+  InterestsChips, OfferControls, PlanReady, PotentialCurve, PricePanel, PriceLine, ProductShot, QuizChoices, ReminderBell, ReviewsWall, SetupCount, TrialRows, UnderstandLink, WinbackCard,
+  chosenLabel, interestsCount, midSentence, periodLabel, priceSentence, winbackBadge, type InterestsValue,
 } from "./Onboarding";
 
 /** The answers, kept in this tab between questions so a reload stays put (no name, no number, no address: only the keys tapped). */
 const ANSWERS_KEY = "morada.signup.answers";
 /** The one-time offer was shown in this tab: closing the offer again leads to the space. */
 const WINBACK_KEY = "morada.signup.winback";
+/** The lots and the rhythm set on the offer, kept in this tab so a reload, or the way back from the billing step, shows the same price. */
+const OFFER_KEY = "morada.signup.offer";
+interface OfferChoice { lots?: number | null; billing?: "month" | "year"; band?: number | null }
+const NO_RENTS: readonly number[] = [];
 /** How long "Nous créons votre espace" counts, while the server finishes the account. */
 export const SETUP_MS = 3200;
 /**
@@ -50,8 +55,9 @@ const EMAIL_CODE_MIN = 6;
 const EMAIL_CODE_MAX = 8;
 const EMAIL_CODE = new RegExp(`^\\d{${EMAIL_CODE_MIN},${EMAIL_CODE_MAX}}$`);
 const emailCodeSlots = (typed: number) => Math.min(EMAIL_CODE_MAX, Math.max(EMAIL_CODE_MIN, typed));
-/** The design preview's billing: payments on, a trial to offer, so every screen can be seen. */
-const PREVIEW_BILLING: BillingState = { configured: true, access: "locked", reason: "no_trial", trialOffered: true };
+/** The design preview's billing: payments on, a trial to offer, so every screen can be seen; `let` lots already let (`?loues=`), at rents across the bands. */
+const PREVIEW_RENTS = [95000, 125000, 148000, 182000, 215000];
+const previewBilling = (let_: number): BillingState => ({ configured: true, access: "locked", reason: "no_trial", trialOffered: true, rents: Array.from({ length: Math.min(Math.max(0, let_), 60) }, (_, i) => PREVIEW_RENTS[i % PREVIEW_RENTS.length]) });
 const NO_INTERESTS: InterestsValue = { first: [], horizon: null, watch: [] };
 const NO_IDENTITY: BillingIdentity = { kind: "natural", name: "", street: "", postalCode: "", city: "", country: "LU", vat: "" };
 /** The field of the billing step each problem is about, so the first one that will not do takes the caret. */
@@ -133,8 +139,11 @@ function errorMessage(stage: SignupStage, failure: { code?: string; status?: num
 /** A session delivered by an email link (confirmation, magic link, recovery). */
 const fromAuthLink = (url: URL) => /access_token=|refresh_token=|type=(signup|magiclink|recovery|invite|email_change)|[?&]code=/.test(url.hash + url.search);
 
-export default function SignupFunnel({ locale: initialLocale, preview = false, signedIn = false, next, loginMode = false, phoneLogin = false, oauthIntent, initialEmail = "", recovery = false, placement, entry, cancelled = false, question, apiErrors }: {
-  locale: Locale; preview?: boolean; signedIn?: boolean; next?: string; loginMode?: boolean; phoneLogin?: boolean; oauthIntent?: "link" | "login";
+export default function SignupFunnel({ locale: initialLocale, preview = false, previewLet = 0, signedIn = false, next, loginMode = false, phoneLogin = false, oauthIntent, initialEmail = "", recovery = false, placement, entry, cancelled = false, question, apiErrors }: {
+  locale: Locale; preview?: boolean;
+  /** The design preview only: how many lots its workspace already lets. */
+  previewLet?: number;
+  signedIn?: boolean; next?: string; loginMode?: boolean; phoneLogin?: boolean; oauthIntent?: "link" | "login";
   /** An invitation's address: prefilled, never trusted (Auth confirms it). */
   initialEmail?: string;
   /** Arriving from a password-recovery email: choose a new password. */
@@ -174,7 +183,17 @@ export default function SignupFunnel({ locale: initialLocale, preview = false, s
   const [interests, setInterests] = useState<InterestsValue>(NO_INTERESTS);
   const [dashboard, setDashboard] = useState<DashboardPrefs | null>(null);
   const [billing, setBilling] = useState<BillingState | null>(null);
-  const [rhythm, setRhythm] = useState<Rhythm>("year");
+  // The offer as the person set it: by the month or by the year, and the lots to the unit (null until they are touched: the bracket answered, then).
+  const [rhythm, setRhythm] = useState<"month" | "year">(() => (readSession<OfferChoice>(OFFER_KEY)?.billing === "month" ? "month" : "year"));
+  const [lots, setLots] = useState<number | null>(() => {
+    const kept = readSession<OfferChoice>(OFFER_KEY)?.lots;
+    return typeof kept === "number" && Number.isInteger(kept) ? clampUnits(kept) : null;
+  });
+  // The rent band chosen on the offer itself, as distinct from the one answered or recorded earlier.
+  const [chosenBand, setChosenBand] = useState<number | null>(() => {
+    const kept = readSession<OfferChoice>(OFFER_KEY)?.band;
+    return typeof kept === "number" && Number.isInteger(kept) ? kept : null;
+  });
   const [panel, setPanel] = useState(false);
   // Who the workspace is, asked once on the way to the payment page; `billingFor` is the offer its button was pressed on.
   const [identity, setIdentity] = useState<BillingIdentity>(NO_IDENTITY);
@@ -233,14 +252,14 @@ export default function SignupFunnel({ locale: initialLocale, preview = false, s
   // The offer, for an account whose sign-up is done (`?etape=offre`): only while this workspace is locked on a deployment that takes payments.
   // `funnelAccount` is false for an account from before this funnel: with nothing to pay it goes to its space, not to a sign-up's "Bienvenue".
   const openOffer = useCallback(async (storedOutcome?: unknown, funnelAccount = true) => {
-    const state = preview ? PREVIEW_BILLING : await readBillingState();
+    const state = preview ? previewBilling(previewLet) : await readBillingState();
     setBilling(state);
     if (!state || !state.configured || state.access === "open") {
       if (funnelAccount) go("welcome"); else window.location.assign(safeSignupNext(next, "landlord"));
       return;
     }
     go(cancelled && !winbackSeen(storedOutcome) ? "winback" : "offer");
-  }, [preview, go, cancelled, winbackSeen, next]);
+  }, [preview, previewLet, go, cancelled, winbackSeen, next]);
 
   // Signing in (password, phone code, email link) opens the space directly
   // when the profile is complete; an unfinished signup resumes where it stopped.
@@ -252,7 +271,7 @@ export default function SignupFunnel({ locale: initialLocale, preview = false, s
 
   const restoreUser = useCallback(async (user: User, arriving = false) => {
     const meta = user.user_metadata?.morada_signup;
-    const mobile = (user.user_metadata?.morada_mobile ?? {}) as { quiz?: Record<string, unknown>; offer?: { units?: unknown; band?: unknown } };
+    const mobile = (user.user_metadata?.morada_mobile ?? {}) as { quiz?: Record<string, unknown>; offer?: { units?: unknown; band?: unknown; billing?: unknown } };
     // Named by its person first, then by what it signs in with: never the bare digits of a phone account.
     setAccount(accountLabel({ firstName: user.user_metadata?.first_name, lastName: user.user_metadata?.last_name, email: user.email, phone: user.phone, pendingEmail: user.new_email }));
     setPhone(user.phone ? "+" + user.phone.replace(/^\+/, "") : "");
@@ -267,6 +286,11 @@ export default function SignupFunnel({ locale: initialLocale, preview = false, s
     const fromAccount = answersFromStored(mobile.quiz, storedBand);
     if (!fromAccount.units && typeof mobile.offer?.units === "number") fromAccount.units = answerForUnits(mobile.offer.units);
     setAnswers((current) => (Object.values(current).some((value) => value !== null) ? current : fromAccount));
+    // The lots and the rhythm of the offer, when this tab set none: what the account recorded (either surface may have written it).
+    if (readSession<OfferChoice>(OFFER_KEY) === null) {
+      if (typeof mobile.offer?.units === "number" && Number.isInteger(mobile.offer.units)) setLots(clampUnits(mobile.offer.units));
+      if (mobile.offer?.billing === "month" || mobile.offer?.billing === "year") setRhythm(mobile.offer.billing);
+    }
     const target = funnelStep(user, invited);
     if (target === "properties") { openQuestion(question ?? 1); return; }
     if (target !== "existing") { go(target); return; }
@@ -518,7 +542,7 @@ export default function SignupFunnel({ locale: initialLocale, preview = false, s
     const start = Date.now();
     setSetupPct(0); setSetupFailed(false);
     const work: Promise<{ ok: boolean; state: BillingState | null }> = (async () => {
-      if (preview) return { ok: true, state: PREVIEW_BILLING };
+      if (preview) return { ok: true, state: previewBilling(previewLet) };
       if (!(await saveRef.current(setupBody.current))) return { ok: false, state: null };
       if (invited) return { ok: true, state: null };
       // The space the payment is for: opened now (idempotent), as /app would on first entry. A failure is not fatal: /app opens it then.
@@ -539,10 +563,16 @@ export default function SignupFunnel({ locale: initialLocale, preview = false, s
       });
     }, 40);
     return () => { alive = false; clearInterval(id); };
-  }, [step, setupRun, preview, invited, go]);
+  }, [step, setupRun, preview, previewLet, invited, go]);
 
-  const offer = offerFrom(answers.units, answers.rent, rhythm);
+  // The offer on the screen: the lots the workspace already lets first, each at its own rent, then the answers for the lots counted beyond them.
+  const letRents = billing?.rents ?? NO_RENTS;
+  const draft = offerDraft({ lots, answer: answers.units, band: answers.rent, chosenBand, billing: rhythm, letRents });
+  const offer = draft.offer;
   const trial = billing?.trialOffered ?? true;
+  const chooseLots = (value: number) => { setLots(value); writeSession(OFFER_KEY, { lots: value, billing: rhythm, band: chosenBand }); setError(""); };
+  const chooseRhythm = (value: "month" | "year") => { setRhythm(value); writeSession(OFFER_KEY, { lots, billing: value, band: chosenBand }); setError(""); };
+  const chooseBand = (band: number) => { setChosenBand(band); setAnswers((current) => ({ ...current, rent: band })); writeSession(OFFER_KEY, { lots, billing: rhythm, band }); setError(""); };
 
   /** What the offer screen came to, kept on the account beside the answers (bookkeeping: access is the subscription's). */
   const recordOutcome = async (outcome: OfferOutcome, quoted = offer) => {
@@ -560,7 +590,9 @@ export default function SignupFunnel({ locale: initialLocale, preview = false, s
     try {
       response = await fetch("/api/abonnement/checkout", {
         method: "POST", headers: { "Content-Type": "application/json" }, signal: AbortSignal.timeout(20000),
-        body: JSON.stringify({ source: "signup", ...quoted, ...(winback ? { winback: true } : {}), ...(vat ? { vat } : {}) }),
+        // `expected` is the charge this screen showed: priced otherwise on the server (a lot let or freed meanwhile), nothing opens.
+        // An account that used its free days resumes: it returns to its space, not to a sign-up's "Bienvenue".
+        body: JSON.stringify({ source: trial ? "signup" : "resume", ...quoted, expected: offerQuote(quoted, letRents).charged, ...(winback ? { winback: true } : {}), ...(vat ? { vat } : {}) }),
       });
     } catch { setError(k.offer.checkoutFailed); return; }
     const body: unknown = await response.json().catch(() => null);
@@ -569,8 +601,20 @@ export default function SignupFunnel({ locale: initialLocale, preview = false, s
       if (target) { window.location.assign(target); return; }
       setError(k.offer.checkoutFailed); return;
     }
-    // A subscription already runs for this space: nothing to pay, welcome.
-    if (response.status === 409) { go("welcome"); return; }
+    if (response.status === 409) {
+      const refused = body as { error?: unknown; rents?: unknown } | null;
+      if (refused?.error === "price_changed") {
+        // The lots let are not those the price was shown for: it is shown again, on them, before anybody pays.
+        const rents = billingState({ configured: true, access: "locked", rents: refused.rents })?.rents ?? [];
+        setBilling((current) => (current ? { ...current, rents } : current));
+        go(winback ? "winback" : "offer", true);
+        setError(k.offer.priceChanged);
+        return;
+      }
+      if (refused?.error === "too_many_lots") { go("offer", true); setError(fmt(k.offer.beyondTerms, { max: MAX_LOTS })); return; }
+      // A subscription already runs for this space: nothing to pay, welcome.
+      go("welcome"); return;
+    }
     const copy = apiErrors?.[locale];
     const own = { billing_unavailable: k.offer.unavailable, invalid: k.offer.checkoutFailed };
     setError(copy ? apiProblem(response.status, body, copy, { codes: own, fallback: k.offer.checkoutFailed }).message : (response.status === 503 ? k.offer.unavailable : k.offer.checkoutFailed));
@@ -590,6 +634,7 @@ export default function SignupFunnel({ locale: initialLocale, preview = false, s
   // The offer's button. Who the workspace is (a person or a company, the name, the address) is asked once,
   // before the payment page: known already, the page opens at once.
   const checkout = (winback: boolean) => void run(async () => {
+    if (!draft.ready) return;
     const quoted = winback ? { ...offer, billing: "year" as const } : offer;
     if (preview) { openBilling(winback, null); return; }
     await recordOutcome(winback ? "winback" : "paywall", quoted);
@@ -776,7 +821,8 @@ export default function SignupFunnel({ locale: initialLocale, preview = false, s
       const result = await getSupabase().auth.signOut({ scope: "local" });
       if (result.error) { setError(c.unavailable); return; }
     }
-    writeSession(ANSWERS_KEY, null); writeSession(WINBACK_KEY, null);
+    writeSession(ANSWERS_KEY, null); writeSession(WINBACK_KEY, null); writeSession(OFFER_KEY, null);
+    setLots(null); setRhythm("year"); setChosenBand(null);
     setRole(null); setPhone(""); setPhoneInput(""); setFirstName(""); setLastName(""); setEmail(""); setCode("");
     setAnswers(EMPTY_ANSWERS); setDashboard(null); setEmailPending(false); setEmailVerified(false); setCaptchaGeneration((value) => value + 1); go(loginMode ? "login" : "phone");
   });
@@ -797,7 +843,7 @@ export default function SignupFunnel({ locale: initialLocale, preview = false, s
 
   const openSpace = () => {
     if (preview) { setPreviewDone(true); return; }
-    writeSession(ANSWERS_KEY, null); writeSession(WINBACK_KEY, null);
+    writeSession(ANSWERS_KEY, null); writeSession(WINBACK_KEY, null); writeSession(OFFER_KEY, null);
     // A landlord starts with the first property (its type from the first question), or on the home screen without a lot yet.
     window.location.assign(step !== "welcome" || role === "tenant" || invited ? safeSignupNext(next, role ?? "landlord") : spaceAddress(answers));
   };
@@ -805,12 +851,12 @@ export default function SignupFunnel({ locale: initialLocale, preview = false, s
   const challenge = answers.challenge ?? "rent";
   const sections = visibleWidgets(dashboard ?? dashboardFromQuiz(answers.challenge, answers.late)).slice(0, 3);
   const watched: Watch[] = (dashboard?.watch.length ? dashboard.watch : ["arrears" as Watch]).slice(0, 2);
-  const lots = plural(locale, unitsFromAnswer(answers.units), k.offer.lots.one, k.offer.lots.many);
+  const lotsLabel = plural(locale, offer.units, k.offer.lots.one, k.offer.lots.many);
   const setupItems = [
     fmt(k.setup.items.answers, { challenge: midSentence(k.quiz.challenge.options[challenge].label, locale) }),
     fmt(k.setup.items.home, { sections: sections.map((w) => k.interests.chips[w]).join(" · ") }),
     fmt(k.setup.items.alerts, { watch: watched.map((w) => k.interests.watches[w]).join(", ").toLowerCase() }),
-    fmt(k.setup.items.price, { n: lots }),
+    fmt(k.setup.items.price, { n: lotsLabel }),
   ];
   const goalLabel = answers.goal ? k.quiz.goal.options[answers.goal] : null;
   const nextAfterPlan = afterPlan(billing, invited);
@@ -819,8 +865,8 @@ export default function SignupFunnel({ locale: initialLocale, preview = false, s
   const hasBar = journey !== null && !["phone", "login", "password", "existing", "welcome", "reset"].includes(step);
   const canBack = ["password", "verify", "name", "email", "email-code", "interests", "potential", "reviews", "try", "reminder", "billing"].includes(step) || (step === "properties" && q > 1);
   const showNav = hasBar || step === "try" || step === "reminder" || step === "billing";
-  const { perPeriod } = priceLine(offer);
-  const period = offer.billing === "year" ? k.offer.periodYear : k.offer.periodQuarter;
+  const { perPeriod } = priceLine(offer, letRents);
+  const period = periodLabel(c, offer.billing);
 
   const titles: Record<SignupStep, string> = {
     login: c.loginTitle, password: c.passwordTitle, phone: loginMode ? c.login : c.secure, verify: c.codeTitle, role: c.roleTitle, name: c.nameTitle, email: c.emailTitle,
@@ -848,7 +894,7 @@ export default function SignupFunnel({ locale: initialLocale, preview = false, s
   const loginUrl = baseUrl + "?mode=login&" + routeParams;
   const formSteps: SignupStep[] = ["login", "password", "reset", "phone", "verify", "email-code", "create-password", "role", "name", "email", "properties", "interests", "billing"];
   const setIdentityField = (field: keyof BillingIdentity, value: string) => { setIdentity((current) => ({ ...current, [field]: value })); if (identityProblem === field) { setIdentityProblem(null); setError(""); } };
-  const line = priceSentence(c, locale, offer, trial);
+  const line = priceSentence(c, locale, offer, trial, letRents);
 
   return <main className="signup-page" lang={htmlLang(locale)} data-preview={preview || undefined}>
     {preview && <div className="signup-preview-banner">{c.preview}</div>}
@@ -912,19 +958,30 @@ export default function SignupFunnel({ locale: initialLocale, preview = false, s
             <button className="signup-primary" type="button" onClick={() => go("offer")}>{k.reminder.cta}</button>
           </> : step === "offer" ? <>
             {trial && <TrialRows c={c} />}
-            <PriceLine c={c} locale={locale} offer={offer} trial={trial} />
+            <OfferControls c={c} locale={locale} idPrefix="offer" draft={draft} letCount={letRents.length} billing={rhythm} onBilling={chooseRhythm} onLots={chooseLots} onBand={chooseBand} disabled={busy} />
+            {/* The price and its button, together: on a phone they stay in view while the lots and the rent are set above them. */}
+            <div className="signup-offer-bar">
+              {draft.beyondTerms
+                ? <p className="signup-offer-need" role="status">{fmt(k.offer.beyondTerms, { max: MAX_LOTS })} <a className="signup-inline-button" href={`mailto:${TEAM_EMAIL}`}>{k.offer.teamCta}</a></p>
+                : draft.ready ? <PriceLine c={c} locale={locale} offer={offer} trial={trial} letRents={letRents} />
+                  : <p className="signup-offer-need" role="status" data-price-needed>{k.offer.rentNeeded}</p>}
+              {error && <p className="signup-error" id="signup-error" role="alert">{error}</p>}
+              <button className="signup-primary" type="button" disabled={busy || !draft.ready} onClick={() => checkout(false)}>
+                {busy ? <><span className="signup-spinner" />{c.working}</> : trial ? fmt(k.offer.start, { days: TRIAL_DAYS }) : k.offer.startNow}
+              </button>
+            </div>
             <UnderstandLink c={c} locale={locale} units={offer.units} open={panel} onOpen={() => setPanel(true)} />
-            {error && <p className="signup-error" id="signup-error" role="alert">{error}</p>}
-            <button className="signup-primary" type="button" disabled={busy} onClick={() => checkout(false)}>
-              {busy ? <><span className="signup-spinner" />{c.working}</> : trial ? fmt(k.offer.start, { days: TRIAL_DAYS }) : k.offer.startNow}
-            </button>
             <p className="signup-free">{trial ? k.offer.noCharge : fmt(k.offer.finePrintNow, { amount: price(perPeriod, locale), period })}</p>
             <button type="button" className="signup-skip" disabled={busy} onClick={leaveOffer}>{k.offer.notNow}</button>
           </> : step === "winback" ? <>
-            <WinbackCard c={c} locale={locale} offer={offer} trial={trial} />
+            {draft.ready ? <WinbackCard c={c} locale={locale} offer={offer} trial={trial} letRents={letRents} /> : <>
+              {/* The rent was never given (an account from before this screen): asked here, in place of a card priced on nothing. */}
+              {!draft.beyondTerms && <OfferControls c={c} locale={locale} idPrefix="winback" draft={draft} letCount={letRents.length} onLots={chooseLots} onBand={chooseBand} disabled={busy} />}
+              <p className="signup-offer-need" role="status" data-price-needed>{draft.beyondTerms ? fmt(k.offer.beyondTerms, { max: MAX_LOTS }) : k.offer.rentNeeded}</p>
+            </>}
             <UnderstandLink c={c} locale={locale} units={offer.units} open={panel} onOpen={() => setPanel(true)} />
             {error && <p className="signup-error" id="signup-error" role="alert">{error}</p>}
-            <button className="signup-primary" type="button" disabled={busy} onClick={() => checkout(true)}>
+            <button className="signup-primary" type="button" disabled={busy || !draft.ready} onClick={() => checkout(true)}>
               {busy ? <><span className="signup-spinner" />{c.working}</> : trial ? fmt(k.winback.cta, { days: TRIAL_DAYS }) : k.winback.ctaCharged}
             </button>
             <p className="signup-free">{k.winback.noCommit}</p>
@@ -1016,7 +1073,12 @@ export default function SignupFunnel({ locale: initialLocale, preview = false, s
                   <label htmlFor="billing-country">{k.billing.country}</label>
                 </div>
               </div>}
-              {step === "properties" && <QuizChoices c={c} step={quizKey} selected={answerOf(answers, quizKey)} onSelect={(value) => { setAnswers((current) => answer(current, quizKey, value)); setError(""); }} />}
+              {step === "properties" && <QuizChoices c={c} step={quizKey} selected={answerOf(answers, quizKey)} onSelect={(value) => {
+                setAnswers((current) => answer(current, quizKey, value)); setError("");
+                // A new answer to the lots or the rent question is the fresher statement: what was set on the offer before it gives way.
+                if (quizKey === "units" && lots !== null) { setLots(null); writeSession(OFFER_KEY, { lots: null, billing: rhythm, band: chosenBand }); }
+                if (quizKey === "rent" && chosenBand !== null) { setChosenBand(null); writeSession(OFFER_KEY, { lots, billing: rhythm, band: null }); }
+              }} />}
               {step === "interests" && <InterestsChips c={c} value={interests} onChange={(value) => { setInterests(value); setError(""); }} />}
             </fieldset>
             {step === "email" && emailVerified && <p className="signup-verified signup-email-verified"><Icon name="check" />{c.emailConfirmed}</p>}
@@ -1054,11 +1116,9 @@ export default function SignupFunnel({ locale: initialLocale, preview = false, s
       <footer className="signup-footer"><span>© {new Date().getFullYear()} Morada</span><a href={MORADA_URL + "/" + locale + "/legal#confidentialite"}>{c.privacy}</a></footer>
     </section>
     <PhoneConfirmation number={pendingPhone} busy={busy} error={error} copy={c} onConfirm={() => void run(() => sendCode(pendingPhone))} onClose={() => { setPendingPhone(""); setError(""); }} />
-    {(step === "offer" || step === "winback") && <PricePanel c={c} locale={locale} open={panel} onClose={() => setPanel(false)} units={offer.units} band={offer.band}
-      billing={step === "offer" ? rhythm : undefined} onBilling={step === "offer" ? setRhythm : undefined}
-      onUnits={(value: UnitsAnswer) => setAnswers((current) => ({ ...current, units: value }))} onBand={(band) => setAnswers((current) => ({ ...current, rent: band }))}
-      resultLabel={step === "offer" ? (offer.billing === "year" ? k.offer.plans.year : k.offer.plans.quarter) : k.winback.plan}
-      result={step === "offer" ? `${line.amount} ${line.tail}` : fmt(k.winback.firstYear, { amount: price(winbackLine(offer).firstYear, locale), full: price(winbackLine(offer).fullYear, locale) })} />}
+    {(step === "offer" || step === "winback") && <PricePanel c={c} locale={locale} open={panel} onClose={() => setPanel(false)} draft={draft} letCount={letRents.length} onLots={chooseLots} onBand={chooseBand}
+      resultLabel={step === "offer" ? k.offer.plans[rhythm] : k.winback.plan}
+      result={!draft.ready ? "" : step === "offer" ? [line.amount, line.tail].filter(Boolean).join(" ") : fmt(k.winback.firstYear, { amount: price(winbackLine(offer, letRents).firstYear, locale), full: price(winbackLine(offer, letRents).fullYear, locale) })} />}
     <aside className="signup-visual" aria-label={c.sideLabel}>
       <div className="signup-visual-copy"><h2 className="font-display font-bold">{c.sideTitle}</h2><span>{c.sideBody}</span></div>
       <div className="signup-art"><Image src="/signup-key.webp" alt="" fill sizes="(min-width: 1024px) 46vw, 1px" priority /></div>

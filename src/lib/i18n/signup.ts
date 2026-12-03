@@ -402,6 +402,7 @@ const en: SignupCopy = {
       "tryThen": "Try {days} days free, then",
       "periodYear": "per year",
       "periodQuarter": "per quarter",
+      "periodMonth": "per month",
       "monthlyEq": "({amount} per month)",
       "priceFor": "Price for {units}",
       "lots": {
@@ -421,14 +422,27 @@ const en: SignupCopy = {
       "retry": "Try again",
       "scalesTitle": "A price that scales with you",
       "perUnitLine": "{perUnit} per unit per month, rent excluding charges. Lower from the 6th unit.",
-      "adjustLots": "Number of lots",
-      "adjustRent": "Average rent per lot",
+      "adjustLots": "Number of units",
+      "adjustRent": "Average rent per unit",
       "rhythm": "Billing",
       "plans": {
         "year": "Yearly",
-        "quarter": "Quarterly"
+        "quarter": "Quarterly",
+        "month": "Monthly"
       },
       "twoMonths": "2 months free",
+      "lotsFewer": "One unit fewer",
+      "lotsMore": "One unit more",
+      "rentChoose": "Choose",
+      "rentNeeded": "Tell us the average rent of your units to see your price.",
+      "letLots": {
+        "one": "1 unit already let in your space, counted at its actual rent.",
+        "many": "{n} units already let in your space, counted at their actual rents."
+      },
+      "beyondTerms": "Beyond {max} units let, your price is built with the team.",
+      "teamCta": "Write to the team",
+      "priceChanged": "Your price was worked out again from the units let in your space. Check it, then continue.",
+      "follows": "After that, your subscription follows the units actually let, each at its own rent.",
       "launchNote": "Launch prices, still being validated: they may change.",
       "done": "Done",
       "close": "Close"
@@ -878,6 +892,7 @@ const de: SignupCopy = {
       "tryThen": "{days} Tage gratis testen, danach",
       "periodYear": "pro Jahr",
       "periodQuarter": "pro Quartal",
+      "periodMonth": "pro Monat",
       "monthlyEq": "({amount} pro Monat)",
       "priceFor": "Preis für {units}",
       "lots": {
@@ -902,9 +917,22 @@ const de: SignupCopy = {
       "rhythm": "Abrechnung",
       "plans": {
         "year": "Jährlich",
-        "quarter": "Vierteljährlich"
+        "quarter": "Vierteljährlich",
+        "month": "Monatlich"
       },
       "twoMonths": "2 Monate geschenkt",
+      "lotsFewer": "Eine Einheit weniger",
+      "lotsMore": "Eine Einheit mehr",
+      "rentChoose": "Auswählen",
+      "rentNeeded": "Geben Sie die Durchschnittsmiete Ihrer Einheiten an, um Ihren Preis zu sehen.",
+      "letLots": {
+        "one": "1 Einheit ist in Ihrem Bereich bereits vermietet und zählt zu ihrer tatsächlichen Miete.",
+        "many": "{n} Einheiten sind in Ihrem Bereich bereits vermietet und zählen zu ihrer tatsächlichen Miete."
+      },
+      "beyondTerms": "Bei mehr als {max} vermieteten Einheiten wird Ihr Preis mit dem Team festgelegt.",
+      "teamCta": "Dem Team schreiben",
+      "priceChanged": "Ihr Preis wurde anhand der in Ihrem Bereich vermieteten Einheiten neu berechnet. Prüfen Sie ihn und fahren Sie dann fort.",
+      "follows": "Danach folgt Ihr Abo den tatsächlich vermieteten Einheiten, jede zu ihrer eigenen Miete.",
       "launchNote": "Einführungspreise, noch in Prüfung: sie können sich ändern.",
       "done": "Fertig",
       "close": "Schließen"
@@ -1354,6 +1382,7 @@ const lu: SignupCopy = {
       "tryThen": "{days} Deeg gratis testen, duerno",
       "periodYear": "pro Joer",
       "periodQuarter": "pro Trimester",
+      "periodMonth": "pro Mount",
       "monthlyEq": "({amount} pro Mount)",
       "priceFor": "Präis fir {units}",
       "lots": {
@@ -1378,9 +1407,22 @@ const lu: SignupCopy = {
       "rhythm": "Rechnung",
       "plans": {
         "year": "Joresplang",
-        "quarter": "Trimesterplang"
+        "quarter": "Trimesterplang",
+        "month": "Mountsplang"
       },
       "twoMonths": "2 Méint geschenkt",
+      "lotsFewer": "Eng Eenheet manner",
+      "lotsMore": "Eng Eenheet méi",
+      "rentChoose": "Auswielen",
+      "rentNeeded": "Gitt den Duerchschnëttsloyer vun Ären Eenheeten un, fir Äre Präis ze gesinn.",
+      "letLots": {
+        "one": "1 Eenheet ass an Ärem Beräich scho verlount a zielt zu hirem richtege Loyer.",
+        "many": "{n} Eenheete sinn an Ärem Beräich scho verlount a zielen zu hirem richtege Loyer."
+      },
+      "beyondTerms": "Bei méi wéi {max} verlounten Eenheete gëtt Äre Präis mam Team festgeluecht.",
+      "teamCta": "Dem Team schreiwen",
+      "priceChanged": "Äre Präis gouf no den Eenheeten, déi an Ärem Beräich verlount sinn, nei gerechent. Kontrolléiert en a maacht dann weider.",
+      "follows": "Duerno follegt Ären Abonnement den Eenheeten, déi wierklech verlount sinn, all zu hirem eegene Loyer.",
       "launchNote": "Lancementspräisser, nach a Validatioun: si kënne sech änneren.",
       "done": "Fäerdeg",
       "close": "Zoumaachen"

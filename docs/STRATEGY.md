@@ -164,7 +164,7 @@ The launch pricing of 27 September 2026, published on morada.lu (dextermex/morad
 | Trial | 30 days, everything included, no card; replaces the free tier |
 | Price per let unit, per month, by its rent excluding charges | under €1,000: €10 · €1,000 to €1,499: €14 · €1,500 to €1,999: €19 · €2,000 to €2,999: €25 · €3,000 and above: €32 |
 | Volume, graduated like tax brackets | units 1 to 5 full price · 6 to 15: −10 % · 16 to 30: −20 % · 31 to 50: −30 % |
-| Billing | quarterly, or yearly at ten months (two months free); every screen shows the monthly price |
+| Billing | monthly, or yearly at ten months (two months free), on the web since 3 December 2026 (owner's instruction; the iPhone app offers the same two); quarterly, the launch rhythm, is no longer offered and stays valid where it runs; every screen shows the monthly price |
 | Loyalty, at each renewal | second year −5 % · from the third year −10 % |
 | Beyond 50 units, or an agency's own terms | a price built with the team |
 | Add-ons | QES signatures (per envelope), e-registered mail (per letter), SDD collection (bps), premium EDL (per report) |

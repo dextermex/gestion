@@ -119,7 +119,8 @@ describe("finding and creating the workspace's customer", () => {
     const { stripe, calls } = standIn((c) => c.path === "/v1/customers/search" ? { body: search([customer()]) } : c.path === "/v1/subscriptions" ? { body: list([]) } : undefined);
     await ensureSnapshot(stripe, { orgId: ORG, orgName: "Cabinet Test", email: "owner@example.lu", userId: "u1", locale: "fr" });
     expect(calls.some((c) => c.method === "POST")).toBe(false);
-    expect(customerFacts(customer({ metadata: { ...customer().metadata, [META.locale]: "lu", [META.rhythm]: "weekly" } }) as unknown as Stripe.Customer)).toMatchObject({ locale: "lu", rhythm: "quarter" });
+    expect(customerFacts(customer({ metadata: { ...customer().metadata, [META.locale]: "lu", [META.rhythm]: "weekly" } }) as unknown as Stripe.Customer)).toMatchObject({ locale: "lu", rhythm: "year" });
+    expect(customerFacts(customer({ metadata: { ...customer().metadata, [META.rhythm]: "month" } }) as unknown as Stripe.Customer).rhythm).toBe("month");
   });
 });
 
@@ -189,6 +190,9 @@ describe("reading the subscription", () => {
     });
     expect(view({}, { [META.reminders]: "d7" }).reminders).toEqual(["d7"]);
     expect(view({}, {}, { price: price({ unit_amount: 100_000, recurring: { interval: "year", interval_count: 1 } }) })).toMatchObject({ rhythm: "year", charged: 100_000 });
+    // A price charged every month is the monthly rhythm; any other count of months is nobody's, and the mark stands in.
+    expect(view({}, {}, { price: price({ unit_amount: 4_200, recurring: { interval: "month", interval_count: 1 } }) })).toMatchObject({ rhythm: "month", charged: 4_200 });
+    expect(view({}, { [META.rhythm]: "year" }, { price: price({ unit_amount: 4_200, recurring: { interval: "month", interval_count: 2 } }) }).rhythm).toBe("year");
     expect(view({ trial_end: null })).toMatchObject({ paidFrom: NOW - DAY });
   });
 
@@ -327,6 +331,21 @@ describe("Checkout", () => {
     expect(f.get(`metadata[${META.rhythm}]`)).toBe("year");
     expect(f.get("subscription_data[trial_period_days]")).toBe("30");
     expect(f.get("cancel_url")).toBe("https://app.morada.lu/inscription?etape=offre&retour=annule");
+  });
+
+  it("charges every month when the person chose the month: the grid's monthly figure, a monthly price, nothing else changed", async () => {
+    const { stripe, calls } = standIn(priced);
+    const offer = { units: 5, band: 1, billing: "month" as const };
+    await createCheckout(stripe, input({ quote: offerQuote(offer), offer, source: "signup" }));
+    const f = form(calls);
+    // Five lots in the second band (14 € a lot): 70 € every month.
+    expect(f.get("line_items[0][price_data][unit_amount]")).toBe("7000");
+    expect(f.get("line_items[0][price_data][recurring][interval]")).toBe("month");
+    expect(f.get("line_items[0][price_data][recurring][interval_count]")).toBe("1");
+    expect(f.get(`metadata[${META.rhythm}]`)).toBe("month");
+    expect(f.get(`subscription_data[metadata][${META.rhythm}]`)).toBe("month");
+    expect(f.get(`metadata[${META.units}]`)).toBe("5");
+    expect(f.get("subscription_data[trial_period_days]")).toBe("30");
   });
 
   it("applies the one-time offer through a coupon installed once, a quarter off for twelve months, without promotion codes", async () => {

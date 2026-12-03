@@ -159,8 +159,9 @@ so an account started on one continues on the other.
 ### A.7 What the web changed on 3 December 2026, and what the app has to match
 
 Found while checking two real sign-ups against the account system's records.
-The web is fixed; the two marked **app** are still open in
-`dextermex/morada-mobile-app`.
+The web is fixed. Each point marked **App** says where
+`dextermex/morada-mobile-app` stands: the first two are still open there, the
+last one is built and waits to be pushed.
 
 - **One confirmation mail, whose link works.** Setting a password makes the
   account system withdraw every confirmation it had pending, the address's
@@ -225,6 +226,34 @@ The web is fixed; the two marked **app** are still open in
   writes against the real policies: each surface reads what the other
   saved, and another account can neither read nor change the row, whatever
   id it names.
+- **The offer quotes the person's own lots, by the month or by the year.**
+  Two real trials had started at one lot in the lowest rent band, by the
+  year, one of them for a workspace letting nine properties: an account that
+  reached the offer without the answers (an older account, the locked
+  screen) was quoted the least a subscription bills, and the rhythm could
+  only be changed inside "Comprendre mon tarif". On the offer screen itself
+  there is now a switch (Mensuel, or Annuel with "2 mois offerts"), the lots
+  to the unit (one fewer, one more, or typed, 1 to 50) and the average rent
+  of the lots. The price is worked out in this order: the lots the workspace
+  already lets, each at its own rent (`GET /api/abonnement/etat` sends
+  them, `rents`), then the rent band for each lot counted beyond those: the
+  band chosen on the screen, else the band most of the let lots fall in,
+  else the one answered. Never fewer lots than are let; and without a rent
+  for a lot that needs one, no price is shown and the button waits (never
+  the lowest band in its place). `POST /api/abonnement/checkout` reads the
+  rents again, prices the offer the same way and carries `expected`, the
+  charge the screen showed: priced otherwise, nothing opens and the screen
+  shows the new figure first (409 `price_changed`). Stripe is charged by the
+  month, the quarter or the year as chosen (an inline price; quarterly is no
+  longer offered on the web and stays valid where it runs). The locked
+  screen's "resume" leads to the same offer instead of opening a payment
+  page priced on one lot. After Checkout the subscription still follows the
+  lots really let, each at its own rent (ARCHITECTURE.md, "Subscriptions");
+  the panel says so.
+  **App:** it already offers Mensuel and Annuel, with the lots and the rent
+  band in its own "Comprendre mon tarif" panel (screen 29). Whether it prices
+  the lots a workspace already lets at their own rents was not checked from
+  here: to look at when an existing workspace subscribes from the phone.
 
 ---
 

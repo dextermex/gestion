@@ -115,8 +115,12 @@ export function customerFacts(customer: Stripe.Customer): CustomerFacts {
   };
 }
 
-const rhythmOfPrice = (price: Stripe.Price): Rhythm | null =>
-  price.recurring?.interval === "year" ? "year" : price.recurring?.interval === "month" && price.recurring.interval_count === 3 ? "quarter" : null;
+const rhythmOfPrice = (price: Stripe.Price): Rhythm | null => {
+  const { interval, interval_count: count } = price.recurring ?? {};
+  if (interval === "year") return "year";
+  if (interval !== "month") return null;
+  return count === 3 ? "quarter" : count === 1 ? "month" : null;
+};
 
 export function subscriptionView(sub: Stripe.Subscription): SubscriptionView {
   const items = sub.items.data;
@@ -309,13 +313,13 @@ async function ensureProduct(stripe: Stripe): Promise<void> {
   productConfirmed.add(stripe);
 }
 
-/** One charge as Stripe takes it: the amount, every three months or once a year, VAT included. */
+/** One charge as Stripe takes it: the amount, every month, every three months or once a year, VAT included. */
 export function priceData(amount: Cents, rhythm: Rhythm) {
   return {
     currency: "eur",
     product: PRODUCT.id,
     unit_amount: amount,
-    recurring: rhythm === "year" ? { interval: "year" as const } : { interval: "month" as const, interval_count: 3 },
+    recurring: rhythm === "year" ? { interval: "year" as const } : { interval: "month" as const, interval_count: rhythm === "quarter" ? 3 : 1 },
     tax_behavior: PRICES_INCLUDE_VAT ? ("inclusive" as const) : ("exclusive" as const),
   };
 }
@@ -326,7 +330,7 @@ const pricingMeta = (q: Quote) => ({ [META.pricing]: PORTFOLIO_PRICING, [META.rh
 /** The year of subscription the next charge falls in: the trial's end, else the current period's. */
 const nextChargeYear = (sub: SubscriptionView, now: number) => subscriptionYear(sub.paidFrom, sub.periodEnd ?? now);
 
-/** The one-time offer: a quarter off the first year (one yearly charge, or four quarterly ones). */
+/** The one-time offer: a quarter off the first year (one yearly charge; twelve monthly or four quarterly ones should the rhythm change within it). */
 export const WINBACK_COUPON = { id: `morada_winback_${WINBACK_PCT}`, percent_off: WINBACK_PCT, duration: "repeating" as const, duration_in_months: 12 };
 
 const couponConfirmed = new WeakSet<object>();

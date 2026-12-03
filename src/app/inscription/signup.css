@@ -396,3 +396,28 @@ button.signup-recovery:disabled { cursor: default; opacity: 0.6; }
 .signup-actions-stack .signup-primary { align-self: stretch; margin-bottom: 8px; }
 .signup-step[data-step="existing"] .signup-email-note { margin: -8px 0 4px; }
 .signup-step[data-step="existing"] .signup-error, .signup-step[data-step="existing"] .signup-status { margin: 14px 0 22px; }
+/* The offer's own choices, above its price: by the month or by the year, the lots to the unit, the rent of the lots not let yet (Onboarding.tsx, OfferControls). */
+.signup-offer-controls { display: grid; gap: 10px; margin: 0 0 16px; }
+.signup-step[data-step="offer"] .signup-trial-rows { margin-bottom: 8px; }
+.signup-switch-option > span { display: grid; justify-items: center; gap: 1px; }
+.signup-switch-option small { font-size: 11px; font-weight: 600; line-height: 1.2; color: var(--color-brand-700); }
+/* The lots: the figure in the field, one fewer and one more beside it, each a full touch target. */
+.signup-lots input { padding-right: 116px; font-variant-numeric: tabular-nums; }
+.signup-lots-steps { position: absolute; top: 50%; right: 10px; display: flex; gap: 8px; transform: translateY(-50%); }
+.signup-lots-steps button { display: grid; place-items: center; width: 44px; height: 44px; border-radius: 50%; background: #fff; color: var(--color-ink); box-shadow: 0 1px 2px rgb(16 40 46 / .14); touch-action: manipulation; user-select: none; -webkit-user-select: none; transition: transform .1s cubic-bezier(.22,1,.36,1), background .15s, opacity .15s; }
+.signup-lots-steps button svg { width: 20px; height: 20px; }
+.signup-lots-steps button:active:not(:disabled) { transform: scale(.94); background: var(--color-brand-50); }
+.signup-lots-steps button:disabled { opacity: .38; box-shadow: none; cursor: default; }
+.signup-lots-steps button:focus-visible { outline: 3px solid var(--color-brand-600); outline-offset: 2px; }
+@media (hover: hover) and (pointer: fine) { .signup-lots-steps button:hover:not(:disabled) { background: var(--color-brand-50); } }
+.signup-offer-note { margin: 0 4px; font-size: 12px; line-height: 1.5; color: var(--signup-muted); }
+.signup-offer-need { text-align: center; font-size: 14px; line-height: 1.55; color: var(--color-ink); }
+.signup-price-panel .signup-offer-controls { margin: 0; }
+.signup-price-panel h2:focus { outline: none; }
+/* The price and its button. On a phone they stay at the foot of the screen while the lots and the rent are set above them, so the figure moves under the finger that changes it. */
+.signup-offer-bar .signup-error { margin-top: 10px; }
+.signup-step[data-step="offer"] .signup-offer-bar .signup-primary { margin-top: 12px; }
+@media (max-width: 640px) and (min-height: 560px) {
+  .signup-offer-bar { position: sticky; bottom: 0; z-index: 2; padding: 26px 0 max(10px, env(safe-area-inset-bottom)); background: linear-gradient(to top, var(--signup-surface) calc(100% - 26px), rgb(255 255 255 / 0)); }
+}
+@media (prefers-reduced-motion: reduce) { .signup-lots-steps button { transition: none; } }

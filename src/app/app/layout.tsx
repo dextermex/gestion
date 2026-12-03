@@ -24,7 +24,6 @@ import { shellBillingOf, visitSnapshot, canManageBilling } from "@/lib/billing/v
 import { accessFor } from "@/lib/billing/access";
 import Locked from "@/components/gestion/Locked";
 import { signupUnfinished } from "@/lib/signup/model";
-import { offerSchema } from "@/lib/signup/offer";
 import { quickLeaseOptions } from "@/lib/gestion/quick-lease";
 import { paymentLeases } from "@/lib/gestion/ledger";
 import { latestMoment, unreadSignature } from "@/lib/gestion/threads";
@@ -128,7 +127,6 @@ export default async function AppLayout({ children }: { children: React.ReactNod
   const workspace = identity.active;
   const gate = datasetId === "real" && session ? await accessFor(workspace, session) : null;
   if (gate?.access === "locked") {
-    const offer = offerSchema.safeParse((session?.metadata?.morada_mobile as { offer?: unknown } | undefined)?.offer);
     return (
       <>
         {session && <SessionKeeper />}
@@ -136,7 +134,6 @@ export default async function AppLayout({ children }: { children: React.ReactNod
           reason={gate.reason ?? "no_trial"}
           email={identity.contact}
           canManage={canManageBilling(workspace.role)}
-          offer={offer.success ? offer.data : null}
           trialDays={TRIAL_DAYS}
           copy={d.billing.lock}
           errGeneric={d.billing.errGeneric}

@@ -10,6 +10,8 @@ const DRAG_THRESHOLD = 8;
 export interface SwitchOption<T extends string> {
   value: T;
   label: string;
+  /** A few words under the label, for what the choice brings ("2 mois offerts"). */
+  note?: string;
 }
 
 /**
@@ -92,7 +94,7 @@ export default function SegmentedSwitch<T extends string>({ name, label, options
       {options.map((option) => (
         <label key={option.value} className="signup-switch-option" data-selected={option.value === value}>
           <input type="radio" name={name} value={option.value} checked={option.value === value} onChange={() => onChange(option.value)} disabled={disabled} />
-          <span>{option.label}</span>
+          <span>{option.label}{option.note && <small>{option.note}</small>}</span>
         </label>
       ))}
     </div>

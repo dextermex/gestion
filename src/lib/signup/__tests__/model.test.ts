@@ -141,7 +141,9 @@ describe("the questions' answers the profile route accepts", () => {
   it("takes an offer's outcome in the app's words, with a price on the grid", () => {
     expect(profileInput.safeParse({ action: "offer", outcome: "declined", offer: { units: 3, band: 1, billing: "year" } }).success).toBe(true);
     expect(profileInput.safeParse({ action: "offer", outcome: "maybe", offer: { units: 3, band: 1, billing: "year" } }).success).toBe(false);
-    expect(profileInput.safeParse({ action: "offer", outcome: "paywall", offer: { units: 3, band: 1, billing: "month" } }).success).toBe(false);
+    // By the month as well as by the year, as the iPhone app records it; no other period.
+    expect(profileInput.safeParse({ action: "offer", outcome: "paywall", offer: { units: 3, band: 1, billing: "month" } }).success).toBe(true);
+    expect(profileInput.safeParse({ action: "offer", outcome: "paywall", offer: { units: 3, band: 1, billing: "week" } }).success).toBe(false);
     // The plan choice of the former funnel is gone: the offer screen replaces it.
     expect(profileInput.safeParse({ action: "plan", rhythm: "year" }).success).toBe(false);
   });
