@@ -110,7 +110,7 @@ export default async function BienDetailPage({
             rounded="rounded-2xl"
           />
         </div>
-        <div className="min-w-0 max-sm:flex max-sm:flex-col">
+        <div className="@container min-w-0 max-sm:flex max-sm:flex-col">
           <div className="flex flex-wrap items-start justify-between gap-3 max-sm:contents">
             <div className="flex min-w-0 flex-wrap items-center gap-3 max-sm:order-1">
               <h1 className="font-display text-2xl font-bold tracking-tight text-ink sm:text-3xl">{p.name}</h1>
@@ -135,7 +135,7 @@ export default async function BienDetailPage({
             </div>
           )}
 
-          <div className="mt-4 grid grid-cols-2 gap-3 max-sm:order-5 xl:grid-cols-4">
+          <div className="mt-4 grid grid-cols-2 gap-3 max-sm:order-5 @3xl:grid-cols-4">
             <HeroStat
               icon="user"
               label={d.bien.tenant}

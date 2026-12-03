@@ -148,8 +148,10 @@ body {
 
 .font-display {
   font-family: var(--font-display);
-  /* Avoid single-word orphans on multi-line display headings */
-  text-wrap: balance;
+  /* Avoid single-word orphans on multi-line display headings. The style only:
+     the shorthand (text-wrap) would also reset the wrap mode, and a title meant
+     to stay on one line (`truncate`, `whitespace-nowrap`) would wrap instead. */
+  text-wrap-style: balance;
 }
 
 /* Consistent, on-brand keyboard focus for anything focusable that doesn't

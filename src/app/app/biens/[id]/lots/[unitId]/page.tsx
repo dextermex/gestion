@@ -108,7 +108,7 @@ export default async function LotPage({
             rounded="rounded-2xl"
           />
         </div>
-        <div className="min-w-0 max-sm:flex max-sm:flex-col">
+        <div className="@container min-w-0 max-sm:flex max-sm:flex-col">
           <div className="flex flex-wrap items-center gap-2 max-sm:order-1">
             <Badge className="bg-brand-100 text-brand-800">{d.bien.badgeLot}</Badge>
             <Badge>{kindLabel}</Badge>
@@ -135,7 +135,7 @@ export default async function LotPage({
           )}
 
           {lettable && (
-            <div className="mt-4 grid grid-cols-2 gap-3 max-sm:order-6 xl:grid-cols-4">
+            <div className="mt-4 grid grid-cols-2 gap-3 max-sm:order-6 @3xl:grid-cols-4">
               <HeroStat
                 icon="user"
                 label={d.bien.tenant}

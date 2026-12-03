@@ -129,7 +129,7 @@ export default function BuildingSheet({
           <PropertyPhoto url={p.photoUrl} kind="building" alt={fmt(d.biens.photoAlt, { property: p.name })} rounded="rounded-2xl" />
           {p.photoUrl && <PhotoViewer url={p.photoUrl} title={p.name} label={d.bien.viewPhotos} closeLabel={d.common.close} />}
         </div>
-        <div className="min-w-0 max-sm:flex max-sm:flex-col">
+        <div className="@container min-w-0 max-sm:flex max-sm:flex-col">
           <Badge className="bg-brand-100 text-brand-800 max-sm:self-start">
             <Icon name="properties" size={12} />
             {d.bien.badgeBuilding}
@@ -146,7 +146,7 @@ export default function BuildingSheet({
           </p>
           {summary && <p className="mt-2 text-sm leading-relaxed text-ink-soft max-sm:order-4">{summary}</p>}
 
-          <div className="mt-4 grid grid-cols-2 gap-3 max-sm:order-6 xl:grid-cols-4">
+          <div className="mt-4 grid grid-cols-2 gap-3 max-sm:order-6 @3xl:grid-cols-4">
             <KpiTile
               icon={<Icon name="properties" size={18} />}
               value={plural(locale, stats.lots, d.biens.lotOne, d.biens.lotMany)}
