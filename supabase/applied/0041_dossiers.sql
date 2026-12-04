@@ -1,7 +1,8 @@
 -- ===========================================================================
 -- 0041 · Les dossiers du registre des documents.
 --
--- Prérequis : 0005 (gestion.documents), 0002 (gestion.can).
+-- Prérequis : 0005 (gestion.documents), 0002 (gestion.can), 0030
+-- (gestion.install_org_guards).
 --
 -- Le registre range déjà chaque pièce par sa classe (bail, facture, acte) :
 -- ce classement porte la durée de conservation et ne change pas. Cette
@@ -11,7 +12,8 @@
 -- un seul dossier à la fois, ou dans aucun.
 --
 -- Tout est additif : une table, une colonne facultative sur
--- gestion.documents, deux fonctions de garde. Aucune ligne existante n'est
+-- gestion.documents, deux fonctions de garde, et le garde d'espace de 0030
+-- reposé sur les deux nouvelles liaisons. Aucune ligne existante n'est
 -- lue ni modifiée, aucune policy existante ne change. Le scellé d'une pièce
 -- ne couvre pas son dossier : ranger une pièce scellée ne réécrit rien de ce
 -- que le scellé protège (0030, guard_sealed).
@@ -21,6 +23,7 @@
 -- sans dossier.
 --
 -- Pour revenir en arrière :
+--   drop trigger guard_org_folder_id on gestion.documents;
 --   drop trigger guard_document_folder_of on gestion.documents;
 --   drop trigger guard_document_folder on gestion.document_folders;
 --   drop function gestion.guard_document_folder_of();
@@ -116,3 +119,8 @@ $$;
 revoke all on function gestion.guard_document_folder_of() from public, anon, authenticated;
 create trigger guard_document_folder_of before insert or update of folder_id, org_id on gestion.documents
   for each row execute function gestion.guard_document_folder_of();
+
+-- Le garde d'espace de 0030 se pose par clé étrangère : il est reposé ici
+-- pour les deux liaisons que cette migration crée (un dossier et son parent,
+-- une pièce et son dossier).
+select gestion.install_org_guards();
