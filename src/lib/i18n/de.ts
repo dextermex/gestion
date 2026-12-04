@@ -521,7 +521,7 @@ export const de: Dict = {
     docReceipt: "Quittung",
     docLetter: "Schreiben",
     title: "Mieten & Zahlungen",
-    subtitle: "Die Mieten des Monats: jede Fälligkeit mit Status und Saldo, abgeleitet aus dem Allokationsregister.",
+    subtitle: "Die Mieten des Monats: was bezahlt ist, was noch aussteht und was im Verzug ist.",
     expected: "Erwartet",
     collected: "Eingezogen",
     colUnit: "Einheit · Mieter",
@@ -636,7 +636,7 @@ export const de: Dict = {
 
   banque: {
     title: "Bank",
-    subtitle: "Automatischer Mietabgleich, nur lesend auf den Geldern. Das Büro erkennt Zahlungen, es zieht sie nicht ein (keine CSSF-Lizenz nötig).",
+    subtitle: "Ihre Konten, nur lesend. Morada erkennt eingegangene Mieten und schlägt die Zuordnung vor, ohne je Geld zu bewegen.",
     kpiAuto: "Erkennungsquote",
     kpiAutoSub: "Ziel ≥ 90 % im Regelbetrieb",
     kpiReview: "Zu prüfen",
@@ -762,7 +762,7 @@ export const de: Dict = {
     docCertificate: "Wohnungsbescheinigung",
     edlReport: "Bericht",
     title: "Mietverhältnisse",
-    subtitle: "Jeder Mietvertrag wendet die Regeln seines Regimes an: Wohnen oder Gewerbe, Kautionsobergrenze, Kündigungskalender, Mehrwertsteuer.",
+    subtitle: "Ihre Wohn- und Gewerbemietverträge, jeweils mit Miete, Kaution und Terminen.",
     tabsAria: "Abschnitte des Mietverhältnisses",
     tabLoyer: "Miete & Zahlungen",
     tabContrat: "Vertrag & Dokumente",
@@ -1512,7 +1512,7 @@ export const de: Dict = {
 
   workflows: {
     title: "Ein- und Auszüge",
-    subtitle: "Die vier Abläufe des Mietzyklus. Jede Sperre entspricht einer gesetzlichen Regel, keinem Versehen.",
+    subtitle: "Laufende Ein- und Auszüge, Schritt für Schritt. Ein gesperrter Schritt sagt, was fehlt.",
     moveInTitle: "Vermietung: von der Anzeige bis zum Einzug",
     moveInLegal: "Die Schlüsselübergabe bleibt gesperrt, bis das gemeinsame EDL unterschrieben ist: ohne Einzugs-EDL kann die Kaution keine Schäden mehr decken. Die Anzeigenveröffentlichung erfordert die CPE-Klasse.",
     moveOutTitle: "Auszug: von der Kündigung bis zum Abschluss",
@@ -1533,7 +1533,7 @@ export const de: Dict = {
 
   compteurs: {
     title: "Zähler",
-    subtitle: "Keine Zähler-API in Luxemburg: Jede Ablesung läuft über ein Foto mit Zeitstempel, OCR und die Bestätigung von Mieter und Verwalter.",
+    subtitle: "Zählerablesungen: ein datiertes Foto, der abgelesene Wert, dann die Bestätigung des Mieters und Ihre.",
     kpiTracked: "Erfasste Zähler",
     kpiPendingAck: "Bestätigung ausstehend",
     kpiNoReading: "Ohne Ablesung",
@@ -1614,7 +1614,7 @@ export const de: Dict = {
     decompteMetaPlain: "Mieter: {tenant}",
     noneYet: "Noch kein Décompte.",
     title: "Nebenkosten",
-    subtitle: "Nur tatsächlich angefallene, durch Rechnung belegte Ausgaben zum Nutzen des Mieters sind umlegbar. Die gesetzlichen Sperren sind nicht übersteuerbar.",
+    subtitle: "Die Nebenkostenabrechnungen, Vertrag für Vertrag: was mit Rechnung auf den Mieter umgelegt wird und was beim Vermieter bleibt.",
     decompteTitle: "Abrechnung {year} · {unit}",
     decompteMeta: "In der Versammlung genehmigte WEG-Abrechnung (Rechtfertigungsvermutung) · Einheit {t}/{tt} Tausendstel · Mieter: {tenant}",
     colItem: "Posten",
@@ -1627,8 +1627,8 @@ export const de: Dict = {
     actual: "Tatsächlich umlegbar",
     balanceDue: "Nachzahlung des Mieters",
     balanceRefund: "An den Mieter zu erstatten",
-    decompteLegal: "Nebenkostenstreit: Friedensgericht, nicht die Mietkommission. Nach der Abrechnung schlägt der Motor eine Anpassung der Vorauszahlungen vor.",
-    blocksTitle: "Nicht verhandelbare Sperren (Wohnen)",
+    decompteLegal: "Nebenkostenstreit: Friedensgericht, nicht die Mietkommission. Nach der Abrechnung schlägt Morada eine Anpassung der Vorauszahlungen vor.",
+    blocksTitle: "Nie umlegbar (Wohnen)",
     blockNever: "Nie",
     blockManagement: "Verwaltungsgebühren",
     blockInsurance: "Gebäudeversicherung",
@@ -1637,7 +1637,7 @@ export const de: Dict = {
     blockMeter: "Zählermiete / Ablesung",
     blockMajor: "Großreparaturen",
     blockVetuste: "Erneuerung wegen Abnutzung",
-    blocksLegal: "Diese Posten sind an Wohnmieter nicht weiterberechenbar: Die Weiterberechnung ist eine Motor-Entscheidung mit Rechtsgrundlage.",
+    blocksLegal: "Diese Posten werden nicht auf Wohnmieter umgelegt: Morada lässt sie aus der Abrechnung und nennt den anwendbaren Text.",
     regimesTitle: "Laufende Regime · {month}",
     regimeAdvances: "Vorauszahlungen",
     regimeForfait: "Pauschale",
@@ -1645,7 +1645,7 @@ export const de: Dict = {
 
   contacts: {
     title: "Kontakte",
-    subtitle: "Eine Person, mehrere Rollen: Die Eigentümerin von Einheit 3 kann Mieterin von Einheit 7 sein. Rollen sind datierte Verknüpfungen auf einer einzigen Karte.",
+    subtitle: "Mieter, Eigentümer, Handwerker: eine Karte pro Person, auch wenn sie mehrere Rollen hat.",
     facetAll: "Alle",
     facetOwners: "Eigentümer",
     facetTenants: "Mieter",
@@ -2218,10 +2218,13 @@ export const de: Dict = {
 
   conformite: {
     title: "Gesetzliche Fristen",
-    subtitle: "Der Kalender wird aus den Daten erzeugt, und jede Frist nennt ihre Rechtsgrundlage.",
+    subtitle: "Die Termine, die Sie für Ihre Immobilien nicht verpassen dürfen, jeweils mit dem Text, der sie festlegt.",
     calendarTitle: "Fristenkalender",
-    calendarEmpty: "Noch keine Frist generiert: sie erscheinen, sobald Ihre Immobilien einen CPE, einen Syndic oder eine Kündigung tragen.",
-    vacancyTitle: "Leerstandsuhr (INOL)",
+    calendarEmpty: "Noch keine Frist: sie erscheinen, sobald Ihre Immobilien einen CPE, einen Syndic oder eine Kündigung tragen.",
+    groupAct: "Zu erledigen",
+    groupUpcoming: "Anstehend",
+    groupDone: "Erledigt",
+    vacancyTitle: "Leerstehende Wohnungen",
     vacancyRow: "{unit} : leerstehend seit {date} ({months} Monate)",
     vacancyBadge: "6-Monats-Schwelle überschritten",
     vacancyBody: "Falls die INOL-Reform kommt: {y1} € im ersten Jahr, dann 900 € mehr pro Jahr bis 7.500 €. Verabschiedung bislang nicht bestätigt. Das Verteidigungsdossier (veröffentlichte Anzeigen, Arbeiten, erhaltene Angebote) wird bereits aufgebaut.",
@@ -2266,13 +2269,13 @@ export const de: Dict = {
     lagReminded: "Erinnerung in der Unterhaltung des Mietvertrags gesendet.",
     lagMessage: "Guten Tag, Ihre Überweisung für {month} ist mit {paid} eingegangen, dem alten Betrag. Die Miete beträgt seit dem {date} {rent}: könnten Sie Ihren Dauerauftrag anpassen und die Differenz von {shortfall} überweisen? Vielen Dank.",
     title: "Indexierung & Anpassungen",
-    subtitle: "Wohnen: der gesetzliche Kalender (24 Monate, +10 % je Stufe, 5-%-Deckel des neubewerteten investierten Kapitals). Gewerbe: die vertragliche STATEC-IPC-Klausel. Nie umgekehrt.",
-    residentialTitle: "Wohn-Anpassungen, engine-berechnet",
+    subtitle: "Was aus jeder Miete werden kann, und ab wann: die gesetzliche Regel für Wohnraum, die Vertragsklausel für Gewerbe.",
+    residentialTitle: "Wohnungsmieten",
     colLease: "Vertrag",
     colCurrent: "Aktuelle Miete",
     colCeiling: "5-%-Deckel",
     colProposal: "Vorschlag",
-    colDecision: "Engine-Entscheidung",
+    colDecision: "Was möglich ist",
     colActions: "Aktionen",
     lastAdjusted: "zuletzt angepasst {date}",
     neverAdjusted: "nie angepasst",
@@ -2340,7 +2343,7 @@ export const de: Dict = {
     actRefused: "Die Aktion ist in diesem Stadium nicht erlaubt.",
     actAlready: "Bereits erledigt.",
     title: "Mietkautionen",
-    subtitle: "Fünf gesetzliche Formen, gesetzliche Fristen und eine versionierte Abrechnungs-Engine, in der jeder Abzug auf seine Berichtszeile, sein Foto und seine Rechnung zeigt.",
+    subtitle: "Die Kautionen, die Sie halten, und die laufenden Rückgaben, mit jedem Abzug und seinem Beleg.",
     settlementTitle: "Laufende Rückgabe · {label}",
     keysReturned: "Schlüssel zurückgegeben am {date}",
     deposit: "Kaution",
@@ -2517,7 +2520,7 @@ export const de: Dict = {
 
   edl: {
     title: "États des lieux",
-    subtitle: "Jedes Übergabeprotokoll, vom Einzug bis zum Auszug, per Hash versiegelt. Jede Zeile öffnet ihr Mietverhältnis.",
+    subtitle: "Die Übergabeprotokolle bei Ein- und Auszug. Jede Zeile öffnet ihr Mietverhältnis.",
     colUnit: "Mietverhältnis",
     colKind: "Typ",
     colDate: "Datum",
@@ -2527,7 +2530,7 @@ export const de: Dict = {
 
   assurances: {
     title: "Versicherungen",
-    subtitle: "Das Policenregister: Gebäude, PNO, Mietgarantien, Haftpflicht. Der Ablauf trägt dieselbe Vigilanz wie der Fristenkalender.",
+    subtitle: "Ihre Versicherungspolicen, Immobilie für Immobilie, mit Prämie und Ablauf.",
     add: "Police hinzufügen",
     colPolicy: "Police",
     colScope: "Umfang",
@@ -2570,7 +2573,7 @@ export const de: Dict = {
 
   aml: {
     title: "AML / KYC",
-    subtitle: "Onboarding mit zwei Geschwindigkeiten: leichter Weg für die Masse der Mieter, volle Sorgfaltsprüfung automatisch ab den Schwellen. Das echte Risiko liegt bei den Eigentümern, nicht den Mietern.",
+    subtitle: "Was das Geldwäschegesetz zu prüfen verlangt, je nach Person und Betrag, und wie weit jede Akte ist.",
     triggersTitle: "Auslöser, live berechnet",
     caseTenant: "Gewöhnliche Vermietung : 1.850 €/Monat, natürliche Person",
     caseTenantBody: "Kein Auslöser: unter der 10.000-€/Monat-Schwelle, kein Bargeld, natürliche Person.",
@@ -2598,7 +2601,7 @@ export const de: Dict = {
 
   contrats: {
     title: "Vorlagen & Verträge",
-    subtitle: "Die Verträge des Büros, die validierten Vorlagen, aus denen sie entstehen, und der Signaturweg bis zum im Register versiegelten Vertrag.",
+    subtitle: "Ihre Verträge, die Vorlagen, aus denen sie entstehen, und der Stand der Unterschriften.",
     heroTitle: "Laufende Verträge",
     draftsOne: "{n} Dossier in Bearbeitung",
     draftsMany: "{n} Dossiers in Bearbeitung",

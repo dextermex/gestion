@@ -1,7 +1,8 @@
 import Link from "next/link";
 import { Card, EmptyState, PageHeader } from "@/components/pro/ui";
 import PropertyFilter, { lotsOf, withProperty } from "@/components/gestion/PropertyFilter";
-import { MetaBadge } from "@/components/gestion/bits";
+import { IconWell, MetaBadge } from "@/components/gestion/bits";
+import type { IconName } from "@/components/pro/icons";
 import AssuranceCreate from "@/components/gestion/AssuranceCreate";
 import { getDatasetId, getDemo } from "@/lib/demo";
 import { deadlineStatusMeta, euros, formatDate } from "@/lib/types";
@@ -9,9 +10,19 @@ import { getI18n } from "@/lib/i18n";
 import { fmt } from "@/lib/i18n/config";
 import { deadlineStatus, licenceExpiryDeadline } from "@/domain/compliance/deadlines";
 
+/** The symbol of each kind of policy. */
+const KIND_ICON: Record<string, IconName> = {
+  building: "properties",
+  pno: "home",
+  liability: "shield-check",
+  rent_guarantee: "euro",
+  pi: "id",
+  other: "documents",
+};
+
 /**
  * Assurances: the workspace's insurance register. Expiry vigilance comes
- * from the same deadline engine as the compliance calendar — a policy about
+ * from the same deadline engine as the compliance calendar: a policy about
  * to lapse wears the same badge language as an expiring autorisation.
  */
 export default async function AssurancesPage({ searchParams }: { searchParams: Promise<{ bien?: string }> }) {
@@ -84,12 +95,17 @@ export default async function AssurancesPage({ searchParams }: { searchParams: P
                   return (
                     <tr key={ins.id} className="border-b border-sand-50 last:border-0 hover:bg-sand-50/50">
                       <td className="px-4 py-3">
-                        <p className="font-semibold text-ink">{d.status.insuranceKind[ins.kind]}</p>
-                        <p className="text-xs text-ink-soft">
-                          {ins.provider}
-                          {ins.policyNumber ? ` · ${ins.policyNumber}` : ""}
-                        </p>
-                        <p className="text-xs text-ink-soft sm:hidden">{scopeCell(ins.propertyId, ins.leaseId)}</p>
+                        <div className="flex items-center gap-3.5">
+                          <IconWell name={KIND_ICON[ins.kind] ?? "documents"} tone={expiry === "overdue" ? "red" : expiry === "due_soon" ? "amber" : "brand"} className="max-sm:hidden" />
+                          <div className="min-w-0">
+                            <p className="font-semibold text-ink">{d.status.insuranceKind[ins.kind]}</p>
+                            <p className="text-xs text-ink-soft">
+                              {ins.provider}
+                              {ins.policyNumber ? ` · ${ins.policyNumber}` : ""}
+                            </p>
+                            <p className="text-xs text-ink-soft sm:hidden">{scopeCell(ins.propertyId, ins.leaseId)}</p>
+                          </div>
+                        </div>
                       </td>
                       <td className="px-3 py-3 text-xs text-ink-soft max-sm:hidden">{scopeCell(ins.propertyId, ins.leaseId)}</td>
                       <td className="px-3 py-3 text-right tabular-nums text-ink" data-wrap>
