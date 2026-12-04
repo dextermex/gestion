@@ -2,7 +2,7 @@ import { getI18n } from "@/lib/i18n";
 import { getDemo, isSampleData } from "@/lib/demo";
 import { getIdentity } from "@/lib/workspace";
 import { getSession } from "@/lib/supabase/server";
-import { PageHeader } from "@/components/pro/ui";
+import { SettingsHead } from "@/components/gestion/settings/kit";
 import BillingPanel from "@/components/gestion/BillingPanel";
 import { DEFAULT_RHYTHM, TRIAL_DAYS, billedRents } from "@/domain/billing/pricing";
 import { DAY, billingState } from "@/domain/billing/trial";
@@ -48,7 +48,7 @@ export default async function SubscriptionPage({ searchParams }: { searchParams:
   const badge = data.state ? billingPhaseMeta(d)[data.state.phase] : null;
   return (
     <>
-      <PageHeader title={d.billing.title} subtitle={d.billing.subtitle} />
+      <SettingsHead title={d.billing.title} subtitle={d.billing.subtitle} />
       <BillingPanel locale={locale} b={d.billing} data={data} rents={rents} sample={sample} now={now} badge={badge} confirmed={confirmationShown(params.confirme, data, sample)} estimate={estimate} />
     </>
   );

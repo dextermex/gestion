@@ -57,12 +57,36 @@ export type IconName =
   | "globe"
   | "devices"
   | "folder"
+  | "layers"
+  | "table"
+  | "grid"
   | "arrow-in"
   | "arrow-out";
 
 const PATHS: Record<IconName, React.ReactNode> = {
   "arrow-in": <path d="M17 7 7 17M7 17h8M7 17V9" />,
   "arrow-out": <path d="M7 17 17 7M17 7H9M17 7v8" />,
+  layers: (
+    <>
+      <path d="m12 4 8 4-8 4-8-4z" />
+      <path d="m4 12 8 4 8-4" />
+      <path d="m4 16 8 4 8-4" />
+    </>
+  ),
+  table: (
+    <>
+      <rect x="3.5" y="5" width="17" height="14" rx="2.5" />
+      <path d="M3.5 10h17M3.5 14.5h17M9.5 10v9" />
+    </>
+  ),
+  grid: (
+    <>
+      <rect x="4" y="4" width="6.5" height="6.5" rx="1.75" />
+      <rect x="13.5" y="4" width="6.5" height="6.5" rx="1.75" />
+      <rect x="4" y="13.5" width="6.5" height="6.5" rx="1.75" />
+      <rect x="13.5" y="13.5" width="6.5" height="6.5" rx="1.75" />
+    </>
+  ),
   folder: <path d="M3.5 7.5a2 2 0 0 1 2-2h3.6a2 2 0 0 1 1.5.7l.9 1.1a1 1 0 0 0 .8.4h6.2a2 2 0 0 1 2 2v7.8a2 2 0 0 1-2 2h-13a2 2 0 0 1-2-2z" />,
   copy: (
     <>

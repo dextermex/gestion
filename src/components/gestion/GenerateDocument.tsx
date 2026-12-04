@@ -133,7 +133,9 @@ export default function GenerateDocument({
 
   const explain = (status: number, payload: Record<string, unknown>): string => {
     const code = String(payload.error ?? "");
-    if (code === "template_not_validated" || code === "no_template" || code === "settings_incomplete") setFixIn("/app/reglages");
+    // Each refusal leads to the section that lifts it: the templates, or the lessor's identity.
+    if (code === "template_not_validated" || code === "no_template") setFixIn("/app/reglages/modeles");
+    if (code === "settings_incomplete") setFixIn("/app/reglages");
     if (code === "template_not_validated" || code === "no_template") return labels.errTemplate;
     if (code === "settings_incomplete") {
       const names: Record<string, string> = { legalName: labels.errFieldName, address: labels.errFieldAddress, payment: labels.errFieldPayment };

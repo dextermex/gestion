@@ -85,12 +85,12 @@ describe("GenerateDocument", () => {
     expect(button(fr.documents.send)).toBeDefined();
   });
 
-  it("leads to Réglages when the template is still to validate", async () => {
+  it("leads to the templates when one is still to validate", async () => {
     stubFetch([{ status: 409, body: { error: "template_not_validated" } }]);
     await mount(false);
     await act(async () => button(`Avis d'échéance · ${fr.documents.produce}`)!.click());
     expect(host.querySelector("[role=alert]")?.textContent).toBe(fr.documents.errTemplate);
     const link = Array.from(host.querySelectorAll("a")).find((a) => a.textContent === fr.documents.openSettings);
-    expect(link?.getAttribute("href")).toBe("/app/reglages");
+    expect(link?.getAttribute("href")).toBe("/app/reglages/modeles");
   });
 });

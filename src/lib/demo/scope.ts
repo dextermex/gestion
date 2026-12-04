@@ -33,6 +33,8 @@ export interface ReadScope {
   documents?: PageRequest;
   /** What the register's page is narrowed to; every piece when absent. */
   documentFilter?: DocumentFilter;
+  /** The folders of the register and how many pieces each holds (the documents screens only). */
+  documentFolders?: boolean;
   /** The journal's last entries (the settings screen only). */
   audit?: boolean;
 }
@@ -51,6 +53,10 @@ export interface DocumentFilter {
    * and the page narrows and pages it as it does the sample cabinet's.
    */
   propertyId?: string;
+  /** The pieces filed directly in one folder. */
+  folderId?: string;
+  /** Only the pieces hanging off these kinds of record ("lease", "property"...). */
+  relatedTypes?: readonly string[];
 }
 
 export const DEFAULT_MONTHS_BACK = 24;

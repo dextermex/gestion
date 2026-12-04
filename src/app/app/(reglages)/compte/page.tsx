@@ -1,5 +1,5 @@
-import { PageHeader } from "@/components/pro/ui";
-import { Panel } from "@/components/gestion/bits";
+import type { IconName } from "@/components/pro/icons";
+import { SettingsCard, SettingsHead, SettingsRow } from "@/components/gestion/settings/kit";
 import AccountDeletion from "@/components/gestion/AccountDeletion";
 import MarketingChoiceForm from "@/components/gestion/MarketingChoiceForm";
 import TenantProfileForm from "@/components/gestion/TenantProfileForm";
@@ -52,18 +52,19 @@ export default async function ComptePage() {
   const [dataBefore = "", dataAfter = ""] = a.dataBody.split("{email}");
   const t = d.tenant;
 
-  const rows: Array<[string, string]> = [
-    ...(user?.created_at ? [[a.created, formatDate(user.created_at.slice(0, 10), locale)] as [string, string]] : []),
-    [a.signIn, [account.email ? a.signInEmail : "", account.phone ? a.signInSms : ""].filter(Boolean).join(" · ") || d.common.none],
-    [a.language, LOCALE_LABELS[locale]],
-    ...(identity?.active?.name ? [[a.workspace, identity.active.name] as [string, string]] : []),
+  type Row = [IconName, string, string];
+  const rows: Row[] = [
+    ...(user?.created_at ? [["calendar", a.created, formatDate(user.created_at.slice(0, 10), locale)] as Row] : []),
+    ["key", a.signIn, [account.email ? a.signInEmail : "", account.phone ? a.signInSms : ""].filter(Boolean).join(" · ") || d.common.none],
+    ["globe", a.language, LOCALE_LABELS[locale]],
+    ...(identity?.active?.name ? [["home", a.workspace, identity.active.name] as Row] : []),
   ];
 
   return (
-    <div className="max-w-3xl space-y-5">
-      <PageHeader title={a.title} subtitle={a.subtitle} />
+    <div className="set-stack max-w-3xl">
+      <SettingsHead title={a.title} subtitle={a.subtitle} />
 
-      <Panel title={a.detailsTitle}>
+      <SettingsCard title={a.detailsTitle} flush>
         <TenantProfileForm
           account={account}
           canNotify={false}
@@ -106,35 +107,30 @@ export default async function ComptePage() {
             emailChanged: t.emailChanged,
           }}
         />
-      </Panel>
+      </SettingsCard>
 
-      <Panel title={a.aboutTitle}>
-        <dl className="divide-y divide-sand-200/70">
-          {rows.map(([label, value]) => (
-            <div key={label} className="grid grid-cols-1 gap-x-4 gap-y-0.5 py-2.5 sm:grid-cols-[11rem_minmax(0,1fr)]">
-              <dt className="text-sm text-ink-soft">{label}</dt>
-              <dd className="text-sm font-semibold text-ink [overflow-wrap:anywhere]">{value}</dd>
-            </div>
-          ))}
-        </dl>
-      </Panel>
+      <SettingsCard title={a.aboutTitle}>
+        {rows.map(([icon, label, value]) => (
+          <SettingsRow key={label} icon={icon} label={label} value={value} />
+        ))}
+      </SettingsCard>
 
-      <Panel title={a.marketingTitle}>
+      <SettingsCard title={a.marketingTitle} flush>
         <MarketingChoiceForm
           initial={marketing}
           labels={{ body: a.marketingBody, email: a.marketingEmail, sms: a.marketingSms, saved: a.marketingSaved, failed: a.marketingFailed, always: a.marketingAlways }}
         />
-      </Panel>
+      </SettingsCard>
 
-      <Panel title={a.dataTitle}>
+      <SettingsCard title={a.dataTitle} flush>
         <p className="text-sm leading-relaxed text-ink-soft">
           {dataBefore}
           <a href={`mailto:${TEAM_EMAIL}`} className="font-semibold text-brand-700 hover:underline">{TEAM_EMAIL}</a>
           {dataAfter}
         </p>
-      </Panel>
+      </SettingsCard>
 
-      <Panel title={a.deleteTitle}>
+      <SettingsCard title={a.deleteTitle} flush>
         <AccountDeletion
           requested={requested}
           labels={{
@@ -151,7 +147,7 @@ export default async function ComptePage() {
             writeToTeam: fmt(d.access.deletionWrite, { email: TEAM_EMAIL }),
           }}
         />
-      </Panel>
+      </SettingsCard>
     </div>
   );
 }

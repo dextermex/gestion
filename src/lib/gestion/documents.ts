@@ -336,14 +336,14 @@ const REFERENCES: Array<{ table: string; column: string }> = [
   { table: "bills", column: "document_id" },
 ];
 
-async function pieceOf(ctx: OrgContext, documentId: string): Promise<{ id: string; sealed: boolean; path: string; createdAt: string } | { error: HousekeepingFailure }> {
-  const { data, error } = await ctx.g.from("documents").select("id,sealed,storage_path,created_at").eq("org_id", ctx.org.id).eq("id", documentId).maybeSingle();
+async function pieceOf(ctx: OrgContext, documentId: string): Promise<{ id: string; sealed: boolean; path: string; createdAt: string; relatedType: string | null } | { error: HousekeepingFailure }> {
+  const { data, error } = await ctx.g.from("documents").select("id,sealed,storage_path,created_at,related_type").eq("org_id", ctx.org.id).eq("id", documentId).maybeSingle();
   if (error) {
     console.error("document lookup failed:", error.code, error.message);
     return { error: "storage_failed" };
   }
   if (!data) return { error: "not_found" };
-  return { id: String(data.id), sealed: data.sealed === true, path: String(data.storage_path ?? ""), createdAt: String(data.created_at ?? "").slice(0, 10) };
+  return { id: String(data.id), sealed: data.sealed === true, path: String(data.storage_path ?? ""), createdAt: String(data.created_at ?? "").slice(0, 10), relatedType: data.related_type ? String(data.related_type) : null };
 }
 
 /**
@@ -356,18 +356,8 @@ export async function removeDocument(ctx: OrgContext, client: SupabaseClient, do
   const piece = await pieceOf(ctx, documentId);
   if ("error" in piece) return piece;
   if (piece.sealed) return { error: "sealed" };
-  const { data: produced, error: genErr } = await ctx.g.from("generated_documents").select("document_id").eq("org_id", ctx.org.id).eq("document_id", piece.id).limit(1);
-  // A base without the produced register (before 0022) has produced nothing.
-  if (genErr && genErr.code !== "42P01" && genErr.code !== "PGRST205") return { error: "storage_failed" };
-  if (((produced as unknown[] | null) ?? []).length > 0) return { error: "produced" };
-  for (const ref of REFERENCES) {
-    const { data: used, error: refErr } = await ctx.g.from(ref.table).select("id").eq("org_id", ctx.org.id).eq(ref.column, piece.id).limit(1);
-    if (refErr) {
-      console.error(`document reference read failed (${ref.table}):`, refErr.code, refErr.message);
-      return { error: "storage_failed" };
-    }
-    if (((used as unknown[] | null) ?? []).length > 0) return { error: "in_use" };
-  }
+  const held = await producedOrNamed(ctx, piece.id);
+  if (held) return { error: held };
   const { data: gone, error } = await ctx.g.from("documents").delete().eq("org_id", ctx.org.id).eq("id", piece.id).eq("sealed", false).select("id");
   if (error) {
     if (error.code === "42501") return { error: "forbidden" };
@@ -379,15 +369,39 @@ export async function removeDocument(ctx: OrgContext, client: SupabaseClient, do
   return { removed: true };
 }
 
+/** The records the register lets a desk hang a piece off by hand. */
+const ARRANGEABLE = ["property", "unit", "lease", "contact"] as const;
+export type ArrangeableRecord = { type: (typeof ARRANGEABLE)[number]; id: string };
+
+async function producedOrNamed(ctx: OrgContext, pieceId: string): Promise<HousekeepingFailure | null> {
+  const { data: produced, error: genErr } = await ctx.g.from("generated_documents").select("document_id").eq("org_id", ctx.org.id).eq("document_id", pieceId).limit(1);
+  // A base without the produced register (before 0022) has produced nothing.
+  if (genErr && genErr.code !== "42P01" && genErr.code !== "PGRST205") return "storage_failed";
+  if (((produced as unknown[] | null) ?? []).length > 0) return "produced";
+  for (const ref of REFERENCES) {
+    const { data: used, error: refErr } = await ctx.g.from(ref.table).select("id").eq("org_id", ctx.org.id).eq(ref.column, pieceId).limit(1);
+    if (refErr) {
+      console.error(`document reference read failed (${ref.table}):`, refErr.code, refErr.message);
+      return "storage_failed";
+    }
+    if (((used as unknown[] | null) ?? []).length > 0) return "in_use";
+  }
+  return null;
+}
+
 /**
- * A piece renamed, or put on the shelf it belongs to. The class carries its
- * retention clock, so both follow; a sealed piece keeps its class (the seal
- * covers it) and may only be renamed.
+ * A piece renamed, put on the shelf it belongs to, filed in a folder, or
+ * hung off another record. The class carries its retention clock, so both
+ * follow; a sealed piece keeps its class and its record (the seal covers
+ * them) and may only be renamed or filed. A piece the application produced,
+ * a request's own piece, or one a work order, a retention or a bill names
+ * stays on its record. Hung off another record, a piece is no longer in
+ * front of the tenants it was shared with.
  */
 export async function reclassDocument(
   ctx: OrgContext,
   documentId: string,
-  input: { name?: string; klass?: DocumentClass },
+  input: { name?: string; klass?: DocumentClass; folderId?: string | null; related?: ArrangeableRecord | null },
 ): Promise<{ id: string; name: string | null; klass: DocumentClass | null } | { error: HousekeepingFailure }> {
   const piece = await pieceOf(ctx, documentId);
   if ("error" in piece) return piece;
@@ -403,6 +417,30 @@ export async function reclassDocument(
     patch.class = input.klass;
     patch.retention_class = retention;
     patch.retention_until = retentionUntil(retention, piece.createdAt || todayISO());
+  }
+  if (input.folderId !== undefined) {
+    if (input.folderId !== null) {
+      const { data: folder, error: folderErr } = await ctx.g.from("document_folders").select("id").eq("org_id", ctx.org.id).eq("id", input.folderId).maybeSingle();
+      if (folderErr) {
+        console.error("folder lookup failed:", folderErr.code, folderErr.message);
+        return { error: "storage_failed" };
+      }
+      if (!folder) return { error: "invalid" };
+    }
+    patch.folder_id = input.folderId;
+  }
+  if (input.related !== undefined) {
+    if (piece.sealed) return { error: "sealed" };
+    if (piece.relatedType && !(ARRANGEABLE as readonly string[]).includes(piece.relatedType)) return { error: "in_use" };
+    const held = await producedOrNamed(ctx, piece.id);
+    if (held) return { error: held };
+    if (input.related !== null) {
+      if (!(ARRANGEABLE as readonly string[]).includes(input.related.type)) return { error: "invalid" };
+      if ((await relatedExists(ctx, input.related.type, input.related.id)) !== true) return { error: "invalid" };
+    }
+    patch.related_type = input.related?.type ?? null;
+    patch.related_id = input.related?.id ?? null;
+    patch.shared_with_tenant = false;
   }
   if (Object.keys(patch).length === 0) return { error: "invalid" };
   const { data, error } = await ctx.g.from("documents").update(patch).eq("org_id", ctx.org.id).eq("id", piece.id).select("id");

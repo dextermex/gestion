@@ -494,6 +494,13 @@ export const BILLS: DemoBill[] = overlay(fr.BILLS, {
 
 export const PAGING = fr.PAGING;
 export const DOCUMENT_SUMMARY = fr.DOCUMENT_SUMMARY;
+export const DOCUMENT_FOLDERS = overlay(fr.DOCUMENT_FOLDERS, {
+  "f-beaulieu-copro": { name: "Copropriétéit" },
+  "f-acquisitions": { name: "Akafen" },
+  "f-fiscal-2025": { name: "Steiererklärung 2025" },
+});
+export const DOCUMENT_FOLDER_COUNTS = fr.DOCUMENT_FOLDER_COUNTS;
+export const FOLDERS_READY = fr.FOLDERS_READY;
 
 // The paper trail: the Majerus cabinet as its documents print it; the same templates, the same produced pieces.
 export const IDENTITY_READY: boolean = fr.IDENTITY_READY;
