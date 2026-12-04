@@ -153,6 +153,7 @@ export default async function LoyersPage({
       photoUrl: b.photoUrl,
       photoThumbUrl: b.photoThumbUrl,
       kind: b.kind,
+      cover: b.cover,
       search: fold([b.title, b.property.address, ...b.tenancies.flatMap((t) => t.tenantNames)].join(" ")),
     };
   });

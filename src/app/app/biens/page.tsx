@@ -420,6 +420,8 @@ export default async function BiensPage({
                       url={p.photoUrl}
                       thumbUrl={p.photoThumbUrl}
                       kind={card.kind}
+                      cover={card.cover}
+                      plate
                       alt={fmt(d.biens.photoAlt, { property: p.name })}
                       rounded=""
                     />

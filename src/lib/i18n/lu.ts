@@ -1238,6 +1238,8 @@ export const lu: Dict = {
     photoChoose: "Eng Foto auswielen",
     photoRemove: "D'Foto ewechhuelen",
     photoNone: "Keng Foto",
+    coverAdd: "Foto derbäisetzen",
+    coverSending: "Foto gëtt geschéckt",
     payerAdd: "Dëst Konto derbäisetzen",
     payerNone: "Kee Konto agedroen.",
     remove: "Ewechhuelen",

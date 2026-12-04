@@ -2,7 +2,9 @@
 
 import { useState } from "react";
 import type { PropertyKind } from "@/lib/gestion/portfolio";
+import type { Cover } from "@/lib/gestion/cover";
 import GlassHouse from "@/components/gestion/GlassHouse";
+import PlaceArt from "@/components/gestion/PlaceArt";
 
 /**
  * The cover image of a property.
@@ -14,6 +16,11 @@ import GlassHouse from "@/components/gestion/GlassHouse";
  * takes the same frame. The drawing is a placeholder, said as such to a
  * screen reader by the frame's label; nothing here invents an image from
  * the network.
+ *
+ * Given a `cover` (src/lib/gestion/cover.ts), the placeholder is the
+ * property's own: a block, a tower, a shop or the house, on one of six
+ * grounds, with its street number or initials on a plate when `plate` is
+ * set. Two properties without a photograph then never look the same.
  */
 
 export default function PropertyPhoto({
@@ -23,6 +30,8 @@ export default function PropertyPhoto({
   alt,
   className = "",
   rounded = "rounded-t-2xl",
+  cover = null,
+  plate = false,
 }: {
   url: string | null;
   /** A card-sized render of the same photograph; the original stands in when it is missing or fails. */
@@ -31,6 +40,10 @@ export default function PropertyPhoto({
   alt: string;
   className?: string;
   rounded?: string;
+  /** What the placeholder draws for this property; without it, the glass house on the sky. */
+  cover?: Cover | null;
+  /** Show the cover's plate (street number or initials). For frames large enough to carry it. */
+  plate?: boolean;
 }) {
   // The render is tried first; should the storage refuse it, the original is loaded instead.
   const [src, setSrc] = useState(thumbUrl ?? url);
@@ -52,8 +65,20 @@ export default function PropertyPhoto({
     );
   }
   return (
-    <div role="img" aria-label={alt} data-kind={kind} className={`${rounded} ${className} property-cover flex h-full w-full items-end justify-center overflow-hidden`}>
-      <GlassHouse className="property-cover-art" />
+    <div
+      role="img"
+      aria-label={alt}
+      data-kind={kind}
+      data-ground={cover ? cover.ground : undefined}
+      data-shape={cover ? cover.shape : undefined}
+      className={`${rounded} ${className} property-cover relative flex h-full w-full items-end justify-center overflow-hidden`}
+    >
+      {cover ? <PlaceArt cover={cover} className="property-cover-art" /> : <GlassHouse className="property-cover-art" />}
+      {cover && plate && cover.mark ? (
+        <span aria-hidden="true" data-cover-plate className="property-cover-plate">
+          {cover.mark}
+        </span>
+      ) : null}
     </div>
   );
 }

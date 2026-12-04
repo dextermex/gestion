@@ -1233,6 +1233,8 @@ export const en: Dict = {
     photoChoose: "Choose a photo",
     photoRemove: "Remove the photo",
     photoNone: "No photo",
+    coverAdd: "Add a photo",
+    coverSending: "Sending the photo",
     payerAdd: "Add this account",
     payerNone: "No payer account recorded.",
     remove: "Remove",

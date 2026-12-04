@@ -1247,6 +1247,8 @@ export const fr = {
     photoChoose: "Choisir une photo",
     photoRemove: "Retirer la photo",
     photoNone: "Aucune photo",
+    coverAdd: "Ajouter une photo",
+    coverSending: "Envoi de la photo",
     payerAdd: "Ajouter ce compte",
     payerNone: "Aucun compte payeur enregistré.",
     remove: "Retirer",

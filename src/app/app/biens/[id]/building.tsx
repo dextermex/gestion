@@ -1,6 +1,7 @@
 import { Badge, Card } from "@/components/pro/ui";
 import { Icon } from "@/components/pro/icons";
 import ModifyMenu from "@/components/gestion/ModifyMenu";
+import CoverAdd from "@/components/gestion/CoverAdd";
 import BackLink from "@/components/gestion/BackLink";
 import PropertyPhoto from "@/components/gestion/PropertyPhoto";
 import PhotoViewer from "@/components/gestion/PhotoViewer";
@@ -11,7 +12,7 @@ import { lotGridLabels } from "@/lib/gestion/lot-grid-labels";
 import { propertyMenu } from "@/lib/gestion/property-menu";
 import { dossierOf } from "@/lib/gestion/dossier";
 import { buildingStats, floorRank, lotFamilyCounts, lotFamilyOf, sortedUnits, unitComposition, type LotState } from "@/lib/gestion/building";
-import { isLettable, type PropertyCard } from "@/lib/gestion/portfolio";
+import { isLettable, unitCover, type PropertyCard } from "@/lib/gestion/portfolio";
 import type { DemoData } from "@/lib/demo";
 import type { Dict } from "@/lib/i18n";
 import { INTL_LOCALE, fmt, plural, type Locale } from "@/lib/i18n/config";
@@ -66,6 +67,7 @@ export function lotViews(card: PropertyCard, demo: DemoData, d: Dict, locale: Lo
       family: lotFamilyOf(unit),
       kindLabel: (KIND_LABEL[unit.kind] ?? KIND_LABEL.other)(d),
       kind: unit.kind === "commercial" || unit.kind === "office" ? "commercial" : "apartment",
+      cover: unitCover(card.cover, unit),
       photoUrl: unit.photoUrl ?? card.property.photoUrl ?? null,
       photoThumbUrl: (unit.photoUrl ? unit.photoThumbUrl : card.property.photoThumbUrl) ?? null,
       floor: unit.floor && unit.floor !== "—" ? unit.floor : "",
@@ -138,8 +140,9 @@ export default function BuildingSheet({
       {/* On a phone: the facts first, one full-width Modifier, the figures with what is owed leading, then the photograph as a wide strip when there is one (e2e/tests/property-phone.spec.ts). */}
       <div className="mb-5 grid grid-cols-1 gap-5 lg:grid-cols-[minmax(0,22rem)_1fr]">
         <div className={`relative aspect-[4/3] w-full overflow-hidden rounded-2xl max-sm:order-last max-sm:aspect-[16/9] ${p.photoUrl ? "" : "max-sm:hidden"}`} data-cover>
-          <PropertyPhoto url={p.photoUrl} kind="building" alt={fmt(d.biens.photoAlt, { property: p.name })} rounded="rounded-2xl" />
+          <PropertyPhoto url={p.photoUrl} kind="building" cover={card.cover} plate alt={fmt(d.biens.photoAlt, { property: p.name })} rounded="rounded-2xl" />
           {p.photoUrl && <PhotoViewer url={p.photoUrl} title={p.name} label={d.bien.viewPhotos} closeLabel={d.common.close} />}
+          {!p.photoUrl && <CoverAdd propertyId={p.id} labels={{ add: d.modify.coverAdd, sending: d.modify.coverSending, failed: d.modify.failed }} />}
         </div>
         <div className="@container min-w-0 max-sm:flex max-sm:flex-col">
           <Badge className="bg-brand-100 text-brand-800 max-sm:self-start">
