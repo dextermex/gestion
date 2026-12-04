@@ -1491,3 +1491,70 @@ summary {
    wordmark keeps Bricolage), whether or not it carries `.font-display`. */
 .crm-shell h1, .crm-shell h2, .crm-shell h3, body:has(.crm-shell) .ui-modal h2 { font-family: var(--font-display); }
 .crm-shell h2, body:has(.crm-shell) .ui-modal h2 { font-weight: 600; }
+
+/* ── The file's score: a dial, and the matrix (a property per line, a criterion per column). ── */
+.score-card { display: grid; grid-template-columns: minmax(0, 1fr); gap: 1.25rem; padding: 1.25rem; border-radius: 1.5rem; border: 1px solid rgb(226 232 238 / .9); background: rgb(255 255 255 / .75); }
+@media (min-width: 64rem) { .score-card { grid-template-columns: 19rem minmax(0, 1fr); gap: 2rem; padding: 1.5rem 1.75rem; align-items: start; } }
+.score-side { display: flex; flex-direction: column; gap: .875rem; min-width: 0; }
+.score-note { font-size: .75rem; line-height: 1.15rem; color: var(--color-ink-soft); }
+/* The dial: ticks on a half circle, the figure in the middle. */
+.score-gauge { display: block; width: 100%; max-width: 17.5rem; margin: .5rem auto 0; }
+.score-gauge-value { font-family: var(--font-display); font-size: 46px; font-weight: 650; letter-spacing: -.04em; font-variant-numeric: tabular-nums; fill: var(--color-ink); }
+.score-gauge-end { font-size: 11px; font-weight: 500; font-variant-numeric: tabular-nums; fill: var(--color-ink-soft); }
+.score-side-head { display: flex; align-items: center; justify-content: space-between; gap: .75rem; }
+.score-side-fact { text-align: center; }
+/* The dashboard's card: a ticket in two parts, a perforation with a notch at each edge between them. */
+.score-ticket { --score-edge: rgb(222 229 235); display: flex; flex-direction: column; min-width: 0; }
+.score-ticket-top { display: flex; flex-direction: column; min-width: 0; padding: 1.25rem 1.25rem .875rem; border: 1px solid var(--score-edge); border-bottom: 0; border-radius: 1.5rem 1.5rem 0 0; background: #fff; }
+.score-ticket-band { flex: none; padding: .25rem .625rem; border-radius: 999px; font-size: .75rem; line-height: 1rem; font-weight: 600; white-space: nowrap; }
+.score-ticket-fact { margin-top: .25rem; text-align: center; font-size: .875rem; line-height: 1.3rem; color: var(--color-ink-soft); }
+.score-ticket-matrix { display: flex; align-items: center; gap: .5rem; min-height: 3rem; margin-top: .875rem; padding: 0 .75rem 0 1rem; border-radius: 1rem; background: rgb(15 40 52 / .045); font-size: .875rem; transition: background 150ms; }
+.score-ticket-matrix-note { margin-left: auto; padding-left: .5rem; font-size: .8125rem; color: var(--color-ink-soft); white-space: nowrap; }
+.score-ticket-cut { position: relative; height: 19px; background: radial-gradient(circle at 0 50%, transparent 8.1px, var(--score-edge) 8.6px, var(--score-edge) 9.1px, #fff 9.6px) 0 0 / 51% 100% no-repeat, radial-gradient(circle at 100% 50%, transparent 8.1px, var(--score-edge) 8.6px, var(--score-edge) 9.1px, #fff 9.6px) 100% 0 / 51% 100% no-repeat; }
+.score-ticket-cut::before { content: ""; position: absolute; left: 1.125rem; right: 1.125rem; top: 50%; border-top: 1.5px dashed rgb(15 40 52 / .16); transform: translateY(-50%); }
+.score-ticket-tip { display: flex; align-items: center; gap: .75rem; min-height: 3.75rem; padding: .625rem 1rem 1rem 1.25rem; border: 1px solid var(--score-edge); border-top: 0; border-radius: 0 0 1.5rem 1.5rem; background: #fff; font-size: .875rem; line-height: 1.3rem; color: var(--color-ink); }
+.score-ticket-bulb { display: grid; place-items: center; width: 2.25rem; height: 2.25rem; flex: none; border-radius: 999px; background: var(--color-brand-50); color: var(--color-brand-700); }
+@media (hover: hover) { a.score-ticket-matrix:hover { background: rgb(15 40 52 / .075); } a.score-ticket-tip:hover { background: rgb(250 252 253); } }
+.score-ticket-matrix:focus-visible { outline: 2px solid var(--color-brand-600); outline-offset: 2px; }
+a.score-ticket-tip:focus-visible { outline: 2px solid var(--color-brand-600); outline-offset: -3px; }
+@media (max-width: 25.99rem) { .score-ticket-matrix-note { display: none; } }
+.score-scroll { overflow-x: auto; overscroll-behavior-x: contain; -webkit-overflow-scrolling: touch; margin: 0 -.25rem; padding: 0 .25rem; }
+.score-table { width: 100%; border-collapse: collapse; font-size: .875rem; }
+.score-table thead th { padding: 0 .125rem .625rem; font-size: .75rem; font-weight: 600; color: var(--color-ink-soft); text-align: center; white-space: nowrap; }
+.score-table thead th.score-th-name { text-align: left; padding-left: 0; }
+.score-th { display: inline-flex; flex-direction: column; align-items: center; gap: .25rem; }
+.score-table tbody tr { border-top: 1px solid rgb(226 232 238 / .8); }
+.score-table td { padding: .25rem .125rem; text-align: center; }
+.score-name { max-width: 0; width: 34%; padding: .5rem .75rem .5rem 0; text-align: left; font-weight: 600; color: var(--color-ink); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.score-name a:hover { text-decoration: underline; }
+.score-name a:focus-visible, .score-cell:focus-visible { outline: 2px solid var(--color-brand-600); outline-offset: 2px; border-radius: .75rem; }
+.score-cell { display: inline-grid; place-items: center; width: 2.5rem; height: 2.5rem; border-radius: .875rem; transition: background 150ms; }
+@media (hover: hover) { a.score-cell:hover { background: rgb(15 40 52 / .05); } }
+.score-total { width: 3.25rem; padding-left: .5rem !important; text-align: right !important; font-size: .8125rem; font-weight: 600; font-variant-numeric: tabular-nums; color: var(--color-ink-soft); white-space: nowrap; }
+.score-mark { display: inline-grid; place-items: center; width: 1.625rem; height: 1.625rem; border-radius: 999px; flex: none; }
+.score-mark.is-ok { background: rgb(16 122 87 / .12); color: rgb(13 104 74); }
+.score-mark.is-soon { background: rgb(217 119 6 / .14); color: rgb(161 82 4); }
+.score-mark.is-todo { border: 1.5px dashed rgb(100 116 139 / .55); color: rgb(71 85 105); }
+.score-mark.is-late { background: rgb(220 38 38 / .12); color: rgb(185 28 28); }
+.score-mark.is-na::before { content: ""; width: .5rem; height: 1.5px; border-radius: 1px; background: rgb(100 116 139 / .45); }
+.score-legend { display: flex; flex-wrap: wrap; gap: .375rem 1rem; margin-top: .875rem; padding-top: .875rem; border-top: 1px solid rgb(226 232 238 / .8); font-size: .75rem; color: var(--color-ink-soft); }
+.score-legend li { display: inline-flex; align-items: center; gap: .375rem; }
+.score-legend .score-mark { width: 1.125rem; height: 1.125rem; }
+.score-legend .score-mark svg { width: .625rem; height: .625rem; }
+.score-how { display: grid; grid-template-columns: minmax(0, 1fr); gap: .125rem; }
+.score-how li { display: flex; gap: .75rem; align-items: flex-start; padding: .75rem 0; border-top: 1px solid rgb(226 232 238 / .8); }
+.score-how li:first-child { border-top: 0; }
+.score-how-well { display: grid; place-items: center; width: 2.25rem; height: 2.25rem; flex: none; border-radius: .75rem; background: var(--color-brand-50); color: var(--color-brand-700); }
+.score-how-count { margin-left: auto; padding-left: .75rem; font-size: .8125rem; font-weight: 600; font-variant-numeric: tabular-nums; color: var(--color-ink-soft); white-space: nowrap; }
+@media (max-width: 39.99rem) {
+  /* On a phone a line is two: the property's name with its total, then its seven cells. */
+  .score-th-label { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+  .score-table, .score-table thead, .score-table tbody { display: block; }
+  .score-table tr { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); align-items: center; }
+  .score-table thead th { padding-bottom: .5rem; }
+  .score-table thead th.score-th-name, .score-th-total { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); }
+  .score-name { grid-row: 1; grid-column: 1 / 7; width: auto; max-width: none; padding: .75rem .5rem 0 0; }
+  .score-total { grid-row: 1; grid-column: 7; width: auto; padding: .75rem 0 0 !important; }
+  .score-table td { padding: .125rem 0 .375rem; }
+  .score-cell { width: 100%; max-width: 2.75rem; height: 2.75rem; }
+}
