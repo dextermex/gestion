@@ -92,8 +92,8 @@ test("a statement imported by hand: the RF line matches itself, a debit is set a
   await signIn(page, owner.email);
   await page.goto("/app/banque");
   await foldGettingStarted(page);
-  // No bank feed: the honest empty rail, and the import as the way in.
-  await expect(page.getByText("Aucun compte bancaire relié")).toBeVisible();
+  // No bank feed: the empty screen says what a connection gives, and the import is the other way in.
+  await expect(page.getByText("Connectez votre compte bancaire")).toBeVisible();
   const csv = statement([
     `${frDate(monthsBack(5, 3))};1400,00;PAUL FABER;LU120010001234567891;${rf} loyer`,
     `${frDate(monthsBack(4, 3))};700,00;CNAP AIDE AU LOGEMENT;${payerIban};Aide logement Faber`,
