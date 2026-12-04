@@ -114,7 +114,7 @@ test("the desk's word warns the tenant until the workspace turns it off; the ten
   // The desk finds both, at the address it gave in Réglages.
   await signIn(page, owner.email);
   await page.goto("/app/reglages/envois");
-  const toDesk = page.locator(`[data-deliveries] li`).filter({ hasText: owner.email });
+  const toDesk = page.locator("[data-deliveries] [data-delivery]").filter({ hasText: owner.email });
   await expect(toDesk).toHaveCount(2);
   await expect(deliveries(page, "message").filter({ hasText: owner.email })).toContainText(`Message de ${tenant.first} ${tenant.last}`);
   await expect(deliveries(page, "request")).toContainText(`Nouvelle demande de ${tenant.first} ${tenant.last} : Fuite sous l'évier`);
