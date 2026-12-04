@@ -76,6 +76,21 @@ const NOT_READ = new Set(["id_document", "bank_statement"]);
 
 type Reading = "idle" | "reading" | "done" | "unavailable";
 
+/**
+ * The confirmation of the last upload, kept outside the component. The first
+ * piece of a register moves this control from the empty card to the page's
+ * header: the control that raised the notice is gone when the page comes
+ * back, and the one that takes its place reads it here.
+ */
+let lastSaved: { text: string; at: number } | null = null;
+const NOTICE_LIFE_MS = 10_000;
+function recentNotice(): string | null {
+  return lastSaved && Date.now() - lastSaved.at < NOTICE_LIFE_MS ? lastSaved.text : null;
+}
+function rememberNotice(text: string): void {
+  lastSaved = { text, at: Date.now() };
+}
+
 export default function DocumentUpload({
   classes,
   properties,
@@ -121,7 +136,7 @@ export default function DocumentUpload({
   const [facts, setFacts] = useState<Recognition | null>(null);
   const [over, setOver] = useState(false);
   const [busy, setBusy] = useState(false);
-  const [note, setNote] = useState<string | null>(null);
+  const [note, setNote] = useState<string | null>(recentNotice);
   const [error, setError] = useState<string | null>(null);
 
   const stopReading = () => {
@@ -223,6 +238,7 @@ export default function DocumentUpload({
         // Filed where the person stands. A piece that could not be filed is still in the register, on its shelf.
         if (folderId && typeof id === "string") await callJson(`/api/documents/${encodeURIComponent(id)}`, "PATCH", { folderId }, BACK).catch(() => null);
         setNote(labels.saved);
+        rememberNotice(labels.saved);
         setOpen(false);
         reset();
         router.refresh();
