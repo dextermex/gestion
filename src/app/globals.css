@@ -614,6 +614,16 @@ summary {
 .crm-property-card > div:first-child { border-radius: 1rem; }
 .crm-property-card h2 { white-space: normal; }
 .crm-property-card .ui-badge { flex-shrink: 0; }
+/* A property card's glance: three small tiles, a colour only where something is asked. */
+.property-glance { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: .375rem; margin-top: .875rem; }
+.property-glance > div { min-width: 0; padding: .5rem .5rem .5625rem .625rem; border-radius: .75rem; background: rgb(15 40 52 / .04); }
+.property-glance dt { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: .6875rem; line-height: 1rem; color: var(--color-ink-soft); }
+.property-glance dd { margin-top: .125rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: .8125rem; line-height: 1.125rem; font-weight: 600; font-variant-numeric: tabular-nums; color: var(--color-ink); }
+.property-glance > div[data-tone="quiet"] dd { font-weight: 500; color: var(--color-ink-soft); }
+.property-glance > div[data-tone="warn"] { background: rgb(217 119 6 / .1); }
+.property-glance > div[data-tone="warn"] dd { color: rgb(146 64 14); }
+.property-glance > div[data-tone="late"] { background: rgb(220 38 38 / .08); }
+.property-glance > div[data-tone="late"] dd { color: rgb(185 28 28); }
 .crm-property-stats { background: #fff; border: 1px solid var(--crm-edge); border-radius: var(--crm-radius); gap: 0; }
 .crm-shell .crm-property-stats .ui-card { background: transparent; border: 0; border-radius: 0; box-shadow: none; padding: 1.25rem; }
 .crm-shell .crm-property-stats .ui-card + .ui-card { border-left: 1px solid var(--color-sand-100); }
