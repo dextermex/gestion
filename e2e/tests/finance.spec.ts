@@ -154,7 +154,7 @@ test("documents: a folder is made and a piece filed in it; the matrix prepares c
   // Read again from the database: still as it was.
   await page.goto("/app/documents");
   await expect(page.locator("tr").filter({ has: page.locator(`[data-document-file="${documentId}"]`) })).toContainText("Reçu");
-  await expect(page.locator(`[data-folder-tile="${folderId}"]`)).toContainText(/0 pièces?/);
+  await expect(page.locator(`[data-folder-tile="${folderId}"]`)).toContainText(/0 documents?/);
 
   await page.goto("/app/documents/matrice");
   await cell(documentId, "folderId").click();
@@ -170,7 +170,7 @@ test("documents: a folder is made and a piece filed in it; the matrix prepares c
   const writtenRes = await written;
   expect(writtenRes.ok()).toBe(true);
   expect(((await writtenRes.json()) as { done: string[]; refused: unknown[] }).done).toEqual([documentId]);
-  await expect(page.locator("[data-matrix-note]")).toHaveText("1 pièce mise à jour.");
+  await expect(page.locator("[data-matrix-note]")).toHaveText("1 document mis à jour.");
   await expect(page.locator("[data-matrix-bar]")).toHaveCount(0);
   await expect(cell(documentId, "klass")).toHaveText("Facture");
   await expect(cell(documentId, "folderId")).toHaveText("Maison Reuter");

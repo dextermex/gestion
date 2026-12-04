@@ -124,7 +124,7 @@ describe("the documents matrix", () => {
       ]),
     });
     // What was written leaves the draft; what was refused stays prepared, with its reason.
-    expect(host.querySelector("[data-matrix-note]")?.textContent).toBe("1 pièce mise à jour.");
+    expect(host.querySelector("[data-matrix-note]")?.textContent).toBe("1 document mis à jour.");
     expect(host.querySelector("[data-matrix-count]")?.textContent).toBe("1 changement préparé");
     expect(host.querySelector('[data-matrix-row="d2"] [data-matrix-refused]')?.textContent).toBe(fr.documents.refusedSealed);
     expect(refresh).toHaveBeenCalledTimes(1);

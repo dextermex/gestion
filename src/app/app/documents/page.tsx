@@ -391,7 +391,7 @@ export default async function DocumentsPage({ searchParams }: { searchParams: Pr
                 </p>
               </div>
               {summary.purgeDue > 0 && summary.nextPurge && (
-                <Link href={within({ vue: "purge" })} className="inline-flex min-h-10 items-center gap-1.5 rounded-full border border-red-200 bg-red-50 px-3.5 text-sm font-semibold text-red-700 hover:bg-red-100">
+                <Link href={within({ vue: "purge" })} className="inline-flex min-h-10 items-center gap-1.5 rounded-full border border-amber-200 bg-amber-50 px-3.5 text-sm font-semibold text-amber-800 hover:bg-amber-100">
                   <Icon name="clock" size={15} />
                   {fmt(d.documents.purgeNext, { date: formatDate(summary.nextPurge, locale) })}
                 </Link>
