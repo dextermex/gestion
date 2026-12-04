@@ -215,15 +215,21 @@ export function Spinner({
   );
 }
 
+/** One line of what an empty screen will give once it is filled: a symbol and a few words. */
+export type EmptyPoint = { icon: React.ComponentProps<typeof Icon>["name"]; text: string };
+
 export function EmptyState({
   icon = "search",
   title,
   body,
+  points,
   action,
 }: {
   icon?: React.ComponentProps<typeof Icon>["name"];
   title: string;
   body?: string;
+  /** What the screen gives once it is filled, for the states that open a section. */
+  points?: EmptyPoint[];
   action?: React.ReactNode;
 }) {
   return (
@@ -233,6 +239,16 @@ export function EmptyState({
       </span>
       <h3 className="font-display text-base font-bold text-ink">{title}</h3>
       {body && <p className="max-w-sm text-sm text-ink-soft">{body}</p>}
+      {points && points.length > 0 && (
+        <ul className="ui-empty-points">
+          {points.map((p) => (
+            <li key={p.text}>
+              <Icon name={p.icon} size={18} aria-hidden />
+              <span>{p.text}</span>
+            </li>
+          ))}
+        </ul>
+      )}
       {action && <div className="mt-3">{action}</div>}
     </div>
   );
