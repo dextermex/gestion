@@ -305,6 +305,11 @@ export default async function BanquePage({
           icon="bank"
           title={d.banque.noAccountTitle}
           body={d.banque.connectBody}
+          points={[
+            { icon: "euro", text: d.banque.connectPoints.match },
+            { icon: "check", text: d.banque.connectPoints.review },
+            { icon: "analytics", text: d.banque.connectPoints.overview },
+          ]}
           action={
             <div className="flex flex-wrap items-center justify-center gap-3">
               {connectCta}
