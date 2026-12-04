@@ -18,12 +18,9 @@ import { monthWindow } from "@/lib/months";
 import { isOverdue } from "@/lib/gestion/ledger";
 import { buildRentBook } from "@/lib/gestion/rent-book";
 import { eurosTight, monthsInWords } from "@/lib/gestion/standing-view";
-import ScoreMatrix from "@/components/gestion/ScoreMatrix";
-import { workspaceScore } from "@/lib/gestion/score-view";
-import { scoreMatrixLabels, scoreReason, scoreSummary } from "@/lib/gestion/score-labels";
-
-/** How many properties the dashboard's matrix shows: the ones with the most to act on. The rest is one tap away. */
-const SCORE_ROWS = 5;
+import ScoreCard from "@/components/gestion/ScoreCard";
+import { SCORE_BAND_COLOR, scoreBand, scoreTip, workspaceScore } from "@/lib/gestion/score-view";
+import { scoreSummary } from "@/lib/gestion/score-labels";
 
 /**
  * Aujourd'hui: the command center. Every block is DERIVED — a row appears
@@ -302,7 +299,7 @@ export default async function DashboardPage({ searchParams }: { searchParams: Pr
   // ── The file's score: what the records allow to show, the properties with the most to act on first ──
   const score = workspaceScore(demo);
   const scoreLine = scoreSummary(d, locale, score);
-  const scoreShown = score.rows.slice(0, SCORE_ROWS);
+  const tip = scoreTip(score);
 
   const pct = expected === 0 ? 0 : Math.round((collected / expected) * 100);
   const at = pastMonths.indexOf(shownMonth);
@@ -377,58 +374,57 @@ export default async function DashboardPage({ searchParams }: { searchParams: Pr
         </HeroChip>
       </Hero>
 
-      {score.score !== null && (
-        <Section title={d.score.title} action={<Link href="/app/conformite/score" className="text-sm font-semibold text-brand-700 hover:underline max-sm:inline-flex max-sm:min-h-10 max-sm:items-center">{d.score.seeMatrix}</Link>}>
-          <div className="score-card" data-score={score.score}>
-            <div className="score-side">
-              <HeroRing fraction={score.score / 100} value={scoreLine.value} label={scoreLine.label} sub={scoreLine.sub} />
-              <p className="score-note">{d.score.note}</p>
-            </div>
-            <div className="min-w-0">
-              <ScoreMatrix rows={scoreShown} labels={scoreMatrixLabels(d)} reasonOf={scoreReason(d, locale)} />
-              {score.rows.length > scoreShown.length && (
-                <Link href="/app/conformite/score" className="score-more" data-score-more>
-                  {plural(locale, score.rows.length - scoreShown.length, d.score.moreOne, d.score.moreMany)}
-                  <Icon name="chevron-right" size={14} />
-                </Link>
-              )}
-            </div>
-          </div>
-        </Section>
-      )}
-
       <div className="grid grid-cols-1 gap-9 lg:grid-cols-[minmax(0,1.2fr)_minmax(0,1fr)] lg:gap-10">
-        <Section title={d.dash.todoTitle} className="min-w-0 lg:order-2">
-          {todo.length === 0 ? (
-            <p className="px-1 text-sm text-ink-soft">{d.dash.todoNone}</p>
-          ) : (
-            <Rows>
-              {todo.map((t) => (
-                <Row key={t.title} href={t.href} icon={iconOf(t.href)} tone={t.priority === 1 ? "late" : "plain"} title={t.title} sub={t.sub ? `${t.badge.label} · ${t.sub}` : t.badge.label} right={t.amount} rightTone="late" />
-              ))}
-            </Rows>
+        {/* Two columns from lg, each its own stack; below, one list in the order a phone reads it. */}
+        <div className="min-w-0 max-lg:contents lg:flex lg:flex-col lg:gap-9">
+          <Section title={d.dash.cashflowTitle} className="min-w-0 max-lg:order-3">
+            <MonthBars bars={bars} selected={shownMonth} legendCollected={d.dash.cashflowCollected} legendExpected={d.dash.cashflowExpected} monthHeading={d.dash.cashflowMonth} ariaLabel={d.dash.cashflowAria} />
+          </Section>
+
+          {score.score !== null && (
+            <ScoreCard
+              className="min-w-0 max-lg:order-2"
+              score={score.score}
+              title={d.score.title}
+              band={d.score.bands[scoreBand(score.score)]}
+              bandClass={SCORE_BAND_COLOR[scoreBand(score.score)]}
+              gaugeLabel={fmt(d.score.gaugeAria, { score: score.score })}
+              fact={scoreLine.label}
+              matrix={d.score.matrixTitle}
+              matrixNote={score.open > 0 ? plural(locale, score.open, d.score.openOne, d.score.openMany) : d.score.allGood}
+              tip={tip ? d.score.tips[tip.criterion] : d.score.tipDone}
+              tipHref={tip?.href}
+            />
           )}
-        </Section>
 
-        <Section title={d.dash.cashflowTitle} className="min-w-0 lg:order-1">
-          <MonthBars bars={bars} selected={shownMonth} legendCollected={d.dash.cashflowCollected} legendExpected={d.dash.cashflowExpected} monthHeading={d.dash.cashflowMonth} ariaLabel={d.dash.cashflowAria} />
-        </Section>
+          <Section title={d.dash.activityTitle} className="min-w-0 max-lg:order-4">
+            {activity.length === 0 ? (
+              <p className="px-1 text-sm text-ink-soft">{d.dash.activityNone}</p>
+            ) : (
+              <Rows>
+                {activity.map((e) => (
+                  <Row key={`${e.atIso}:${e.label}`} href={(e as { href?: string }).href} icon={activityIcon[e.kind] ?? "calendar"} title={e.label} sub={`${e.at} · ${e.sub}`} right={"amount" in e ? `+ ${e.amount}` : undefined} rightTone="in" />
+                ))}
+              </Rows>
+            )}
+          </Section>
+        </div>
 
-        <Section title={d.dash.activityTitle} className="min-w-0 lg:order-3">
-          {activity.length === 0 ? (
-            <p className="px-1 text-sm text-ink-soft">{d.dash.activityNone}</p>
-          ) : (
-            <Rows>
-              {activity.map((e) => (
-                <Row key={`${e.atIso}:${e.label}`} href={(e as { href?: string }).href} icon={activityIcon[e.kind] ?? "calendar"} title={e.label} sub={`${e.at} · ${e.sub}`} right={"amount" in e ? `+ ${e.amount}` : undefined} rightTone="in" />
-              ))}
-            </Rows>
-          )}
-        </Section>
+        <div className="min-w-0 max-lg:contents lg:flex lg:flex-col lg:gap-9">
+          <Section title={d.dash.todoTitle} className="min-w-0 max-lg:order-1">
+            {todo.length === 0 ? (
+              <p className="px-1 text-sm text-ink-soft">{d.dash.todoNone}</p>
+            ) : (
+              <Rows>
+                {todo.map((t) => (
+                  <Row key={t.title} href={t.href} icon={iconOf(t.href)} tone={t.priority === 1 ? "late" : "plain"} title={t.title} sub={t.sub ? `${t.badge.label} · ${t.sub}` : t.badge.label} right={t.amount} rightTone="late" />
+                ))}
+              </Rows>
+            )}
+          </Section>
 
-        <div className="min-w-0 space-y-9 lg:order-4">
           {vigilance.length > 0 && (
-            <Section title={d.dash.vigilanceTitle} action={<Link href="/app/conformite" className="text-sm font-semibold text-brand-700 hover:underline max-sm:inline-flex max-sm:min-h-10 max-sm:items-center">{d.home.seeAll}</Link>}>
+            <Section className="min-w-0 max-lg:order-5" title={d.dash.vigilanceTitle} action={<Link href="/app/conformite" className="text-sm font-semibold text-brand-700 hover:underline max-sm:inline-flex max-sm:min-h-10 max-sm:items-center">{d.home.seeAll}</Link>}>
               <Rows>
                 {vigilance.map((v) => (
                   <Row key={v.title} href="/app/conformite" icon="calendar" tone={v.badge.color.includes("red") ? "late" : "plain"} title={v.title} sub={v.sub} />
@@ -437,7 +433,7 @@ export default async function DashboardPage({ searchParams }: { searchParams: Pr
             </Section>
           )}
           {WORKFLOWS.length > 0 && (
-            <Section title={d.dash.workflowsTitle} action={<Link href="/app/workflows" className="text-sm font-semibold text-brand-700 hover:underline max-sm:inline-flex max-sm:min-h-10 max-sm:items-center">{d.home.seeAll}</Link>}>
+            <Section className="min-w-0 max-lg:order-6" title={d.dash.workflowsTitle} action={<Link href="/app/workflows" className="text-sm font-semibold text-brand-700 hover:underline max-sm:inline-flex max-sm:min-h-10 max-sm:items-center">{d.home.seeAll}</Link>}>
               <Rows>
                 <Row href="/app/workflows" icon="key" title={fmt(d.home.moves, { running: WORKFLOWS.length - wfBlocked.length, blocked: wfBlocked.length })} sub={`${d.dash.wfMoveIn} ${WORKFLOWS.filter((w) => w.kind === "move_in").length} · ${d.dash.wfMoveOut} ${WORKFLOWS.filter((w) => w.kind === "move_out").length}`} />
                 {wfBlocked.slice(0, 2).map((w) => (

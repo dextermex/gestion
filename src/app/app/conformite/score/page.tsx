@@ -1,14 +1,14 @@
 import Link from "next/link";
 import { EmptyState, PageHeader } from "@/components/pro/ui";
 import { buttonClass } from "@/components/pro/button-class";
-import { HeroRing } from "@/components/gestion/Hero";
 import { Pagination } from "@/components/gestion/bits";
+import ScoreGauge from "@/components/gestion/ScoreGauge";
 import ScoreMatrix from "@/components/gestion/ScoreMatrix";
 import { Icon } from "@/components/pro/icons";
 import { SCORE_CRITERIA } from "@/domain/compliance/score";
 import { getDemo } from "@/lib/demo";
 import { pageInfo, pageRequest } from "@/lib/demo/scope";
-import { SCORE_ICON, workspaceScore } from "@/lib/gestion/score-view";
+import { SCORE_BAND_COLOR, SCORE_ICON, scoreBand, workspaceScore } from "@/lib/gestion/score-view";
 import { scoreMatrixLabels, scoreReason, scoreSummary } from "@/lib/gestion/score-labels";
 import { getI18n } from "@/lib/i18n";
 import { fmt, plural } from "@/lib/i18n/config";
@@ -55,7 +55,17 @@ export default async function ScorePage({ searchParams }: { searchParams: Promis
       <PageHeader title={t.matrixTitle} subtitle={t.lead} actions={back} />
       <div className="score-card" data-score={score.score}>
         <div className="score-side">
-          <HeroRing fraction={score.score / 100} value={line.value} label={line.label} sub={line.sub} />
+          <div className="score-side-head">
+            <p className="font-display text-base font-bold text-ink">{t.title}</p>
+            <span className={`score-ticket-band ${SCORE_BAND_COLOR[scoreBand(score.score)]}`} data-score-band>
+              {t.bands[scoreBand(score.score)]}
+            </span>
+          </div>
+          <ScoreGauge score={score.score} label={fmt(t.gaugeAria, { score: score.score })} className="score-gauge" />
+          <div className="score-side-fact">
+            <p className="text-[15px] font-semibold text-ink">{line.label}</p>
+            {line.sub && <p className="mt-0.5 text-sm text-ink-soft">{line.sub}</p>}
+          </div>
           <p className="score-note">{t.note}</p>
         </div>
         <div className="min-w-0">

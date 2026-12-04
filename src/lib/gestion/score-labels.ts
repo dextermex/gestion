@@ -15,7 +15,7 @@ export function scoreReason(d: Dict, locale: Locale): (cell: ScoreCell) => strin
   return (cell) => fmt(d.score.reasons[cell.reason], { date: cell.date ? formatDate(cell.date, locale) : "" });
 }
 
-/** The two lines beside the ring: what is in order, and what is left to act on. */
+/** The two lines under the dial: what is in order, and what is left to act on. */
 export function scoreSummary(d: Dict, locale: Locale, score: ScoreResult): { value: string; label: string; sub: string } {
   const t = d.score;
   if (score.score === null) return { value: "", label: t.ringNone, sub: "" };

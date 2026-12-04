@@ -40,13 +40,20 @@ test("the owner lets a house", async ({ page }) => {
   await letLot(page, unitId, tenant);
 });
 
-test("the dashboard scores the file: a line for the house, what is missing named, the matrix one tap away", async ({ page }) => {
+test("the dashboard scores the file: the dial, its band and the next step, the matrix one tap away", async ({ page }) => {
   await signIn(page, owner.email);
   await page.goto("/app");
   await foldGettingStarted(page);
   const card = page.locator("[data-score]");
   await expect(card).toBeVisible();
-  const row = card.locator("[data-score-row]");
+  // The dial says the score in words, and the card names a band and one thing to do next.
+  const value = Number(await card.getAttribute("data-score"));
+  await expect(card.getByRole("img", { name: `Score du dossier : ${value} sur 100` })).toBeVisible();
+  await expect(card.locator("[data-score-band]")).not.toBeEmpty();
+  await expect(card.locator("a[data-score-tip]")).toHaveAttribute("href", /^\/app\//);
+  await card.getByRole("link", { name: /Matrice de conformité/ }).click();
+  await expect(page).toHaveURL(/\/app\/conformite\/score$/);
+  const row = page.locator("[data-score-page] [data-score-row]");
   await expect(row).toHaveCount(1);
   await expect(row).toContainText(houseName);
   // A house just let: no policy on record yet, and the cell opens where one is added.
@@ -54,9 +61,7 @@ test("the dashboard scores the file: a line for the house, what is missing named
   await expect(insurance).toHaveAttribute("data-score-state", "todo");
   await expect(insurance.getByRole("link")).toHaveAttribute("href", "/app/assurances");
   await expect(row.locator('[data-score-cell="lease"]')).not.toHaveAttribute("data-score-state", "na");
-  await page.getByRole("link", { name: "Voir la matrice" }).click();
-  await expect(page).toHaveURL(/\/app\/conformite\/score$/);
-  await expect(page.locator("[data-score-page] [data-score-row]")).toHaveCount(1);
+  await expect(page.locator("[data-score-page] [data-score-band]")).not.toBeEmpty();
   await expect(page.locator("[data-score-how] li")).toHaveCount(7);
 });
 
