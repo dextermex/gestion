@@ -112,6 +112,88 @@ test("documents: the register pages as the address asks, bounded", async ({ page
   await expect(page.locator("[data-pagination]")).toHaveCount(0);
 });
 
+test("documents: a folder is made and a piece filed in it; the matrix prepares changes and writes them on confirmation only", async ({ page }) => {
+  await signIn(page, owner.email);
+  await page.goto("/app/documents");
+  await foldGettingStarted(page);
+  // A folder of the desk's own, made from the register.
+  await page.locator('[data-folder-new="button"]').click();
+  const dialog = page.getByRole("dialog");
+  await expect(dialog).toContainText("Un document se range dans un seul dossier à la fois.");
+  await dialog.getByLabel("Nom", { exact: true }).fill("Maison Reuter");
+  const made = page.waitForResponse((r) => r.url().endsWith("/api/documents/dossiers") && r.request().method() === "POST");
+  await dialog.getByRole("button", { name: "Créer le dossier" }).click();
+  const madeRes = await made;
+  expect(madeRes.ok(), "the folder is written").toBe(true);
+  const folderId = ((await madeRes.json()) as { folder: { id: string } }).folder.id;
+  await expect(dialog).toBeHidden();
+  await expect(page.locator(`[data-folder-tile="${folderId}"]`)).toContainText("Maison Reuter");
+  // The same name at the same place, a folder inside a folder nobody holds, and a fifth level: refused.
+  expect((await page.request.post("/api/documents/dossiers", { data: { name: " maison reuter " } })).status(), "one folder per name and place").toBe(409);
+  expect((await page.request.post("/api/documents/dossiers", { data: { name: "Ailleurs", parentId: NOBODY } })).status(), "a folder sits in a folder of its own workspace").toBe(400);
+  let parent = folderId;
+  for (const name of ["Niveau 2", "Niveau 3", "Niveau 4"]) {
+    const res = await page.request.post("/api/documents/dossiers", { data: { name, parentId: parent } });
+    expect(res.ok(), `${name} is written`).toBe(true);
+    parent = ((await res.json()) as { folder: { id: string } }).folder.id;
+  }
+  expect((await page.request.post("/api/documents/dossiers", { data: { name: "Niveau 5", parentId: parent } })).status(), "four levels at most").toBe(400);
+  expect((await page.request.patch(`/api/documents/dossiers/${folderId}`, { data: { name: "Maison Reuter", parentId: parent } })).status(), "a folder does not sit inside itself").toBe(400);
+
+  // The matrix: a click prepares, nothing is written before the confirmation.
+  await page.goto("/app/documents/matrice");
+  const cell = (id: string, field: string) => page.locator(`[data-matrix-row="${id}"] [data-matrix-cell="${field}"]`);
+  await expect(cell(documentId, "klass")).toHaveText("Reçu");
+  await expect(cell(documentId, "folderId")).toHaveText("Aucun dossier");
+  await cell(documentId, "folderId").click();
+  await page.locator(`[data-matrix-picker] [data-matrix-option="${folderId}"]`).click();
+  await cell(documentId, "klass").click();
+  await page.locator('[data-matrix-picker] [data-matrix-option="invoice"]').click();
+  await expect(page.locator("[data-matrix-count]")).toHaveText("2 changements préparés");
+  await expect(cell(documentId, "folderId")).toHaveAttribute("data-matrix-changed", "yes");
+  // Read again from the database: still as it was.
+  await page.goto("/app/documents");
+  await expect(page.locator("tr").filter({ has: page.locator(`[data-document-file="${documentId}"]`) })).toContainText("Reçu");
+  await expect(page.locator(`[data-folder-tile="${folderId}"]`)).toContainText(/0 pièces?/);
+
+  await page.goto("/app/documents/matrice");
+  await cell(documentId, "folderId").click();
+  await page.locator(`[data-matrix-picker] [data-matrix-option="${folderId}"]`).click();
+  await cell(documentId, "klass").click();
+  await page.locator('[data-matrix-picker] [data-matrix-option="invoice"]').click();
+  await page.locator("[data-matrix-review]").click();
+  const review = page.locator("[data-matrix-reviewing]");
+  await expect(review.locator("[data-matrix-change]")).toHaveCount(2);
+  await expect(review).toContainText("Maison Reuter");
+  const written = page.waitForResponse((r) => r.url().endsWith("/api/documents/rangement") && r.request().method() === "POST");
+  await page.locator("[data-matrix-confirm]").click();
+  const writtenRes = await written;
+  expect(writtenRes.ok()).toBe(true);
+  expect(((await writtenRes.json()) as { done: string[]; refused: unknown[] }).done).toEqual([documentId]);
+  await expect(page.locator("[data-matrix-note]")).toHaveText("1 pièce mise à jour.");
+  await expect(page.locator("[data-matrix-bar]")).toHaveCount(0);
+  await expect(cell(documentId, "klass")).toHaveText("Facture");
+  await expect(cell(documentId, "folderId")).toHaveText("Maison Reuter");
+
+  // The folder holds the piece, and only it; the register still lists every piece.
+  await page.goto(`/app/documents?dossier=${folderId}`);
+  await expect(page.locator(`[data-folder-open="${folderId}"]`)).toContainText("Maison Reuter");
+  await expect(page.locator("[data-document-file]")).toHaveCount(1);
+  await expect(page.locator(`[data-document-file="${documentId}"]`)).toBeVisible();
+  // What the door refuses: a folder nobody holds, a record of another workspace, a change with no cell.
+  const foreign = await page.request.post("/api/documents/rangement", { data: { changes: [{ id: documentId, folderId: NOBODY }, { id: NOBODY, class: "other" }] } });
+  expect(foreign.ok()).toBe(true);
+  expect(((await foreign.json()) as { done: string[]; refused: Array<{ id: string }> }).done, "neither is written").toEqual([]);
+  expect((await page.request.post("/api/documents/rangement", { data: { changes: [{ id: documentId, related: { type: "property", id: NOBODY } }] } }).then((r) => r.json() as Promise<{ done: string[] }>)).done).toEqual([]);
+  expect((await page.request.post("/api/documents/rangement", { data: { changes: [{ id: documentId }] } })).status()).toBe(400);
+  // The folder goes, with what it held; the piece stays in the register, in no folder.
+  expect((await page.request.delete(`/api/documents/dossiers/${folderId}`)).ok()).toBe(true);
+  await page.goto(`/app/documents?dossier=${folderId}`);
+  await expect(page).toHaveURL(/\/app\/documents$/);
+  await expect(page.locator(`[data-document-file="${documentId}"]`)).toHaveText("Quittance septembre");
+  await expect(page.locator("[data-folder-tile]")).toHaveCount(0);
+});
+
 test("finance: a bill with its invoice enters the books, is due, is marked paid, its piece opens; a bad amount, a foreign lot and a future payment are refused", async ({ page }) => {
   await signIn(page, owner.email);
   await page.goto("/app/finance");

@@ -9,6 +9,7 @@ import type {
   DemoContact,
   DemoDeposit,
   DemoDocument,
+  DemoFolder,
   DemoEdl,
   DemoInsurance,
   DemoInvite,
@@ -26,6 +27,7 @@ import type {
 import { buildEmptyData, type Org } from "./data-empty";
 import { pageBounds, pageInfo, windowStart, DEFAULT_MONTHS_BACK, DEFAULT_PAGE_SIZE, type PageRequest, type ReadScope } from "./scope";
 import { purgeHorizon, summariseDocuments, type DocumentSummary } from "@/lib/documents/summary";
+import { FOLDER_MAX } from "@/lib/documents/folders";
 import { DOCUMENT_KINDS, type DocumentKind } from "@/lib/documents/kinds";
 import { templateVersion } from "@/lib/documents/wording";
 import type { ContactIdentity, DemoAuditEntry, DemoDelivery, DemoGenerated, DemoLessor, DemoSignatureEnvelope, DemoTemplate } from "./data";
@@ -160,6 +162,8 @@ export async function buildRealDataFrom(
     if (docFilter.classes) query = query.in("class", [...docFilter.classes]);
     for (const word of docFilter.words ?? []) query = query.ilike("name", `%${word}%`);
     if (docFilter.purgeSoon) query = query.lte("retention_until", purgeHorizon(today));
+    if (docFilter.folderId) query = query.eq("folder_id", docFilter.folderId);
+    if (docFilter.relatedTypes) query = query.in("related_type", [...docFilter.relatedTypes]);
     return query;
   };
 
@@ -234,7 +238,7 @@ export async function buildRealDataFrom(
   };
   /** The whole register's class, seal and clocks, one light row per piece, and its exact count. */
   const readDocumentFacts = async (): Promise<{ rows: Row[]; total: number }> => {
-    const base = g.from("documents").select("class,sealed,retention_until,created_at", { count: "exact" }).eq("org_id", oid) as unknown as Narrow;
+    const base = g.from("documents").select("class,sealed,retention_until,created_at,size_bytes", { count: "exact" }).eq("org_id", oid) as unknown as Narrow;
     const { data, error, count } = await base.order("created_at", { ascending: false }).range(0, CAP - 1);
     if (error) {
       console.error("gestion documents summary read failed:", error.code, error.message);
@@ -499,6 +503,28 @@ export async function buildRealDataFrom(
     (ids) => q("documents", "id,shared_with_tenant", (b) => b.in("id", ids)),
   );
   const sharedById = new Map(sharedRows.map((r) => [s(r.id), r.shared_with_tenant === true]));
+  // The folders of the register (0041), asked apart and only by the documents screens: a base without
+  // them answers no folder, the register itself is read as before and the screens offer none.
+  let FOLDERS_READY = false;
+  let DOCUMENT_FOLDERS: DemoFolder[] = [];
+  const DOCUMENT_FOLDER_COUNTS: Record<string, number> = {};
+  const folderByDocument = new Map<string, string>();
+  if (scope.documentFolders && !scoped && !shell) {
+    const { data: folderData, error: folderError } = await (g.from("document_folders").select("id,name,parent_id").eq("org_id", oid) as unknown as Narrow).limit(FOLDER_MAX + 1);
+    if (folderError) {
+      const pending = folderError.code === "PGRST205" || folderError.code === "42P01";
+      if (!pending) markFailed("document_folders", folderError);
+    } else {
+      FOLDERS_READY = true;
+      DOCUMENT_FOLDERS = ((folderData as Row[] | null) ?? []).map((f) => ({ id: s(f.id), name: s(f.name), parentId: sOr(f.parent_id, null) }));
+      const [filedRows, pageFolderRows] = await Promise.all([
+        inChunks(DOCUMENT_FOLDERS.map((f) => f.id), (ids) => q("documents", "folder_id", (b) => b.in("folder_id", ids), undefined, { optional: true })),
+        inChunks(documentRows.map((doc) => s(doc.id)), (ids) => q("documents", "id,folder_id", (b) => b.in("id", ids), undefined, { optional: true })),
+      ]);
+      for (const r of filedRows) DOCUMENT_FOLDER_COUNTS[s(r.folder_id)] = (DOCUMENT_FOLDER_COUNTS[s(r.folder_id)] ?? 0) + 1;
+      for (const r of pageFolderRows) if (s(r.folder_id)) folderByDocument.set(s(r.id), s(r.folder_id));
+    }
+  }
   const allPeriodRows = [...periodRows, ...lateRows];
 
   const rolesByContact = new Map<string, DemoContact["roles"]>();
@@ -1068,12 +1094,15 @@ export async function buildRealDataFrom(
     relatedType: s(doc.related_type) || null,
     relatedId: s(doc.related_id) || null,
     sharedWithTenant: sharedById.get(s(doc.id)) ?? null,
+    folderId: folderByDocument.get(s(doc.id)) ?? null,
   }));
   const DOCUMENT_SUMMARY: DocumentSummary = summariseDocuments(
-    documentFacts.rows.map((doc) => ({ klass: s(doc.class), sealed: b(doc.sealed), retentionUntil: doc.retention_until ? day(doc.retention_until) : null, createdAt: day(doc.created_at) })),
+    documentFacts.rows.map((doc) => ({ klass: s(doc.class), sealed: b(doc.sealed), retentionUntil: doc.retention_until ? day(doc.retention_until) : null, createdAt: day(doc.created_at), sizeKb: Math.round(n(doc.size_bytes) / 1024) })),
     today,
     documentFacts.total,
   );
+  // A register longer than what was read: a sum of the part would read as the whole. No figure then.
+  if (documentFacts.total > documentFacts.rows.length) DOCUMENT_SUMMARY.sizeKb = 0;
   // The pieces the application produced are known from their own table, whatever the cap.
   DOCUMENT_SUMMARY.generated = kindByDocument.size;
 
@@ -1264,6 +1293,9 @@ export async function buildRealDataFrom(
     INVITES,
     PAGING: { documents: pageInfo(docPage, scoped ? DOCUMENTS.length : documentPage.total) },
     DOCUMENT_SUMMARY,
+    DOCUMENT_FOLDERS,
+    DOCUMENT_FOLDER_COUNTS,
+    FOLDERS_READY,
     LESSOR,
     TEMPLATES,
     GENERATED,

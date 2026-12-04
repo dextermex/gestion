@@ -113,6 +113,9 @@ export function buildEmptyData(org: Org): DemoData {
     INVITES: [],
     PAGING: { documents: { page: 1, size: 50, total: 0, pages: 1 } },
     DOCUMENT_SUMMARY: summariseDocuments([], today),
+    DOCUMENT_FOLDERS: [],
+    DOCUMENT_FOLDER_COUNTS: {},
+    FOLDERS_READY: true,
 
     // The dataset's lookup helpers, closed over the empty collections above.
     // They are total: an id nothing carries answers an empty record of the

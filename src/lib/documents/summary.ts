@@ -17,6 +17,7 @@ export interface DocumentFacts {
   retentionUntil: string | null;
   createdAt: string;
   kind?: string | null;
+  sizeKb?: number;
 }
 
 export interface DocumentSummary {
@@ -33,6 +34,8 @@ export interface DocumentSummary {
   recent: number;
   lastAdded: string | null;
   byGroup: Record<DocumentGroup, number>;
+  /** What the pieces weigh together, in kilobytes (of the pieces read: the newest, on a very large register). */
+  sizeKb: number;
 }
 
 /** The last day of the purge horizon, from a given day. */
@@ -51,7 +54,9 @@ export function summariseDocuments(docs: readonly DocumentFacts[], today: string
   let generated = 0;
   let recent = 0;
   let lastAdded: string | null = null;
+  let sizeKb = 0;
   for (const doc of docs) {
+    sizeKb += doc.sizeKb ?? 0;
     byGroup[groupOf(doc.klass)] += 1;
     if (doc.sealed) sealed += 1;
     if (doc.klass === "other") unfiled += 1;
@@ -63,7 +68,7 @@ export function summariseDocuments(docs: readonly DocumentFacts[], today: string
     if (doc.createdAt >= since) recent += 1;
     if (lastAdded === null || doc.createdAt > lastAdded) lastAdded = doc.createdAt;
   }
-  return { total, sealed, unfiled, purgeDue, nextPurge, generated, recent, lastAdded, byGroup };
+  return { total, sealed, unfiled, purgeDue, nextPurge, generated, recent, lastAdded, byGroup, sizeKb };
 }
 
 /** Letters and digits only, lower-cased, accents folded: what a search compares. */
@@ -87,12 +92,14 @@ export function searchWords(q: string | undefined): string[] {
 }
 
 /** A filter over a register held whole: the shelf, the words, the purge horizon. */
-export function filterDocuments<T extends DocumentFacts & { name: string; relatedLabel: string }>(docs: readonly T[], filter: DocumentFilter, today: string): T[] {
+export function filterDocuments<T extends DocumentFacts & { name: string; relatedLabel: string; folderId?: string | null; relatedType?: string | null }>(docs: readonly T[], filter: DocumentFilter, today: string): T[] {
   const classes = filter.classes;
   const words = (filter.words ?? []).map(foldText);
   const horizon = filter.purgeSoon ? purgeHorizon(today) : null;
   return docs.filter((doc) => {
     if (classes && !classes.includes(doc.klass)) return false;
+    if (filter.folderId && (doc.folderId ?? null) !== filter.folderId) return false;
+    if (filter.relatedTypes && !filter.relatedTypes.includes(doc.relatedType ?? "")) return false;
     if (horizon && !(doc.retentionUntil && doc.retentionUntil <= horizon)) return false;
     if (words.length > 0) {
       const hay = foldText(`${doc.name} ${doc.relatedLabel}`);

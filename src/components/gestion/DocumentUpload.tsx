@@ -2,6 +2,7 @@
 
 import { useRef, useState } from "react";
 import { useRouter } from "next/navigation";
+import { callJson } from "./call";
 import { Button, Field, Input, Modal, Select, Spinner } from "@/components/pro/ui";
 import { Icon } from "@/components/pro/icons";
 import { fmt, type Locale } from "@/lib/i18n/config";
@@ -85,6 +86,7 @@ export default function DocumentUpload({
   recognition,
   locale,
   defaultRelated = "",
+  folderId = null,
 }: {
   classes: Array<{ value: string; label: string }>;
   properties: Array<{ id: string; label: string }>;
@@ -98,6 +100,8 @@ export default function DocumentUpload({
   locale: Locale;
   /** What the piece hangs off when the screen is about it ("property:<id>", "lease:<id>"): a property's page files it there. */
   defaultRelated?: string;
+  /** The folder on screen: a piece added from inside a folder is filed there. */
+  folderId?: string | null;
 }) {
   const router = useRouter();
   const fileInput = useRef<HTMLInputElement>(null);
@@ -215,6 +219,9 @@ export default function DocumentUpload({
       const res = await uploadPiece(file, fields, BACK);
       if (!res) return;
       if (res.ok) {
+        const id = (res.payload as { id?: unknown } | null)?.id;
+        // Filed where the person stands. A piece that could not be filed is still in the register, on its shelf.
+        if (folderId && typeof id === "string") await callJson(`/api/documents/${encodeURIComponent(id)}`, "PATCH", { folderId }, BACK).catch(() => null);
         setNote(labels.saved);
         setOpen(false);
         reset();
