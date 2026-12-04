@@ -4,6 +4,7 @@ import { Badge } from "@/components/pro/ui";
 import { Icon } from "@/components/pro/icons";
 import PropertyPhoto from "@/components/gestion/PropertyPhoto";
 import ModifyMenu from "@/components/gestion/ModifyMenu";
+import CoverAdd from "@/components/gestion/CoverAdd";
 import { propertyMenu } from "@/lib/gestion/property-menu";
 import { dossierOf } from "@/lib/gestion/dossier";
 import { getDatasetId, getDemo } from "@/lib/demo";
@@ -126,13 +127,16 @@ export default async function LotPage({
 
       {/* On a phone: the facts first, one full-width Modifier, the figures with what is owed leading, then the photograph as a wide strip when there is one (e2e/tests/property-phone.spec.ts). */}
       <div className="mb-5 grid grid-cols-1 gap-5 lg:grid-cols-[minmax(0,22rem)_1fr]">
-        <div className={`aspect-[4/3] w-full overflow-hidden rounded-2xl max-sm:order-last max-sm:aspect-[16/9] ${(unit.photoUrl ?? p.photoUrl) ? "" : "max-sm:hidden"}`} data-cover>
+        <div className={`aspect-[4/3] w-full overflow-hidden rounded-2xl max-sm:order-last max-sm:aspect-[16/9] relative ${(unit.photoUrl ?? p.photoUrl) ? "" : "max-sm:hidden"}`} data-cover>
           <PropertyPhoto
             url={unit.photoUrl ?? p.photoUrl}
             kind={unit.kind === "commercial" || unit.kind === "office" ? "commercial" : "apartment"}
+            cover={card.cover}
+            plate
             alt={fmt(d.biens.photoAlt, { property: `${unit.label} · ${p.name}` })}
             rounded="rounded-2xl"
           />
+          {!(unit.photoUrl ?? p.photoUrl) && <CoverAdd propertyId={p.id} unitId={unit.id} labels={{ add: d.modify.coverAdd, sending: d.modify.coverSending, failed: d.modify.failed }} />}
         </div>
         <div className="@container min-w-0 max-sm:flex max-sm:flex-col">
           <div className="flex flex-wrap items-center gap-2 max-sm:order-1">

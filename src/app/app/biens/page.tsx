@@ -7,6 +7,8 @@ import { Pagination } from "@/components/gestion/bits";
 import ListTools from "@/components/gestion/ListTools";
 import PropertyPhoto from "@/components/gestion/PropertyPhoto";
 import { dossierOf } from "@/lib/gestion/dossier";
+import { propertyGlances, type PropertyGlance } from "@/lib/gestion/property-glance";
+import { workspaceScore } from "@/lib/gestion/score-view";
 import { eurosTight, standingText } from "@/lib/gestion/standing-view";
 import { getDemo } from "@/lib/demo";
 import type { DemoData } from "@/lib/demo";
@@ -72,6 +74,46 @@ function OccupancyBadge({ card, d }: { card: PropertyCard; d: Dict }) {
 }
 
 /** The single tenancy: tenant, rent, and whether this month arrived. */
+/**
+ * Three small tiles under the tenancy: the file's open points, the
+ * interventions under way, the pieces on record. A tile takes a colour only
+ * when it asks for something.
+ */
+function Glance({ glance, d, locale }: { glance: PropertyGlance | undefined; d: Dict; locale: Locale }) {
+  if (!glance) return null;
+  const t = d.biens.glance;
+  const tiles: Array<{ key: string; label: string; value: string; tone: "plain" | "quiet" | "warn" | "late" }> = [
+    {
+      key: "compliance",
+      label: t.compliance,
+      value: glance.applicable === 0 ? d.common.none : glance.open === 0 ? t.complianceOk : fmt(t.complianceOpen, { n: formatNumber(glance.open, locale) }),
+      tone: glance.applicable === 0 ? "quiet" : glance.late > 0 ? "late" : glance.open > 0 ? "warn" : "plain",
+    },
+    {
+      key: "requests",
+      label: t.requests,
+      value: glance.requests === 0 ? t.requestsNone : fmt(t.requestsOpen, { n: formatNumber(glance.requests, locale) }),
+      tone: glance.requests === 0 ? "quiet" : "plain",
+    },
+    {
+      key: "documents",
+      label: t.documents,
+      value: glance.documents === 0 ? t.documentsNone : formatNumber(glance.documents, locale),
+      tone: glance.documents === 0 ? "quiet" : "plain",
+    },
+  ];
+  return (
+    <dl className="property-glance" data-glance>
+      {tiles.map((tile) => (
+        <div key={tile.key} data-glance-tile={tile.key} data-tone={tile.tone}>
+          <dt>{tile.label}</dt>
+          <dd>{tile.value}</dd>
+        </div>
+      ))}
+    </dl>
+  );
+}
+
 function SingleTenancy({ line, demo, d, locale }: { line: UnitLine; demo: DemoData; d: Dict; locale: Locale }) {
   const meta = rentStatusMeta(d);
   const owed = standingText(line.standing, d, locale);
@@ -258,6 +300,8 @@ export default async function BiensPage({
           return byName;
         });
   const { rows: filtered, paging } = paginate(ordered, pageRequest(params, CARDS_PAGE));
+  // The cards' glance, read once for the whole list.
+  const glances = propertyGlances(demo, workspaceScore(demo));
   const tri = sort !== "ajout" ? sort : null;
 
   const totals = portfolioTotals(all);
@@ -420,6 +464,8 @@ export default async function BiensPage({
                       url={p.photoUrl}
                       thumbUrl={p.photoThumbUrl}
                       kind={card.kind}
+                      cover={card.cover}
+                      plate
                       alt={fmt(d.biens.photoAlt, { property: p.name })}
                       rounded=""
                     />
@@ -459,6 +505,7 @@ export default async function BiensPage({
                         <BuildingTenancy card={card} demo={demo} d={d} locale={locale} />
                       )}
                     </div>
+                    <Glance glance={glances.get(p.id)} d={d} locale={locale} />
                   </div>
                 </Card>
               </Link>

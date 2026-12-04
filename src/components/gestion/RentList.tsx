@@ -6,6 +6,7 @@ import { useMemo, useState, useTransition, type MouseEvent, type ReactNode } fro
 import { Icon } from "@/components/pro/icons";
 import PropertyPhoto from "@/components/gestion/PropertyPhoto";
 import type { PropertyKind } from "@/lib/gestion/portfolio";
+import type { Cover } from "@/lib/gestion/cover";
 import { useMediaQuery } from "@/lib/hooks";
 import { fmt } from "@/lib/i18n/config";
 import { fold } from "@/lib/fold";
@@ -31,6 +32,8 @@ export interface RentRow {
   photoUrl: string | null;
   photoThumbUrl: string | null;
   kind: PropertyKind;
+  /** The drawing shown until the lot has a photograph. */
+  cover: Cover;
   /** The words a search matches: lot, property, address, tenants, folded to plain lower case. */
   search: string;
 }
@@ -190,7 +193,7 @@ export default function RentList({
                     }
                   >
                     <span aria-hidden className="block h-11 w-11 shrink-0 overflow-hidden rounded-xl">
-                      <PropertyPhoto url={row.photoUrl} thumbUrl={row.photoThumbUrl} kind={row.kind} alt="" rounded="rounded-xl" />
+                      <PropertyPhoto url={row.photoUrl} thumbUrl={row.photoThumbUrl} kind={row.kind} cover={row.cover} alt="" rounded="rounded-xl" />
                     </span>
                     <span className="min-w-0 flex-1">
                       <span className="flex items-baseline justify-between gap-3">
