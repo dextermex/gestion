@@ -58,11 +58,18 @@ export type IconName =
   | "devices"
   | "folder"
   | "arrow-in"
-  | "arrow-out";
+  | "arrow-out"
+  | "bulb";
 
 const PATHS: Record<IconName, React.ReactNode> = {
   "arrow-in": <path d="M17 7 7 17M7 17h8M7 17V9" />,
   "arrow-out": <path d="M7 17 17 7M17 7H9M17 7v8" />,
+  bulb: (
+    <>
+      <path d="M12 3a6 6 0 0 0-3.6 10.8c.7.5 1.1 1.3 1.1 2.2h5c0-.9.4-1.7 1.1-2.2A6 6 0 0 0 12 3z" />
+      <path d="M9.75 18.5h4.5M10.75 21h2.5" />
+    </>
+  ),
   folder: <path d="M3.5 7.5a2 2 0 0 1 2-2h3.6a2 2 0 0 1 1.5.7l.9 1.1a1 1 0 0 0 .8.4h6.2a2 2 0 0 1 2 2v7.8a2 2 0 0 1-2 2h-13a2 2 0 0 1-2-2z" />,
   copy: (
     <>
