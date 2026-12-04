@@ -7,7 +7,7 @@ import { AnimatePresence, MotionConfig, motion, useReducedMotion } from "motion/
 import { useDismiss } from "@/lib/useDismiss";
 import { useOverlayHistory } from "@/lib/overlay-history";
 import { Button, Field, InlineError, Input, Modal, Select } from "@/components/pro/ui";
-import { Icon, type IconName } from "@/components/pro/icons";
+import { Icon } from "@/components/pro/icons";
 import NavigationProgress from "@/components/NavigationProgress";
 import KeepFresh from "@/components/KeepFresh";
 import GestionLogo from "./GestionLogo";
@@ -31,6 +31,10 @@ import { networkProblem, readApiProblem, type ApiProblem } from "@/lib/api-error
 import { isZeroAmount, parseEuroInput } from "@/lib/gestion/euros";
 import { todayISO } from "@/lib/clock";
 import { inSection } from "@/lib/nav-match";
+import { destinations, type NavItem } from "@/lib/gestion/menu";
+import { applyNavPrefs, type NavPrefs } from "@/lib/gestion/nav-prefs";
+
+export { destinations };
 
 /** Everything the shell needs from the active demo dataset, precomputed
  *  server-side in the layout — the client bundle never ships the datasets. */
@@ -62,6 +66,8 @@ export interface ShellData {
   /** The workspace on screen and every workspace the account may open: more than one shows the switch in the rail. */
   workspaceId?: string;
   workspaces?: Array<{ id: string; name: string }>;
+  /** The person's own order of the menu and what they hid; absent, the menu as designed. */
+  navPrefs?: NavPrefs | null;
 }
 
 /* --------------------------------- nav model --------------------------------
@@ -70,104 +76,6 @@ export interface ShellData {
    sections are open on arrival, and the rail stays identical on every
    screen. A section lights up for every path inside it, so /app/baux/b-12
    highlights Baux and /app/financement/simulateur highlights Investir. */
-
-type NavChild = { href: string; label: string; badge?: number };
-type NavItem = {
-  href: string;
-  label: string;
-  icon: IconName;
-  badge?: number;
-  /** The heading of the run of items this one opens ("Au quotidien", "Patrimoine", "Plus"). */
-  section?: string;
-  children?: NavChild[];
-  /** Paths that belong to this section without being listed in it. The
-   *  rental dossier, the meter sheet and the deposit ledger now open from
-   *  the property they concern, so they light Patrimoine up without ever
-   *  taking a line in the rail. */
-  also?: string[];
-};
-
-export function destinations(d: Dict, badges: { review: number; unread: number }, workspaceKind: string, sample: boolean): NavItem[] {
-  // AML/KYC is a cabinet obligation: on an owner-kind workspace the entry
-  // simply does not exist. The screen has no backend on an account's own
-  // data yet, so the rail lists it on a sample cabinet only: nobody is led
-  // to a screen with nothing behind it.
-  const cabinet = workspaceKind !== "owner" && sample;
-  // By how often a landlord needs it: the work of every day first, then the
-  // portfolio (each property, its leases, its people, its papers), then the
-  // rest, folded. Every page has its place; a property's page holds what is
-  // that property's, and each section here holds the same across them all.
-  return [
-    { href: "/app", label: d.nav.home, icon: "dashboard" },
-    { section: d.nav.groupDaily, href: "/app/loyers", label: d.nav.rents, icon: "key" },
-    { href: "/app/messages", label: d.hubs.messages, icon: "messages", badge: badges.unread || undefined },
-    { href: "/app/interventions", label: d.hubs.interventions, icon: "tasks" },
-    { href: "/app/banque", label: d.hubs.banking, icon: "bank", badge: badges.review || undefined },
-    { section: d.nav.groupAssets, href: "/app/biens", label: d.hubs.portfolio, icon: "properties" },
-    { href: "/app/baux", label: d.hubs.leases, icon: "contract" },
-    { href: "/app/contacts", label: d.hubs.people, icon: "contacts" },
-    {
-      href: "/app/documents",
-      label: d.nav.documents,
-      icon: "documents",
-      children: [
-        { href: "/app/documents", label: d.hubs.library },
-        { href: "/app/contrats", label: d.hubs.contracts },
-      ],
-    },
-    {
-      section: d.nav.groupMore,
-      href: "/app/finance",
-      label: d.nav.finances,
-      icon: "euro",
-      children: [
-        { href: "/app/finance", label: d.nav.financeOverview },
-        { href: "/app/charges", label: d.hubs.statements },
-        { href: "/app/fiscalite", label: d.hubs.reports },
-        { href: "/app/rapports", label: d.nav.reportsNav },
-      ],
-    },
-    {
-      href: "/app/conformite",
-      label: d.nav.obligations,
-      icon: "shield-check",
-      children: [
-        { href: "/app/conformite", label: d.nav.deadlines },
-        { href: "/app/garanties", label: d.hubs.deposits },
-        { href: "/app/indexation", label: d.hubs.indexation },
-        { href: "/app/edl", label: d.hubs.edl },
-        { href: "/app/assurances", label: d.hubs.assurances },
-        { href: "/app/compteurs", label: d.hubs.meters },
-        { href: "/app/workflows", label: d.nav.workflows },
-        ...(cabinet ? [{ href: "/app/aml", label: d.hubs.aml }] : []),
-      ],
-    },
-    {
-      href: "/app/emprunts",
-      label: d.nav.invest,
-      icon: "trending-up",
-      // The purchase simulator opens from the loans, the purchase projects and the calculators.
-      also: ["/app/financement"],
-      children: [
-        { href: "/app/emprunts", label: d.nav.mortgages },
-        { href: "/app/acquisitions", label: d.nav.acquisitions },
-        { href: "/app/calculateurs", label: d.nav.calculatorsNav },
-      ],
-    },
-    {
-      href: "/app/reglages",
-      label: d.nav.settings,
-      icon: "settings",
-      also: ["/app/compte"],
-      children: [
-        { href: "/app/reglages", label: d.hubs.general },
-        { href: "/app/abonnement", label: d.hubs.subscription },
-        { href: "/app/utilisateurs", label: d.hubs.users },
-        { href: "/app/integrations", label: d.hubs.integrations },
-      ],
-    },
-  ];
-}
 
 /** Every path prefix that lights a section up. */
 function matchesOf(i: NavItem): string[] {
@@ -191,6 +99,7 @@ function navigable(nav: NavItem[]): Array<{ href: string; label: string }> {
   };
   for (const i of nav) {
     for (const entry of i.children ?? [{ href: i.href, label: i.label }]) add(entry.href, entry.label);
+    for (const entry of i.palette ?? []) add(entry.href, entry.label);
   }
   return out;
 }
@@ -286,11 +195,14 @@ export default function GestionShell({
   }, [router]);
   const reduced = useReducedMotion();
 
-  const NAV = useMemo(
+  // The whole menu, and the one this person arranged (Paramètres, Navigation). The palette
+  // routes to every destination, hidden or not: hiding tidies the rail, it closes nothing.
+  const ALL_NAV = useMemo(
     () => destinations(d, shell.badges, shell.workspaceKind, shell.sampleCabinet !== null),
     [d, shell.badges, shell.workspaceKind, shell.sampleCabinet],
   );
-  const NAVIGABLE = useMemo(() => navigable(NAV), [NAV]);
+  const NAV = useMemo(() => applyNavPrefs(ALL_NAV, shell.navPrefs), [ALL_NAV, shell.navPrefs]);
+  const NAVIGABLE = useMemo(() => navigable(ALL_NAV), [ALL_NAV]);
 
   // The rail opens flat; a group shows its rooms once the person is in it or
   // opens it. Explicit choices last for this visit.

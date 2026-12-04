@@ -27,7 +27,7 @@ let leaseId = "";
 let noticeId = "";
 let token = "";
 
-const deliveries = (page: Parameters<typeof signIn>[0], kind: string) => page.locator(`[data-deliveries] li[data-delivery="${kind}"]`);
+const deliveries = (page: Parameters<typeof signIn>[0], kind: string) => page.locator(`[data-deliveries] [data-delivery="${kind}"]`);
 
 test("the owner lets a house", async ({ page }) => {
   await signUp(page, owner);
@@ -38,7 +38,7 @@ test("the owner lets a house", async ({ page }) => {
 
 test("the deployment cannot send and says so; a produced notice is mailed to the tenant and recorded", async ({ page }) => {
   await signIn(page, owner.email);
-  await page.goto("/app/reglages");
+  await page.goto("/app/reglages/envois");
   await expect(page.locator('[data-mail-configured="no"]')).toBeVisible();
   await expect(page.locator("[data-deliveries-empty]")).toBeVisible();
   // The lessor named and the template validated, from the routes the screen calls.
@@ -68,7 +68,7 @@ test("the deployment cannot send and says so; a produced notice is mailed to the
   const again = page.locator('[data-doc-kind="rent_notice"]').first();
   await expect(again.getByRole("status")).toContainText(`Consigné pour ${tenant.email}`);
 
-  await page.goto("/app/reglages");
+  await page.goto("/app/reglages/envois");
   const row = deliveries(page, "document");
   await expect(row).toHaveCount(1);
   await expect(row).toContainText("Avis d'échéance");
@@ -82,12 +82,13 @@ test("the deployment cannot send and says so; a produced notice is mailed to the
 test("the desk's word warns the tenant until the workspace turns it off; the tenant's word and request warn the desk", async ({ page }) => {
   await signIn(page, owner.email);
   expect((await page.request.post(`/api/baux/${leaseId}/messages`, { data: { body: "Bonjour Ben, bienvenue dans votre logement." } })).ok()).toBe(true);
-  await page.goto("/app/reglages");
+  await page.goto("/app/reglages/envois");
   const toTenant = deliveries(page, "message");
   await expect(toTenant).toHaveCount(1);
   await expect(toTenant).toContainText("Nouveau message de");
   await expect(toTenant).toContainText(tenant.email);
   // Off, from the form: the next word goes through, nobody is mailed.
+  await page.goto("/app/reglages");
   await page.locator("[data-settings-notify-tenant]").uncheck();
   const off = page.waitForResponse((r) => r.url().endsWith("/api/reglages") && r.request().method() === "PATCH");
   await page.locator("#settings-form").getByRole("button", { name: "Enregistrer", exact: true }).click();
@@ -95,6 +96,7 @@ test("the desk's word warns the tenant until the workspace turns it off; the ten
   expect((await page.request.post(`/api/baux/${leaseId}/messages`, { data: { body: "Un second mot." } })).ok()).toBe(true);
   await page.reload();
   await expect(page.locator("[data-settings-notify-tenant]")).not.toBeChecked();
+  await page.goto("/app/reglages/envois");
   await expect(deliveries(page, "message")).toHaveCount(1);
 
   // The tenant, from their own account: a word, then a request.
@@ -111,7 +113,7 @@ test("the desk's word warns the tenant until the workspace turns it off; the ten
 
   // The desk finds both, at the address it gave in Réglages.
   await signIn(page, owner.email);
-  await page.goto("/app/reglages");
+  await page.goto("/app/reglages/envois");
   const toDesk = page.locator(`[data-deliveries] li`).filter({ hasText: owner.email });
   await expect(toDesk).toHaveCount(2);
   await expect(deliveries(page, "message").filter({ hasText: owner.email })).toContainText(`Message de ${tenant.first} ${tenant.last}`);

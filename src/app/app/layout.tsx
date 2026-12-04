@@ -27,6 +27,7 @@ import { signupUnfinished } from "@/lib/signup/model";
 import { quickLeaseOptions } from "@/lib/gestion/quick-lease";
 import { paymentLeases } from "@/lib/gestion/ledger";
 import { latestMoment, unreadSignature } from "@/lib/gestion/threads";
+import { storedNavPrefs } from "@/lib/gestion/nav-prefs";
 
 export const metadata: Metadata = {
   title: "Morada Gestion",
@@ -212,6 +213,8 @@ export default async function AppLayout({ children }: { children: React.ReactNod
     // The workspaces the account may open, for the switch in the rail: shown only when there are several, never on a sample cabinet.
     workspaceId: workspace.id,
     workspaces: sampleCabinet === null && identity.workspaces.length > 1 ? identity.workspaces.map((w) => ({ id: w.id, name: w.name })) : [],
+    // The person's own menu, on their own data only: a sample cabinet shows the menu as designed.
+    navPrefs: sampleCabinet === null ? storedNavPrefs(session?.metadata) : null,
   };
 
   return (

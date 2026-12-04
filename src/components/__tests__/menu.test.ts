@@ -10,9 +10,13 @@ import { en } from "@/lib/i18n/en";
  * a way in from it: a page reached only through another page's link is a
  * page nobody finds.
  */
-const ROUTES = readdirSync("src/app/app", { withFileTypes: true })
-  .filter((e) => e.isDirectory() && !e.name.startsWith("[") && existsSync(`src/app/app/${e.name}/page.tsx`))
-  .map((e) => `/app/${e.name}`);
+/** The pages directly under `dir`, a route group "(name)" read through: it groups files, not addresses. */
+function pagesUnder(dir: string): string[] {
+  return readdirSync(dir, { withFileTypes: true })
+    .filter((e) => e.isDirectory() && !e.name.startsWith("["))
+    .flatMap((e) => (e.name.startsWith("(") ? pagesUnder(`${dir}/${e.name}`) : existsSync(`${dir}/${e.name}/page.tsx`) ? [`/app/${e.name}`] : []));
+}
+const ROUTES = pagesUnder("src/app/app");
 
 const reach = (nav: ReturnType<typeof destinations>) => new Set(nav.flatMap((i) => [i.href, ...(i.children?.map((c) => c.href) ?? []), ...(i.also ?? [])]));
 
