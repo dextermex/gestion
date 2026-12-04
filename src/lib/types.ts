@@ -312,6 +312,23 @@ export function formatDateTime(iso: string | null | undefined, locale: Locale = 
   return d.toLocaleString(INTL_LOCALE[locale], { day: "numeric", month: "short", year: "numeric", hour: "2-digit", minute: "2-digit", timeZone: zoned ? LUX_TIME_ZONE : "UTC" });
 }
 
+/** The hour of an instant ("14:32"), on the same clock as `formatDateTime`. */
+export function formatTime(iso: string | null | undefined, locale: Locale = "fr"): string {
+  if (!iso) return "—";
+  const zoned = /(Z|[+-]\d{2}:?\d{2})$/.test(iso);
+  const d = new Date(zoned ? iso : `${iso.slice(0, 19)}Z`);
+  if (Number.isNaN(d.getTime())) return "—";
+  return d.toLocaleTimeString(INTL_LOCALE[locale], { hour: "2-digit", minute: "2-digit", timeZone: zoned ? LUX_TIME_ZONE : "UTC" });
+}
+
+/** The calendar day of an instant (YYYY-MM-DD) on that clock: what a list grouped by day groups by. */
+export function dayOfInstant(iso: string): string {
+  const zoned = /(Z|[+-]\d{2}:?\d{2})$/.test(iso);
+  const d = new Date(zoned ? iso : `${iso.slice(0, 19)}Z`);
+  if (Number.isNaN(d.getTime())) return iso.slice(0, 10);
+  return d.toLocaleDateString("en-CA", { timeZone: zoned ? LUX_TIME_ZONE : "UTC" });
+}
+
 export function formatMonth(isoMonth: string, locale: Locale = "fr"): string {
   const d = new Date(isoMonth.length === 7 ? `${isoMonth}-01T00:00:00` : isoMonth + "T00:00:00");
   const s = dateInWords(d, locale, { month: "long", year: "numeric" });
