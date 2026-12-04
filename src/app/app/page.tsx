@@ -9,7 +9,7 @@ import { getDemo } from "@/lib/demo";
 import { getIdentity } from "@/lib/workspace";
 import { euros, eurosWhole, formatDate, formatMonth } from "@/lib/types";
 import { getI18n } from "@/lib/i18n";
-import { fmt } from "@/lib/i18n/config";
+import { fmt, plural } from "@/lib/i18n/config";
 import { cpeExpiryDeadline, vacancyClock } from "@/domain/compliance/deadlines";
 import { computeSettlement } from "@/domain/deposits/settlement";
 import { monthlyCashflow } from "@/domain/finance/cashflow";
@@ -18,6 +18,12 @@ import { monthWindow } from "@/lib/months";
 import { isOverdue } from "@/lib/gestion/ledger";
 import { buildRentBook } from "@/lib/gestion/rent-book";
 import { eurosTight, monthsInWords } from "@/lib/gestion/standing-view";
+import ScoreMatrix from "@/components/gestion/ScoreMatrix";
+import { workspaceScore } from "@/lib/gestion/score-view";
+import { scoreMatrixLabels, scoreReason, scoreSummary } from "@/lib/gestion/score-labels";
+
+/** How many properties the dashboard's matrix shows: the ones with the most to act on. The rest is one tap away. */
+const SCORE_ROWS = 5;
 
 /**
  * Aujourd'hui: the command center. Every block is DERIVED — a row appears
@@ -293,6 +299,11 @@ export default async function DashboardPage({ searchParams }: { searchParams: Pr
 
   const firstName = (identity?.displayName ?? ORG.managerName ?? "").split(" ")[0] || ORG.shortName;
 
+  // ── The file's score: what the records allow to show, the properties with the most to act on first ──
+  const score = workspaceScore(demo);
+  const scoreLine = scoreSummary(d, locale, score);
+  const scoreShown = score.rows.slice(0, SCORE_ROWS);
+
   const pct = expected === 0 ? 0 : Math.round((collected / expected) * 100);
   const at = pastMonths.indexOf(shownMonth);
   const iconOf = (href: string) => (href.includes("banque") ? "bank" : href.includes("garanties") ? "shield-check" : href.includes("loyers") ? "alert" : href.includes("indexation") ? "trending-up" : "calendar") as IconName;
@@ -365,6 +376,26 @@ export default async function DashboardPage({ searchParams }: { searchParams: Pr
           {fmt(d.home.lotsChip, { let: occupiedCount, total: lettable.length })}
         </HeroChip>
       </Hero>
+
+      {score.score !== null && (
+        <Section title={d.score.title} action={<Link href="/app/conformite/score" className="text-sm font-semibold text-brand-700 hover:underline max-sm:inline-flex max-sm:min-h-10 max-sm:items-center">{d.score.seeMatrix}</Link>}>
+          <div className="score-card" data-score={score.score}>
+            <div className="score-side">
+              <HeroRing fraction={score.score / 100} value={scoreLine.value} label={scoreLine.label} sub={scoreLine.sub} />
+              <p className="score-note">{d.score.note}</p>
+            </div>
+            <div className="min-w-0">
+              <ScoreMatrix rows={scoreShown} labels={scoreMatrixLabels(d)} reasonOf={scoreReason(d, locale)} />
+              {score.rows.length > scoreShown.length && (
+                <Link href="/app/conformite/score" className="score-more" data-score-more>
+                  {plural(locale, score.rows.length - scoreShown.length, d.score.moreOne, d.score.moreMany)}
+                  <Icon name="chevron-right" size={14} />
+                </Link>
+              )}
+            </div>
+          </div>
+        </Section>
+      )}
 
       <div className="grid grid-cols-1 gap-9 lg:grid-cols-[minmax(0,1.2fr)_minmax(0,1fr)] lg:gap-10">
         <Section title={d.dash.todoTitle} className="min-w-0 lg:order-2">

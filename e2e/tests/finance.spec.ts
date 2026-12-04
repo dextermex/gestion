@@ -40,6 +40,26 @@ test("the owner lets a house", async ({ page }) => {
   await letLot(page, unitId, tenant);
 });
 
+test("the dashboard scores the file: a line for the house, what is missing named, the matrix one tap away", async ({ page }) => {
+  await signIn(page, owner.email);
+  await page.goto("/app");
+  await foldGettingStarted(page);
+  const card = page.locator("[data-score]");
+  await expect(card).toBeVisible();
+  const row = card.locator("[data-score-row]");
+  await expect(row).toHaveCount(1);
+  await expect(row).toContainText(houseName);
+  // A house just let: no policy on record yet, and the cell opens where one is added.
+  const insurance = row.locator('[data-score-cell="insurance"]');
+  await expect(insurance).toHaveAttribute("data-score-state", "todo");
+  await expect(insurance.getByRole("link")).toHaveAttribute("href", "/app/assurances");
+  await expect(row.locator('[data-score-cell="lease"]')).not.toHaveAttribute("data-score-state", "na");
+  await page.getByRole("link", { name: "Voir la matrice" }).click();
+  await expect(page).toHaveURL(/\/app\/conformite\/score$/);
+  await expect(page.locator("[data-score-page] [data-score-row]")).toHaveCount(1);
+  await expect(page.locator("[data-score-how] li")).toHaveCount(7);
+});
+
 test("documents: a piece uploaded from the register, read back through its signed address, the wrong kind and a foreign record refused", async ({ page }) => {
   await signIn(page, owner.email);
   await page.goto("/app/documents");
