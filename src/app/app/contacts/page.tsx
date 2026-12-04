@@ -1,19 +1,28 @@
 import Link from "next/link";
 import { Badge, Card, PageHeader } from "@/components/pro/ui";
-import { MetaBadge } from "@/components/gestion/bits";
+import { MetaBadge, Pagination } from "@/components/gestion/bits";
+import ListTools from "@/components/gestion/ListTools";
 import { getDemo } from "@/lib/demo";
 import { amlTierMeta, contactRoleMeta, initials, type ContactRole } from "@/lib/types";
 import { getI18n } from "@/lib/i18n";
 import { fmt } from "@/lib/i18n/config";
+import { fold } from "@/lib/fold";
+import { pageRequest } from "@/lib/demo/scope";
+import { TOOLS_FROM, addressOf, byLabel, matchesAll, paginate, queryWords, sortOf } from "@/lib/gestion/volume";
+
+/** The orders the directory can take (`?tri=`): as recorded by default, or by name. */
+const SORTS = ["ajout", "nom"] as const;
+/** Tenancies that place a person in a lot today. */
+const LIVE = new Set(["active", "notice"]);
 
 export default async function ContactsPage({
   searchParams,
 }: {
-  searchParams: Promise<{ role?: string }>;
+  searchParams: Promise<{ role?: string; q?: string; tri?: string; page?: string; taille?: string }>;
 }) {
   const params = await searchParams;
   const { d } = await getI18n();
-  const { CONTACTS } = await getDemo();
+  const { CONTACTS, LEASES, leaseUnitLabel } = await getDemo();
   const roleMeta = contactRoleMeta(d);
   const amlMeta = amlTierMeta(d);
 
@@ -25,7 +34,30 @@ export default async function ContactsPage({
     { id: "lead", label: d.contacts.facetLeads, role: "lead" },
   ];
   const facet = facets.find((f) => f.id === params.role) ?? facets[0];
-  const rows = facet.role ? CONTACTS.filter((c) => c.roles.includes(facet.role!)) : CONTACTS;
+  const inFacet = facet.role ? CONTACTS.filter((c) => c.roles.includes(facet.role!)) : CONTACTS;
+
+  // Where each tenant lives today, read once from the leases in force: with a few hundred tenants, the name
+  // alone no longer says which Müller this is.
+  const homeOf = new Map<string, string>();
+  for (const l of LEASES) {
+    if (!LIVE.has(l.status)) continue;
+    for (const id of l.tenantContactIds) if (!homeOf.has(id)) homeOf.set(id, leaseUnitLabel(l));
+  }
+
+  const query = (params.q ?? "").trim();
+  const words = queryWords(query);
+  const found =
+    words.length === 0
+      ? inFacet
+      : inFacet.filter((c) => matchesAll(fold(`${c.name} ${c.email ?? ""} ${c.phone ?? ""} ${homeOf.get(c.id) ?? ""}`), words));
+  const sort = sortOf(params.tri, SORTS, "ajout");
+  const ordered = sort === "nom" ? [...found].sort((a, b) => byLabel(a.name, b.name)) : found;
+  const { rows, paging } = paginate(ordered, pageRequest(params));
+  const kept = { role: facet.id === "all" ? null : facet.id };
+  const tri = sort !== "ajout" ? sort : null;
+  /** A view's address: the search and the order follow the person from one role to the next. */
+  const facetHref = (id: string) => addressOf("/app/contacts", { role: id === "all" ? null : id, q: query, tri });
+  const pageHref = (page: number) => addressOf("/app/contacts", { ...kept, q: query, tri, page: page > 1 ? page : null, taille: params.taille ?? null });
 
   const counts = Object.fromEntries(
     facets.map((f) => [f.id, f.role ? CONTACTS.filter((c) => c.roles.includes(f.role!)).length : CONTACTS.length]),
@@ -39,7 +71,7 @@ export default async function ContactsPage({
         {facets.map((f) => (
           <Link
             key={f.id}
-            href={f.id === "all" ? "/app/contacts" : `/app/contacts?role=${f.id}`}
+            href={facetHref(f.id)}
             aria-current={f.id === facet.id ? "page" : undefined}
             className={
               "flex shrink-0 items-center gap-1.5 rounded-full px-3.5 py-1.5 text-sm font-medium transition max-sm:min-h-11 " +
@@ -55,6 +87,23 @@ export default async function ContactsPage({
           </Link>
         ))}
       </div>
+
+      {(CONTACTS.length > TOOLS_FROM || query !== "") && (
+        <ListTools
+          base="/app/contacts"
+          keep={kept}
+          q={query}
+          sort={{
+            value: sort,
+            fallback: "ajout",
+            options: [
+              { value: "ajout", label: d.volume.sortAdded },
+              { value: "nom", label: d.volume.sortName },
+            ],
+          }}
+          labels={{ search: d.volume.searchContacts, sort: d.volume.sortAria, reset: d.common.resetFilters }}
+        />
+      )}
 
       <Card className="overflow-hidden">
         <ul className="divide-y divide-sand-100">
@@ -75,6 +124,7 @@ export default async function ContactsPage({
                 <div className="min-w-0 flex-1">
                   <p className="truncate text-sm font-semibold text-ink">{c.name}</p>
                   <p className="truncate text-xs text-ink-soft">
+                    {homeOf.has(c.id) && <span data-contact-home>{`${homeOf.get(c.id)} \u00b7 `}</span>}
                     {c.email ?? c.phone ?? d.common.none}
                     {c.residency === "non_resident" &&
                       ` · ${fmt(d.contacts.nonResident, { country: c.country ?? d.common.none })}`}
@@ -108,6 +158,12 @@ export default async function ContactsPage({
           </div>
         )}
       </Card>
+      {rows.length > 0 && (paging.pages > 1 || query !== "") && (
+        <div className="crm-doc-foot">
+          <p className="crm-bank-count" data-list-count>{fmt(d.volume.rowsShown, { from: (paging.page - 1) * paging.size + 1, to: (paging.page - 1) * paging.size + rows.length, total: paging.total })}</p>
+          <Pagination page={paging.page} pages={paging.pages} hrefFor={pageHref} labels={{ prev: d.common.pagePrev, next: d.common.pageNext, pageOf: fmt(d.common.pageOf, { page: paging.page, pages: paging.pages }) }} />
+        </div>
+      )}
 
       <div className="mt-5 grid grid-cols-1 gap-4 sm:grid-cols-3">
         <Badge className="justify-start gap-2 bg-white px-4 py-3 text-ink-soft shadow-sm">

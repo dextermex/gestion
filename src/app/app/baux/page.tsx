@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { Card, EmptyState, PageHeader } from "@/components/pro/ui";
-import { MetaBadge } from "@/components/gestion/bits";
+import { MetaBadge, Pagination } from "@/components/gestion/bits";
+import ListTools from "@/components/gestion/ListTools";
 import { ChipLink } from "@/components/gestion/filters";
 import QuerySelect from "@/components/gestion/QuerySelect";
 import { getDemo } from "@/lib/demo";
@@ -11,6 +12,10 @@ import { leaseStanding } from "@/lib/gestion/ledger";
 import { eurosTight } from "@/lib/gestion/standing-view";
 import { leaseAhead, type LeaseAhead } from "@/lib/gestion/lease-ahead";
 import { fmt } from "@/lib/i18n/config";
+import { fold } from "@/lib/fold";
+import { pageRequest } from "@/lib/demo/scope";
+import { TOOLS_FROM, addressOf, byLabel, matchesAll, paginate, queryWords, sortOf } from "@/lib/gestion/volume";
+import type { DemoRentPeriod } from "@/lib/demo/data";
 
 const STATUS_PARAM: Record<string, LeaseStatus> = {
   actifs: "active",
@@ -19,11 +24,13 @@ const STATUS_PARAM: Record<string, LeaseStatus> = {
 };
 /** The view of what comes next: the tenancies with an end or an indexation inside the window, nearest first. */
 const AHEAD_PARAM = "avenir";
+/** The orders the list can take (`?tri=`): the lot's label by default, as a register is read. */
+const SORTS = ["bien", "locataire", "loyer", "debut", "retard"] as const;
 
 export default async function BauxPage({
   searchParams,
 }: {
-  searchParams: Promise<{ statut?: string; bien?: string }>;
+  searchParams: Promise<{ statut?: string; bien?: string; q?: string; tri?: string; page?: string; taille?: string }>;
 }) {
   const params = await searchParams;
   const { locale, d } = await getI18n();
@@ -39,15 +46,39 @@ export default async function BauxPage({
   const withAhead = all.filter((l) => aheadOf.get(l.id)).sort((a, b) => aheadOf.get(a.id)!.date.localeCompare(aheadOf.get(b.id)!.date));
   const ahead = params.statut === AHEAD_PARAM;
   const statusFilter = STATUS_PARAM[params.statut ?? ""];
-  const rows = ahead ? withAhead : statusFilter ? all.filter((l) => l.status === statusFilter) : all;
-  /** A view's address, the property kept. */
-  const hrefFor = (statut: string | null, bien: string | null = property?.id ?? null) => {
-    const q = new URLSearchParams();
-    if (statut) q.set("statut", statut);
-    if (bien) q.set("bien", bien);
-    const qs = q.toString();
-    return qs ? `/app/baux?${qs}` : "/app/baux";
-  };
+  const inView = ahead ? withAhead : statusFilter ? all.filter((l) => l.status === statusFilter) : all;
+
+  // Each lease's rent periods, gathered once: what a row owes is read from its own months, not from every month of
+  // the portfolio for every row.
+  const periodsOf = new Map<string, DemoRentPeriod[]>();
+  for (const rp of RENT_PERIODS) {
+    const list = periodsOf.get(rp.leaseId);
+    if (list) list.push(rp);
+    else periodsOf.set(rp.leaseId, [rp]);
+  }
+  const owedOf = (id: string): number => leaseStanding(id, periodsOf.get(id) ?? [], TODAY, LEASE_CREDITS[id] ?? 0).overdueCents;
+
+  // The words of the search (a lot, a property, a tenant), then the order, then one page of it.
+  const query = (params.q ?? "").trim();
+  const words = queryWords(query);
+  const found = words.length === 0 ? inView : inView.filter((l) => matchesAll(fold(`${leaseUnitLabel(l)} ${leaseTenantNames(l).join(" ")}`), words));
+  const sort = sortOf(params.tri, SORTS, "bien");
+  const owedForSort = sort === "retard" ? new Map(found.map((l) => [l.id, owedOf(l.id)])) : null;
+  const ordered = ahead && !params.tri
+    ? found // what comes next keeps its own order: the nearest date first
+    : [...found].sort((a, b) => {
+        const byUnit = byLabel(leaseUnitLabel(a), leaseUnitLabel(b));
+        if (sort === "locataire") return byLabel(leaseTenantNames(a).join(", "), leaseTenantNames(b).join(", ")) || byUnit;
+        if (sort === "loyer") return b.rentCents + b.chargesCents - (a.rentCents + a.chargesCents) || byUnit;
+        if (sort === "debut") return b.startDate.localeCompare(a.startDate) || byUnit;
+        if (sort === "retard") return (owedForSort!.get(b.id) ?? 0) - (owedForSort!.get(a.id) ?? 0) || byUnit;
+        return byUnit;
+      });
+  const { rows, paging } = paginate(ordered, pageRequest(params));
+  const kept = { statut: params.statut ?? null, bien: property?.id ?? null };
+  /** A view's address, the property kept; the search and the order follow, the page starts again. */
+  const hrefFor = (statut: string | null, bien: string | null = property?.id ?? null) => addressOf("/app/baux", { statut, bien, q: query, tri: params.tri && sort !== "bien" ? sort : null });
+  const pageHref = (page: number) => addressOf("/app/baux", { ...kept, q: query, tri: sort !== "bien" ? sort : null, page: page > 1 ? page : null, taille: params.taille ?? null });
   const aheadWords = (a: LeaseAhead): string =>
     a.kind === "ends" ? fmt(a.notice ? d.baux.aheadNotice : d.baux.aheadEnds, { date: formatDate(a.date, locale) }) : a.kind === "indexation_now" ? d.baux.aheadIndexNow : fmt(d.baux.aheadIndexFrom, { date: formatDate(a.date, locale) });
 
@@ -101,6 +132,26 @@ export default async function BauxPage({
         </div>
       )}
 
+      {(all.length > TOOLS_FROM || query !== "") && (
+        <ListTools
+          base="/app/baux"
+          keep={kept}
+          q={query}
+          sort={{
+            value: sort,
+            fallback: "bien",
+            options: [
+              { value: "bien", label: d.volume.sortLeaseUnit },
+              { value: "locataire", label: d.volume.sortLeaseTenant },
+              { value: "loyer", label: d.volume.sortLeaseRent },
+              { value: "debut", label: d.volume.sortLeaseStart },
+              { value: "retard", label: d.volume.sortLeaseOwed },
+            ],
+          }}
+          labels={{ search: d.volume.searchLeases, sort: d.volume.sortAria, reset: d.common.resetFilters }}
+        />
+      )}
+
       {all.length === 0 ? (
         // No lease at all: say so, and where one starts. The reset link below is for a filter that matched nothing.
         <EmptyState
@@ -142,7 +193,7 @@ export default async function BauxPage({
               <tbody>
                 {rows.map((l) => {
                   // Past its due dates, every month together: the same reading as Loyers and the property.
-                  const owedCents = leaseStanding(l.id, RENT_PERIODS, TODAY, LEASE_CREDITS[l.id] ?? 0).overdueCents;
+                  const owedCents = owedForSort?.get(l.id) ?? owedOf(l.id);
                   return (
                     <tr key={l.id} className="border-b border-sand-50 last:border-0 hover:bg-sand-50/50">
                       <td className="px-4 py-3">
@@ -200,6 +251,12 @@ export default async function BauxPage({
             </table>
           </div>
         </Card>
+      )}
+      {rows.length > 0 && (paging.pages > 1 || query !== "") && (
+        <div className="crm-doc-foot">
+          <p className="crm-bank-count" data-list-count>{fmt(d.volume.rowsShown, { from: (paging.page - 1) * paging.size + 1, to: (paging.page - 1) * paging.size + rows.length, total: paging.total })}</p>
+          <Pagination page={paging.page} pages={paging.pages} hrefFor={pageHref} labels={{ prev: d.common.pagePrev, next: d.common.pageNext, pageOf: fmt(d.common.pageOf, { page: paging.page, pages: paging.pages }) }} />
+        </div>
       )}
     </div>
   );

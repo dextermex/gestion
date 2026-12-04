@@ -3,6 +3,8 @@ import { Badge, Card, EmptyState, PageHeader } from "@/components/pro/ui";
 import { buttonClass } from "@/components/pro/button-class";
 import { Icon } from "@/components/pro/icons";
 import { ChipLink } from "@/components/gestion/filters";
+import { Pagination } from "@/components/gestion/bits";
+import ListTools from "@/components/gestion/ListTools";
 import PropertyPhoto from "@/components/gestion/PropertyPhoto";
 import { dossierOf } from "@/lib/gestion/dossier";
 import { eurosTight, standingText } from "@/lib/gestion/standing-view";
@@ -11,11 +13,16 @@ import type { DemoData } from "@/lib/demo";
 import {
   buildPortfolio,
   occupancyOf,
+  portfolioTotals,
+  propertyHay,
   type PropertyCard,
   type PropertyKind,
   type UnitLine,
 } from "@/lib/gestion/portfolio";
-import { eurosWhole, formatDate, formatMonth, rentStatusMeta } from "@/lib/types";
+import { euros, eurosWhole, formatDate, formatMonth, formatNumber, formatPct, rentStatusMeta } from "@/lib/types";
+import { fold } from "@/lib/fold";
+import { pageRequest } from "@/lib/demo/scope";
+import { CARDS_PAGE, TOOLS_FROM, addressOf, byLabel, matchesAll, paginate, queryWords, sortOf } from "@/lib/gestion/volume";
 import { getI18n } from "@/lib/i18n";
 import { fmt, plural, type Locale } from "@/lib/i18n/config";
 import type { Dict } from "@/lib/i18n";
@@ -29,6 +36,11 @@ import type { Dict } from "@/lib/i18n";
  * property page. The figures come from the portfolio projection, so a sample
  * cabinet and a real account compute the same way.
  */
+
+/** The orders the portfolio can take (`?tri=`): as recorded by default. */
+const SORTS = ["ajout", "nom", "lots", "vacants", "loyer", "retard"] as const;
+/** Dossiers in preparation named on a building's card before the rest is counted. */
+const DRAFTS_SHOWN = 2;
 
 const KIND_PARAM: Record<string, PropertyKind> = {
   immeubles: "building",
@@ -156,13 +168,18 @@ function BuildingTenancy({ card, demo, d, locale }: { card: PropertyCard; demo: 
         {" \u00b7 "}
         {plural(locale, card.vacant, d.biens.vacantOneN, d.biens.vacantManyN)}
       </p>
-      {drafts.map(({ line, progress }) => (
+      {drafts.slice(0, DRAFTS_SHOWN).map(({ line, progress }) => (
         <p key={line.unit.id} className="mt-1 truncate text-sm tabular-nums text-ink-soft">
           {line.unit.label}
           {" \u00b7 "}
           {fmt(d.biens.draftProgress, { done: progress.done, total: progress.total })}
         </p>
       ))}
+      {drafts.length > DRAFTS_SHOWN && (
+        <p className="mt-1 text-sm tabular-nums text-ink-soft" data-drafts-more>
+          {plural(locale, drafts.length - DRAFTS_SHOWN, d.volume.moreDraftsOne, d.volume.moreDraftsMany)}
+        </p>
+      )}
       {total > 0 ? (
         <>
           <p className="mt-2.5 text-xs font-semibold uppercase tracking-wide text-ink-soft">
@@ -211,7 +228,7 @@ function monthOf(card: PropertyCard): string {
 export default async function BiensPage({
   searchParams,
 }: {
-  searchParams: Promise<{ type?: string; occupation?: string }>;
+  searchParams: Promise<{ type?: string; occupation?: string; q?: string; tri?: string; page?: string; taille?: string }>;
 }) {
   const params = await searchParams;
   const { locale, d } = await getI18n();
@@ -220,25 +237,36 @@ export default async function BiensPage({
 
   const kindFilter = KIND_PARAM[params.type ?? ""];
   const vacantOnly = params.occupation === "vacants";
-  const filtered = all
+  const inView = all
     .filter((c) => (kindFilter ? c.kind === kindFilter : true))
     .filter((c) => (vacantOnly ? c.vacant > 0 : true));
 
-  const totals = {
-    properties: all.length,
-    occupied: all.reduce((a, c) => a + c.occupied, 0),
-    vacant: all.reduce((a, c) => a + c.vacant, 0),
-    rent: all.reduce((a, c) => a + c.monthlyCents, 0),
-  };
+  // The words of the search (a name, a street, a lot, a tenant), then the order, then one page of cards.
+  const query = (params.q ?? "").trim();
+  const words = queryWords(query);
+  const found = words.length === 0 ? inView : inView.filter((c) => matchesAll(fold(propertyHay(c)), words));
+  const sort = sortOf(params.tri, SORTS, "ajout");
+  const ordered =
+    sort === "ajout"
+      ? found
+      : [...found].sort((a, b) => {
+          const byName = byLabel(a.property.name, b.property.name);
+          if (sort === "lots") return b.lots.length - a.lots.length || byName;
+          if (sort === "vacants") return b.vacant - a.vacant || byName;
+          if (sort === "loyer") return b.monthlyCents - a.monthlyCents || byName;
+          if (sort === "retard") return b.owed.overdueCents - a.owed.overdueCents || byName;
+          return byName;
+        });
+  const { rows: filtered, paging } = paginate(ordered, pageRequest(params, CARDS_PAGE));
+  const tri = sort !== "ajout" ? sort : null;
+
+  const totals = portfolioTotals(all);
 
   const countOf = (k: PropertyKind) => all.filter((c) => c.kind === k).length;
-  const href = (type: string | undefined, vacant: boolean) => {
-    const q = new URLSearchParams();
-    if (type) q.set("type", type);
-    if (vacant) q.set("occupation", "vacants");
-    const s = q.toString();
-    return `/app/biens${s ? `?${s}` : ""}`;
-  };
+  const kept = { type: params.type ?? null, occupation: vacantOnly ? "vacants" : null };
+  /** A view's address: the search and the order follow, the page starts again. */
+  const href = (type: string | undefined, vacant: boolean) => addressOf("/app/biens", { type, occupation: vacant ? "vacants" : null, q: query, tri });
+  const pageHref = (page: number) => addressOf("/app/biens", { ...kept, q: query, tri, page: page > 1 ? page : null, taille: params.taille ?? null });
   const chips: Array<{ slug?: string; label: string; value: number }> = [
     { label: d.biens.filterAll, value: all.length },
     { slug: "immeubles", label: d.biens.filterBuilding, value: countOf("building") },
@@ -278,11 +306,32 @@ export default async function BiensPage({
     );
   }
 
-  const kpis: Array<{ label: string; value: string; icon: "properties" | "user" | "key" | "euro" }> = [
-    { label: d.biens.kpiTotal, value: String(totals.properties), icon: "properties" },
-    { label: d.biens.kpiOccupied, value: String(totals.occupied), icon: "user" },
-    { label: d.biens.kpiVacant, value: String(totals.vacant), icon: "key" },
-    { label: d.biens.kpiRent, value: eurosWhole(totals.rent, locale), icon: "euro" },
+  // Under each figure, what a larger portfolio is read by: its lots and area, its occupancy rate, its rent per
+  // square metre. A line appears only when there is something to say (several lots, a known area).
+  const several = totals.lots > totals.properties;
+  const kpis: Array<{ label: string; value: string; icon: "properties" | "user" | "key" | "euro"; sub?: string }> = [
+    {
+      label: d.biens.kpiTotal,
+      value: formatNumber(totals.properties, locale),
+      icon: "properties",
+      sub:
+        [several ? plural(locale, totals.lots, d.biens.lotOne, d.biens.lotMany) : "", totals.areaSqm > 0 ? fmt(d.biens.sqm, { n: formatNumber(Math.round(totals.areaSqm), locale) }) : ""]
+          .filter(Boolean)
+          .join(" \u00b7 ") || undefined,
+    },
+    {
+      label: d.biens.kpiOccupied,
+      value: formatNumber(totals.occupied, locale),
+      icon: "user",
+      sub: several && totals.occupancyPct !== null ? fmt(d.volume.kpiOccupancy, { pct: formatPct(totals.occupancyPct, locale) }) : undefined,
+    },
+    { label: d.biens.kpiVacant, value: formatNumber(totals.vacant, locale), icon: "key" },
+    {
+      label: d.biens.kpiRent,
+      value: eurosWhole(totals.monthlyCents, locale),
+      icon: "euro",
+      sub: totals.rentPerSqmCents !== null ? fmt(d.volume.kpiRentPerSqm, { amount: euros(totals.rentPerSqmCents, locale) }) : undefined,
+    },
   ];
 
   return (
@@ -298,6 +347,11 @@ export default async function BiensPage({
             <div className="min-w-0">
               <p className="font-display text-xl font-bold tabular-nums leading-tight text-ink">{k.value}</p>
               <p className="truncate text-xs text-ink-soft">{k.label}</p>
+              {k.sub && (
+                <p className="mt-0.5 truncate text-xs tabular-nums text-ink-soft" data-kpi-sub>
+                  {k.sub}
+                </p>
+              )}
             </div>
           </Card>
         ))}
@@ -318,8 +372,29 @@ export default async function BiensPage({
         <ChipLink href={href(params.type, !vacantOnly)} active={vacantOnly}>
           {d.biens.filterVacant}
         </ChipLink>
-        {(params.type || vacantOnly) && <ChipLink href="/app/biens">{d.common.resetFilters}</ChipLink>}
+        {(params.type || vacantOnly) && <ChipLink href={addressOf("/app/biens", { q: query, tri })}>{d.common.resetFilters}</ChipLink>}
       </div>
+
+      {(all.length > TOOLS_FROM || query !== "") && (
+        <ListTools
+          base="/app/biens"
+          keep={kept}
+          q={query}
+          sort={{
+            value: sort,
+            fallback: "ajout",
+            options: [
+              { value: "ajout", label: d.volume.sortAdded },
+              { value: "nom", label: d.volume.sortName },
+              { value: "lots", label: d.volume.sortPropertyLots },
+              { value: "vacants", label: d.volume.sortPropertyVacant },
+              { value: "loyer", label: d.volume.sortPropertyRent },
+              { value: "retard", label: d.volume.sortPropertyOwed },
+            ],
+          }}
+          labels={{ search: d.volume.searchProperties, sort: d.volume.sortAria, reset: d.common.resetFilters }}
+        />
+      )}
 
       {filtered.length === 0 ? (
         <EmptyState
@@ -370,7 +445,10 @@ export default async function BiensPage({
                           ) : null}
                         </>
                       ) : (
-                        <Chip>{plural(locale, card.lots.length, d.biens.lotOne, d.biens.lotMany)}</Chip>
+                        <>
+                          <Chip>{plural(locale, card.lots.length, d.biens.lotOne, d.biens.lotMany)}</Chip>
+                          {card.areaSqm > 0 && <Chip>{fmt(d.biens.sqm, { n: formatNumber(Math.round(card.areaSqm), locale) })}</Chip>}
+                        </>
                       )}
                     </div>
 
@@ -386,6 +464,12 @@ export default async function BiensPage({
               </Link>
             );
           })}
+        </div>
+      )}
+      {filtered.length > 0 && (paging.pages > 1 || query !== "") && (
+        <div className="crm-doc-foot">
+          <p className="crm-bank-count" data-list-count>{fmt(d.volume.rowsShown, { from: (paging.page - 1) * paging.size + 1, to: (paging.page - 1) * paging.size + filtered.length, total: paging.total })}</p>
+          <Pagination page={paging.page} pages={paging.pages} hrefFor={pageHref} labels={{ prev: d.common.pagePrev, next: d.common.pageNext, pageOf: fmt(d.common.pageOf, { page: paging.page, pages: paging.pages }) }} />
         </div>
       )}
       {archivedLink}

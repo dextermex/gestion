@@ -101,16 +101,34 @@ export function buildPortfolio(demo: DemoData): PropertyCard[] {
     else periodsByLease.set(rp.leaseId, [rp]);
   }
 
+  // One pass over the lots and one over the leases, whatever the size of the portfolio: a thousand lots read
+  // against a thousand leases one by one is a million comparisons on every page that shows a property.
+  const unitsByProperty = new Map<string, DemoUnit[]>();
+  for (const u of demo.UNITS) {
+    const list = unitsByProperty.get(u.propertyId);
+    if (list) list.push(u);
+    else unitsByProperty.set(u.propertyId, [u]);
+  }
+  const liveByUnit = new Map<string, DemoLease>();
+  const draftsByUnit = new Map<string, DemoLease[]>();
+  for (const l of demo.LEASES) {
+    // The first live lease in the dataset's order, as before: a lot carries one tenancy in force.
+    if (LIVE.has(l.status) && !liveByUnit.has(l.unitId)) liveByUnit.set(l.unitId, l);
+    if (l.status === "draft") {
+      const list = draftsByUnit.get(l.unitId);
+      if (list) list.push(l);
+      else draftsByUnit.set(l.unitId, [l]);
+    }
+  }
+
   return demo.PROPERTIES.map((property) => {
-    const units = demo.UNITS.filter((u) => u.propertyId === property.id);
+    const units = unitsByProperty.get(property.id) ?? [];
     const lettable = units.filter((u) => LETTABLE.has(u.kind));
     const annexes = units.filter((u) => !LETTABLE.has(u.kind));
 
     const lots: UnitLine[] = lettable.map((unit) => {
-      const lease = demo.LEASES.find((l) => l.unitId === unit.id && LIVE.has(l.status)) ?? null;
-      const drafts = demo.LEASES.filter((l) => l.unitId === unit.id && l.status === "draft")
-        .slice()
-        .sort((a, b) => a.seq - b.seq);
+      const lease = liveByUnit.get(unit.id) ?? null;
+      const drafts = (draftsByUnit.get(unit.id) ?? []).slice().sort((a, b) => a.seq - b.seq);
       const period = lease
         ? (periodsByLease.get(lease.id) ?? []).find((rp) => rp.period === month) ?? null
         : null;
@@ -202,4 +220,72 @@ export type Occupancy = "occupied" | "vacant" | "partial";
 export function occupancyOf(card: PropertyCard): Occupancy {
   if (card.lots.length === 0 || card.occupied === 0) return "vacant";
   return card.vacant === 0 ? "occupied" : "partial";
+}
+
+/**
+ * The portfolio in one line of figures, for the head of Biens. The occupancy
+ * rate counts lots that can be let; the rent per square metre is read on the
+ * lots let today whose area is known, rent without charges over their area,
+ * so a lot without an area neither raises nor lowers it. Null where there is
+ * nothing to divide by: a screen says nothing rather than zero.
+ */
+export interface PortfolioTotals {
+  properties: number;
+  lots: number;
+  occupied: number;
+  vacant: number;
+  /** Rent plus charges of the lots let today, per month. */
+  monthlyCents: number;
+  /** Area of the lots that can be let. */
+  areaSqm: number;
+  /** Lots let over lots that can be let, in percent. Null without a lot. */
+  occupancyPct: number | null;
+  /** Rent without charges per square metre and per month, in cents. Null when no let lot has an area. */
+  rentPerSqmCents: number | null;
+  overdueCents: number;
+}
+
+export function portfolioTotals(cards: readonly PropertyCard[]): PortfolioTotals {
+  let lots = 0;
+  let occupied = 0;
+  let monthlyCents = 0;
+  let areaSqm = 0;
+  let letRentCents = 0;
+  let letAreaSqm = 0;
+  let overdueCents = 0;
+  for (const card of cards) {
+    overdueCents += card.owed.overdueCents;
+    for (const line of card.lots) {
+      lots += 1;
+      areaSqm += line.unit.areaSqm;
+      monthlyCents += line.monthlyCents;
+      if (!line.lease) continue;
+      occupied += 1;
+      if (line.unit.areaSqm > 0) {
+        letRentCents += line.lease.rentCents;
+        letAreaSqm += line.unit.areaSqm;
+      }
+    }
+  }
+  return {
+    properties: cards.length,
+    lots,
+    occupied,
+    vacant: lots - occupied,
+    monthlyCents,
+    areaSqm,
+    occupancyPct: lots > 0 ? (occupied / lots) * 100 : null,
+    rentPerSqmCents: letAreaSqm > 0 ? Math.round(letRentCents / letAreaSqm) : null,
+    overdueCents,
+  };
+}
+
+/** The words a property is found by: its name, its address, its lots and the people living there. Folded by the caller. */
+export function propertyHay(card: PropertyCard): string {
+  const parts = [card.property.name, card.property.address];
+  for (const line of card.lots) {
+    parts.push(line.unit.label, ...line.tenantNames);
+  }
+  for (const unit of card.annexes) parts.push(unit.label);
+  return parts.join(" ");
 }

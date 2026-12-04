@@ -605,15 +605,31 @@ personne, pour les envois). L'application web y écrit à l'inscription (case
 non cochée sous l'adresse e-mail) et depuis « Mon compte ». Sans ligne :
 aucun message commercial.
 
-## 0039 · en attente · les droits du rôle de service pour `notify` et `leads`
+## 0039 · 2026-12-03 · les droits du rôle de service pour `notify` et `leads` (appliquée)
 
-`0039_service_role_fonctions.sql` n'est pas appliquée. Constat du 3 décembre
-2026, en lecture seule sur le projet hébergé : dans le schéma `gestion`, le rôle
-de service n'a de droits que sur `billing_status`. Les fonctions Edge `notify`
-(toutes les quinze minutes) et `leads` reçoivent un refus sur chacune de leurs
-lectures : `gestion.notifications` et `gestion.lead_alerts` sont vides, aucun
-push, aucun rappel de fin d'essai et aucune alerte de fin d'inscription ne sont
-partis. Le fichier donne au rôle de service la lecture des tables que `notify`
-lit, l'écriture de `notifications`, la mise à jour de `push_devices` et la tenue
-de `lead_alerts`. Il ne touche ni policy, ni structure, ni ligne, ni `public`.
-À appliquer avec l'accord du propriétaire.
+Constat du 3 décembre 2026, en lecture seule sur le projet hébergé : dans le
+schéma `gestion`, le rôle de service n'avait de droits que sur `billing_status`
+et `lead_alerts`. La fonction Edge `notify` (toutes les quinze minutes)
+recevait un refus sur chacune de ses lectures : `gestion.notifications` était
+vide, aucun push, aucun rappel de fin d'essai ni de mise en route n'était
+parti.
+
+Appliquée le même jour avec l'accord du propriétaire, par l'outil de migration
+Supabase (`gestion_0039_service_role_fonctions`), après une copie des 85
+tables dans `gestion_backup_20261203` (aucun droit client, RLS activée).
+Vérifié ensuite : le rôle de service lit 23 tables du schéma, écrit
+`notifications` (insertion, mise à jour), met à jour `push_devices`, tient
+`lead_alerts` ; aucun droit de suppression ailleurs. Elle ne touche ni policy,
+ni structure, ni ligne, ni `public`.
+
+## 0040 · 2026-12-03 · les index d'un grand portefeuille (appliquée)
+
+`gestion_0040_index_volume`, appliquée le même jour, même accord, même copie
+préalable. Elle crée quinze index sur des colonnes que l'application lisait
+sans index (les lots, les opérations bancaires, les paiements et les documents
+d'un espace par date, les demandes d'un bail, d'un bien ou d'un lot, les
+ordres de travail d'une demande, les messages non lus, les lignes d'un
+décompte, les retenues d'une garantie, les photos d'un état des lieux, les
+recommandés, les relances et les relevés par date). Elle ne lit ni n'écrit
+aucune ligne, ne change aucune structure, aucune policy, aucun droit. Les
+quinze index sont présents en production.

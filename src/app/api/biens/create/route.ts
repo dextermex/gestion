@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { withOrg, dbError } from "@/lib/gestion/api";
+import { MAX_LOTS_PER_REQUEST } from "@/lib/gestion/lot-series";
 
 /**
  * Creates a property and its lots in one call, under the caller's own JWT:
@@ -78,6 +79,9 @@ export async function POST(req: NextRequest) {
   const supplied = Array.isArray(body.units) ? (body.units as UnitInput[]) : [];
   const labels = supplied.map((u) => str(u.label, 60).toLocaleLowerCase("fr")).filter((l) => l !== "");
   if (new Set(labels).size !== labels.length) return NextResponse.json({ error: "duplicate_lot" }, { status: 400 });
+  // More lots than one request may write: said as such, with the limit, before anything is created. A building is
+  // never recorded with part of its lots quietly left out.
+  if (labels.length > MAX_LOTS_PER_REQUEST) return NextResponse.json({ error: "too_many_lots", max: MAX_LOTS_PER_REQUEST }, { status: 400 });
 
   const year = num(body.constructionYear, 2200);
   const energy = (ENERGY as readonly string[]).includes(String(body.energyClass))
@@ -133,7 +137,6 @@ export async function POST(req: NextRequest) {
       ]
     : supplied
         .filter((u) => str(u.label, 60) !== "")
-        .slice(0, 200)
         .map((u) => ({
           org_id: org.id,
           property_id: property.id,

@@ -349,6 +349,40 @@ describe("creating a property", () => {
     const other = await POST(call("/api/lots/create", "POST", { propertyId: made.body.id, label: "Apt 2" }));
     expect(other.status).toBe(200);
   });
+
+  it("records a building with every lot it was given, and refuses more than one request may write", async () => {
+    const lots = (n: number) => Array.from({ length: n }, (_, i) => ({ label: `Apt ${i + 1}`, floor: String(Math.floor(i / 10)), areaSqm: "55" }));
+    const building = { type: "building", name: "Tour", street: "Rue Haute", city: "Esch" };
+    // 240 lots: the request that used to keep the first 200 and say nothing.
+    const made = await create({ ...building, units: lots(240) });
+    expect(made.status).toBe(200);
+    expect(made.body.units).toHaveLength(240);
+    expect(db.table("units")).toHaveLength(240);
+    const over = await create({ ...building, name: "Tour 2", units: lots(501) });
+    expect(over).toMatchObject({ status: 400, body: { error: "too_many_lots", max: 500 } });
+    expect(db.table("properties")).toHaveLength(1);
+  });
+
+  it("adds a series of lots to a building in one request, all or none", async () => {
+    const made = await create({ type: "building", name: "Résidence", street: "Rue Haute", city: "Esch", units: [{ label: "Apt 1.01" }] });
+    const { POST } = await import("@/app/api/lots/create/route");
+    const add = async (lots: unknown[]) => {
+      const res = await POST(call("/api/lots/create", "POST", { propertyId: made.body.id, lots }));
+      return { status: res.status, body: (await res.json()) as Record<string, unknown> };
+    };
+    const series = Array.from({ length: 12 }, (_, i) => ({ label: `Apt 2.${String(i + 1).padStart(2, "0")}`, kind: "dwelling", floor: "2", areaSqm: "48,5" }));
+    expect(await add(series)).toMatchObject({ status: 200, body: { ok: true, count: 12 } });
+    expect(db.table("units")).toHaveLength(13);
+    expect(db.table("units").filter((u) => u.floor === "2").every((u) => u.area_sqm === 48.5)).toBe(true);
+    // One name already in the building: nothing of the series is written, and the name is said.
+    expect(await add([{ label: "Apt 3.01" }, { label: "apt 1.01" }])).toMatchObject({ status: 409, body: { error: "duplicate_lot", label: "apt 1.01" } });
+    // The same name twice in the series, a lot without a name, too many lots, an empty series.
+    expect((await add([{ label: "Apt 4.01" }, { label: "APT 4.01" }])).status).toBe(409);
+    expect(await add([{ label: "Apt 5.01" }, { label: " " }])).toMatchObject({ status: 400, body: { error: "invalid", field: "label" } });
+    expect(await add(Array.from({ length: 501 }, (_, i) => ({ label: `Box ${i}` })))).toMatchObject({ status: 400, body: { error: "too_many_lots" } });
+    expect((await add([])).status).toBe(400);
+    expect(db.table("units")).toHaveLength(13);
+  });
 });
 
 describe("a payer's account", () => {

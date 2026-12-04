@@ -14,7 +14,11 @@ import { shrinkPhotos } from "@/lib/photo";
 import { networkProblem, readApiProblem, signInHref } from "@/lib/api-errors";
 import { useStepHistory } from "@/lib/wizard-history";
 import { Icon } from "@/components/pro/icons";
+import LotSeries, { seriesOutcome } from "@/components/gestion/LotSeries";
+import { lotSeriesLabels } from "@/lib/gestion/lot-series-labels";
+import { EMPTY_SERIES, MAX_LOTS_PER_REQUEST, type SeriesDraft } from "@/lib/gestion/lot-series";
 import type { Dict } from "@/lib/i18n/fr";
+import { fmt, plural, type Locale } from "@/lib/i18n/config";
 
 /**
  * Adding a property, as a guided journey rather than one long form.
@@ -106,6 +110,8 @@ type PropertyDraft = {
 const DRAFT_VERSION = 1;
 const DRAFT_KEY = "bien:nouveau";
 
+/** Lot rows open for editing at once in the wizard; the rest wait behind "show more". */
+const UNITS_SHOWN = 12;
 let seq = 0;
 const nextKey = () => `u${++seq}`;
 
@@ -116,8 +122,11 @@ export default function PropertyWizard({
   real = false,
   initialType = null,
   returnTo = null,
+  locale = "fr",
 }: {
   d: Dict;
+  /** The reader's language, for counts said in words. */
+  locale?: Locale;
   /** The kind chosen before the form opened (the sign-up's answer): preselected, nothing else skipped. */
   initialType?: PropertyType | null;
   /** The guided first entry: finishing or leaving the form goes back there (a full load, so the space reads its new records). */
@@ -161,6 +170,10 @@ export default function PropertyWizard({
 
   // Step 4
   const [units, setUnits] = useState<UnitDraft[]>([]);
+  // A series of lots (a name, floors, lots per floor), and how many of the list's rows are open for editing: a
+  // building of two hundred lots is not two hundred forms on one page.
+  const [series, setSeries] = useState<SeriesDraft | null>(null);
+  const [unitsShown, setUnitsShown] = useState(UNITS_SHOWN);
 
   // Step 5
   const [energyClass, setEnergyClass] = useState("");
@@ -170,6 +183,10 @@ export default function PropertyWizard({
   const [syndicName, setSyndicName] = useState("");
 
   const needsUnits = type === NEEDS_UNITS;
+  // What the open series would add to the list: names already in it are left out, and the request's limit holds.
+  const seriesAdd = series
+    ? seriesOutcome(series, units.map((u) => u.label), Math.max(0, MAX_LOTS_PER_REQUEST - units.filter((u) => u.label.trim() !== "").length))
+    : { lots: [], skipped: 0, over: false, ready: false };
   const isDwelling = type !== null && DWELLING.includes(type);
   // Three user-facing stages. Optional sections never block creation.
   const flow = [1, 2, 8, 9];
@@ -372,7 +389,11 @@ export default function PropertyWizard({
         // Said in words: a subscription, a role, a field, or a type the base does not carry yet (parking, before 0026).
         const problem = await readApiProblem(res, d.apiErrors, {
           fallback: d.biens.wizSaveFailed,
-          codes: type === "parking" ? { schema_outdated: d.biens.wizParkingUnavailable } : undefined,
+          codes: {
+            ...(type === "parking" ? { schema_outdated: d.biens.wizParkingUnavailable } : {}),
+            duplicate_lot: d.volume.lotDuplicate,
+            too_many_lots: fmt(d.volume.tooManyLots, { max: MAX_LOTS_PER_REQUEST }),
+          },
         });
         setSaveError(problem.message);
         setSaving(false);
@@ -622,7 +643,7 @@ export default function PropertyWizard({
 
                 {units.length > 0 && (
                   <ul className="mt-4 space-y-2">
-                    {units.map((u) => (
+                    {units.slice(0, unitsShown).map((u) => (
                       <li key={u.key} className="property-unit-draft grid grid-cols-2 items-end gap-4">
                         <div className="col-span-1">
                           <Field label={d.biens.wizUnitLabel}>
@@ -686,21 +707,73 @@ export default function PropertyWizard({
                   </ul>
                 )}
 
+                {units.length > unitsShown && (
+                  <Button type="button" variant="ghost" size="sm" className="mt-3" onClick={() => setUnitsShown((n) => n + 24)} data-units-more>
+                    {fmt(d.volume.moreLots, { n: Math.min(24, units.length - unitsShown) })}
+                  </Button>
+                )}
+                {units.length > 0 && (
+                  <p className="mt-3 text-sm tabular-nums text-ink-soft" data-units-count>
+                    {plural(locale, units.length, d.biens.lotOne, d.biens.lotMany)}
+                  </p>
+                )}
+
+                <div className="mt-4 flex flex-wrap gap-2">
                 <Button
                   type="button"
                   variant="secondary"
                   size="sm"
-                  className="mt-4"
-                  onClick={() =>
+                  onClick={() => {
+                    // A lot added by hand is open for editing at once, wherever the list stands.
+                    setUnitsShown((n) => Math.max(n, units.length + 1));
                     setUnits((prev) => [
                       ...prev,
                       { key: nextKey(), label: "", kind: "dwelling", floor: "", areaSqm: "" },
-                    ])
-                  }
+                    ]);
+                  }}
                 >
                   <Icon name="plus" size={15} />
                   {d.biens.wizAddUnit}
                 </Button>
+                {series === null && (
+                  <Button type="button" variant="secondary" size="sm" onClick={() => setSeries(EMPTY_SERIES)} data-series-open>
+                    <Icon name="plus" size={15} />
+                    {d.volume.seriesOpen}
+                  </Button>
+                )}
+                </div>
+
+                {series !== null && (
+                  <div className="mt-5 rounded-2xl border border-sand-200 bg-white/70 p-4">
+                    <p className="mb-3 text-sm font-semibold text-ink">{d.volume.seriesOpen}</p>
+                    <LotSeries
+                      draft={series}
+                      onChange={setSeries}
+                      taken={units.map((u) => u.label)}
+                      limit={Math.max(0, MAX_LOTS_PER_REQUEST - units.filter((u) => u.label.trim() !== "").length)}
+                      kinds={["dwelling", "commercial", "office", "parking", "cellar"]}
+                      labels={lotSeriesLabels(d)}
+                      locale={locale}
+                    />
+                    <div className="mt-3 flex flex-wrap gap-2">
+                      <Button
+                        type="button"
+                        size="sm"
+                        disabled={!seriesAdd.ready}
+                        onClick={() => {
+                          setUnits((prev) => [...prev, ...seriesAdd.lots.map((l) => ({ key: nextKey(), label: l.label, kind: l.kind, floor: l.floor, areaSqm: l.areaSqm }))]);
+                          setSeries(null);
+                        }}
+                        data-series-add
+                      >
+                        {seriesAdd.ready ? fmt(d.volume.seriesAdd, { n: seriesAdd.lots.length }) : d.volume.seriesAddIdle}
+                      </Button>
+                      <Button type="button" variant="ghost" size="sm" onClick={() => setSeries(null)}>
+                        {d.common.cancel}
+                      </Button>
+                    </div>
+                  </div>
+                )}
 
 </div>
                 </details>)}

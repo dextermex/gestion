@@ -22,6 +22,7 @@ import { BillingBanner, LockWatch, TrialChip, type ShellBilling } from "./Billin
 import type { Dict } from "@/lib/i18n/fr";
 import { LOCALES, LOCALE_LABELS, fmt, type Locale } from "@/lib/i18n/config";
 import type { SearchHit } from "@/lib/demo/search";
+import { searchHits } from "@/lib/search-match";
 import type { DatasetId } from "@/lib/demo";
 import { CREATE_EVENT, type CreateDetail } from "@/components/gestion/HeroCreate";
 import { ApiProblemNote } from "@/components/gestion/ApiErrors";
@@ -922,11 +923,6 @@ function UserMenu({
 
 /* ------------------------------ command palette ----------------------------- */
 
-function searchDemo(q: string, index: SearchHit[]): SearchHit[] {
-  const needle = q.trim().toLowerCase();
-  if (needle.length < 2) return [];
-  return index.filter((h) => h.hay.includes(needle)).slice(0, 12);
-}
 
 type PaletteItem =
   | { kind: "hit"; hit: SearchHit }
@@ -978,7 +974,7 @@ function CommandPalette({
     }
   }, [open]);
 
-  const hits = searchDemo(q, index);
+  const hits = searchHits(q, index);
   const needle = q.trim().toLowerCase();
   const createMatches = needle
     ? quickAdd.filter((i) => `${d.shell.createPrefix} ${i.label}`.toLowerCase().includes(needle) || i.label.toLowerCase().includes(needle))

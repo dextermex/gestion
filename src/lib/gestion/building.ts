@@ -70,14 +70,59 @@ export function unitComposition(card: PropertyCard): Array<{ kind: UnitKind; n: 
   return order.filter((k) => (counts.get(k) ?? 0) > 0).map((k) => ({ kind: k, n: counts.get(k)! }));
 }
 
+/**
+ * Where a floor stands in a building, read from what was typed: "3", "3e",
+ * "Étage 3" are the third, "RDC" and "0" the ground, "-1" a basement. A lot
+ * with no floor, or with a word that names none, sorts under every floor.
+ */
+export const NO_FLOOR = -1000;
+export function floorRank(floor: string | null | undefined): number {
+  const f = (floor ?? "").trim().toLowerCase();
+  if (f === "" || f === "—") return NO_FLOOR;
+  if (/^(rdc|rez|eg|ground|0)/.test(f)) return 0;
+  const m = f.match(/-?\d+/);
+  return m ? Number(m[0]) : NO_FLOOR + 1;
+}
+
 /** The lots of a building in the order the grid shows them: by floor from the top, then by label. */
 export function sortedUnits(card: PropertyCard): DemoUnit[] {
-  const rank = (u: DemoUnit): number => {
-    const f = (u.floor ?? "").trim().toLowerCase();
-    if (f === "" || f === "—") return -1000;
-    if (/^(rdc|rez|eg|ground|0)/.test(f)) return 0;
-    const m = f.match(/-?\d+/);
-    return m ? Number(m[0]) : -999;
-  };
-  return [...card.lots.map((l) => l.unit), ...card.annexes].sort((a, b) => rank(b) - rank(a) || a.label.localeCompare(b.label, undefined, { numeric: true }));
+  return [...card.lots.map((l) => l.unit), ...card.annexes].sort((a, b) => floorRank(b.floor) - floorRank(a.floor) || a.label.localeCompare(b.label, undefined, { numeric: true }));
+}
+
+/** The lot before and the lot after, in the grid's order, so a manager walks a building lot by lot without returning to the list. */
+export function lotNeighbours(card: PropertyCard, unitId: string): { index: number; total: number; previous: DemoUnit | null; next: DemoUnit | null } | null {
+  const units = sortedUnits(card);
+  const index = units.findIndex((u) => u.id === unitId);
+  if (index < 0) return null;
+  return { index, total: units.length, previous: units[index - 1] ?? null, next: units[index + 1] ?? null };
+}
+
+/** What a lot is doing today, the one question the Lots tab filters by. */
+export type LotState = "let" | "behind" | "vacant" | "draft" | "annex";
+
+/** The figures a set of lots adds up to: what the grid says above the lots it shows, and above each floor. */
+export interface LotTotals {
+  lots: number;
+  lettable: number;
+  let: number;
+  vacant: number;
+  areaSqm: number;
+  monthlyCents: number;
+  owedCents: number;
+}
+
+export function lotTotals(lots: ReadonlyArray<{ state: LotState; areaSqm: number; monthlyCents: number; owedCents: number }>): LotTotals {
+  const t: LotTotals = { lots: 0, lettable: 0, let: 0, vacant: 0, areaSqm: 0, monthlyCents: 0, owedCents: 0 };
+  for (const l of lots) {
+    t.lots += 1;
+    if (l.state !== "annex") t.lettable += 1;
+    if (l.state === "let" || l.state === "behind") t.let += 1;
+    if (l.state === "vacant" || l.state === "draft") t.vacant += 1;
+    t.areaSqm += l.areaSqm;
+    t.monthlyCents += l.monthlyCents;
+    t.owedCents += l.owedCents;
+  }
+  // Areas are entered to two decimals: the sum is said to the same precision, never as a float's tail.
+  t.areaSqm = Math.round(t.areaSqm * 100) / 100;
+  return t;
 }

@@ -10,11 +10,12 @@ import { propertyTypeParam } from "@/lib/gestion/setup";
  * where the tour plays.
  */
 export default async function NouveauBienPage({ searchParams }: { searchParams: Promise<{ type?: string; tour?: string }> }) {
-  const [{ d }, datasetId, { type, tour }] = await Promise.all([getI18n(), getDatasetId(), searchParams]);
+  const [{ d, locale }, datasetId, { type, tour }] = await Promise.all([getI18n(), getDatasetId(), searchParams]);
   const real = datasetId === "real";
   return (
     <PropertyWizard
       d={d}
+      locale={locale}
       real={real}
       notice={d.common.demoCreateNotice}
       noticeTone="demo"
