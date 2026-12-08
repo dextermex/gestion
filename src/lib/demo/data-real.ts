@@ -1,6 +1,6 @@
 import "server-only";
 import { authedClient } from "@/lib/supabase/server";
-import { signMedia, signThumbnails } from "@/lib/gestion/media";
+import { photoHrefs } from "@/lib/gestion/media";
 import { addressParts, formatAddress, type PropertyAddress } from "@/lib/gestion/address";
 import { reportHandled } from "@/lib/monitoring";
 import type { OpenInvoice } from "@/domain/banking/matching";
@@ -120,7 +120,9 @@ function departureOf(details: Row): DemoLease["departure"] | undefined {
 
 export async function buildRealData(org: Org, accessToken: string, scope: ReadScope = {}): Promise<DemoData> {
   const client = authedClient(accessToken);
-  return buildRealDataFrom(client.schema("gestion"), org, (paths) => signMedia(client, paths), scope, (paths) => signThumbnails(client, paths));
+  // A photograph is signed by its own route, when a screen shows it: the
+  // hydration hands every card its address and asks nothing of the storage.
+  return buildRealDataFrom(client.schema("gestion"), org, async (paths) => photoHrefs(paths), scope, async (paths) => photoHrefs(paths, true));
 }
 
 /**

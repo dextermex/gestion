@@ -1,13 +1,13 @@
 import { describe, expect, it } from "vitest";
 import type { SupabaseClient } from "@supabase/supabase-js";
-import { signThumbnails, THUMB_WIDTH } from "@/lib/gestion/media";
+import { isMediaPath, photoHref, photoHrefs, signPhoto, THUMB_WIDTH } from "@/lib/gestion/media";
 import { signedDocumentUrl } from "@/lib/gestion/documents";
 
 /**
- * Card-sized renders are signed one path at a time, with the render asked
- * for; a path the storage refuses is left out rather than breaking the
- * others. A document link is a download, unless it is to be shown in the
- * tab (a phone).
+ * A screen names a photograph by the application's address; the route signs
+ * one path when it is shown, with the render asked for, and a path the
+ * storage refuses has no link. A document link is a download, unless it is
+ * to be shown in the tab (a phone).
  */
 type Call = { path: string; ttl: number; options: unknown };
 function storage(fail: Set<string> = new Set()) {
@@ -26,20 +26,41 @@ function storage(fail: Set<string> = new Set()) {
   return { client, calls };
 }
 
-describe("card-sized renders of the photographs", () => {
-  it("signs each path once, as a cover render of the card's width, and skips the ones refused", async () => {
-    const { client, calls } = storage(new Set(["org/b.jpg"]));
-    const out = await signThumbnails(client, ["org/a.jpg", "org/b.jpg", "org/a.jpg", "", "https://already.signed/x.jpg"]);
-    expect([...out.keys()]).toEqual(["org/a.jpg"]);
-    expect(out.get("org/a.jpg")).toContain("/render/image/sign/");
-    expect(calls.map((c) => c.path)).toEqual(["org/a.jpg", "org/b.jpg"]);
-    expect(calls[0].options).toEqual({ transform: { width: THUMB_WIDTH, height: 480, resize: "cover", quality: 75 } });
+const ORG = "0c6d0efd-4dda-4a13-8424-7722d212bc1f";
+const A = `${ORG}/a1b2c3d4-0000-4000-8000-000000000001/a.jpg`;
+const B = `${ORG}/a1b2c3d4-0000-4000-8000-000000000001/b.jpg`;
+
+describe("a photograph's address in the application", () => {
+  it("names a bucket path, at card size or whole, without asking the storage", () => {
+    expect(photoHref(A)).toBe(`/api/media/photo?p=${encodeURIComponent(A)}`);
+    expect(photoHref(A, true)).toBe(`/api/media/photo?p=${encodeURIComponent(A)}&v=card`);
+    const out = photoHrefs([A, "", "https://already.signed/x.jpg", "../etc/passwd", `${ORG}/../x.jpg`], true);
+    expect([...out.keys()]).toEqual([A]);
   });
 
-  it("asks nothing of the storage without a path", async () => {
+  it("takes a bucket path only: a workspace id, then folders and a file name", () => {
+    expect(isMediaPath(A)).toBe(true);
+    for (const bad of ["", "a.jpg", "org/a.jpg", `${ORG}`, `${ORG}/`, `${ORG}//a.jpg`, `${ORG}/../a.jpg`, `${ORG}/.hidden`, `https://x/${A}`, `${A}?token=1`, `${ORG}/${"a".repeat(300)}.jpg`]) {
+      expect(isMediaPath(bad)).toBe(false);
+    }
+  });
+});
+
+describe("one photograph's signed link", () => {
+  it("is a cover render of the card's width when the card asks, the original otherwise", async () => {
     const { client, calls } = storage();
-    expect((await signThumbnails(client, [])).size).toBe(0);
-    expect(calls).toHaveLength(0);
+    expect(await signPhoto(client, A, true)).toContain("/render/image/sign/");
+    await signPhoto(client, A, false);
+    expect(calls.map((c) => c.path)).toEqual([A, A]);
+    expect(calls[0].options).toEqual({ transform: { width: THUMB_WIDTH, height: 480, resize: "cover", quality: 75 } });
+    expect(calls[1].options).toBeUndefined();
+  });
+
+  it("is absent when the storage refuses, and nothing is asked for a path that is not one", async () => {
+    const { client, calls } = storage(new Set([B]));
+    expect(await signPhoto(client, B, true)).toBeNull();
+    expect(await signPhoto(client, "org/b.jpg", true)).toBeNull();
+    expect(calls.map((c) => c.path)).toEqual([B]);
   });
 });
 
