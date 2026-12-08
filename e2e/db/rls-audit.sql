@@ -8,7 +8,8 @@
 --   * the only door open without a session is the public invitation
 --     preview, and for a made-up token it answers "unknown";
 --   * every security-definer function of `gestion` pins its search_path;
---   * the media bucket exists and is private.
+--   * the media bucket exists and is private;
+--   * no policy decides a right once per row (0042).
 --
 -- Any failure raises; the run is red. On success the last line reads
 -- "RLS AUDIT PASSED".
@@ -94,7 +95,8 @@ begin
     select unnest(array[
       'gestion.portal_tenant_lease(uuid)', 'gestion.portal_tenant_live_lease(uuid)', 'gestion.portal_tenant_property(uuid)',
       'gestion.my_home()', 'gestion.my_lease_parties()', 'gestion.my_managers()', 'gestion.my_visits()', 'gestion.is_tenant()',
-      'gestion.portal_invite_lease(uuid,uuid)', 'gestion.portal_revoke(uuid)', 'gestion.portal_accept(text)', 'gestion.can(uuid,text)'
+      'gestion.portal_invite_lease(uuid,uuid)', 'gestion.portal_revoke(uuid)', 'gestion.portal_accept(text)', 'gestion.can(uuid,text)',
+      'gestion.orgs_can(text)', 'gestion.portal_tenant_leases()', 'gestion.portal_owner_properties()', 'gestion.portal_owner_leases()', 'gestion.portal_tenant_tickets()'
     ]) as fn
   loop
     if to_regprocedure(r.fn) is null then
@@ -102,6 +104,26 @@ begin
     end if;
   end loop;
   raise notice 'portal functions: all present';
+
+  -- 7. A right is decided once per query, never once per row (0042): a policy
+  --    that calls gestion.can, or a read policy that calls a per-row portal
+  --    predicate, makes a large workspace pay for every row it reads.
+  select count(*) into n
+    from pg_policies
+   where schemaname = 'gestion'
+     and (coalesce(qual, '') || coalesce(with_check, '')) like '%gestion.can(%';
+  if n > 0 then
+    raise exception '% policies of gestion call gestion.can once per row: write org_id = any ((select gestion.orgs_can(...))::uuid[]), or replay 0042', n;
+  end if;
+  select count(*) into n
+    from pg_policies
+   where schemaname = 'gestion'
+     and cmd = 'SELECT'
+     and qual ~ 'gestion\.portal_(tenant_lease|owner_lease|owner_property|tenant_ticket)\(';
+  if n > 0 then
+    raise exception '% read policies of gestion call a portal predicate once per row: use the set functions of 0042, or replay it', n;
+  end if;
+  raise notice 'policies: every right is decided once per query';
 
   raise notice 'RLS AUDIT PASSED';
 end
