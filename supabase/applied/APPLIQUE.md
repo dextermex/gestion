@@ -634,7 +634,7 @@ recommandés, les relances et les relevés par date). Elle ne lit ni n'écrit
 aucune ligne, ne change aucune structure, aucune policy, aucun droit. Les
 quinze index sont présents en production.
 
-## 0042 · 2026-12-08 · le droit d'accès décidé une fois par requête (en attente)
+## 0042 · 2026-12-08 · le droit d'accès décidé une fois par requête (appliquée)
 
 Constat du 7 décembre 2026 sur le projet hébergé : avec un portefeuille de 350
 biens, une lecture de l'état des loyers dépassait la limite de huit secondes
@@ -661,3 +661,13 @@ L'audit de la suite (`e2e/db/rls-audit.sql`, point 7) refuse désormais une
 policy qui décide un droit ligne par ligne. Une migration qui en ajoute se
 met à la forme de 0042, ou rejoue ce fichier après elle.
 
+Appliquée le 8 décembre 2026 sous le nom `gestion_0042_permissions_par_requete`,
+après la suite verte sur la branche et une copie préalable des 85 tables dans
+`gestion_backup_20261208` (aucun droit client, RLS activée), avec le texte des
+290 policies de `gestion` et du stockage dans `_policies` pour pouvoir les
+remettre à l'identique. Vérifié ensuite sur le projet hébergé : aucune policy
+de `gestion` n'appelle plus `gestion.can` par ligne, 255 décident une fois par
+requête, aucune policy de lecture du portail n'appelle une fonction par ligne ;
+le gestionnaire du grand portefeuille lit les mêmes nombres de lignes qu'avant
+(369 biens, 881 lots, 524 baux, 2 593 échéances, 1 902 paiements) en 0,6 s
+pour douze tables ; un compte inconnu ne lit aucune ligne dans quinze tables.
