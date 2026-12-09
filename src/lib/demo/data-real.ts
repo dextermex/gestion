@@ -174,6 +174,8 @@ export async function buildRealDataFrom(
   // incomplete.
   const PAGE = 1000;
   const CEILING = 60000;
+  /** How many pages or chunks of one read travel together: enough to stop a large portfolio waiting on each in turn, few enough to leave the database to everyone else. */
+  const TOGETHER = 6;
   /** The newest-first registers keep a cap: what it cuts is the oldest, and the exact count is read beside it. */
   const CAP = 2000;
   const failed = new Set<string>();
@@ -207,14 +209,20 @@ export async function buildRealDataFrom(
     const head = (first.data as unknown as Row[]) ?? [];
     const total = typeof first.count === "number" ? first.count : head.length;
     if (head.length >= total) return head;
-    // More than one page: read again from the start in an order no two rows share.
+    // More than one page: read again from the start in an order no two rows
+    // share. The first answer said how many rows there are and how many one
+    // answer carries, so the pages are known and travel a few at a time
+    // instead of one after another.
+    const step = head.length;
+    const starts: number[] = [];
+    for (let at = 0; step > 0 && at < Math.min(total, CEILING); at += step) starts.push(at);
     const out: Row[] = [];
-    while (out.length < total && out.length < CEILING) {
-      const { data, error } = await build(false).order(TIEBREAK[table] ?? "id").range(out.length, out.length + PAGE - 1);
-      if (error) return fail(error);
-      const rows = (data as unknown as Row[]) ?? [];
-      if (rows.length === 0) break;
-      out.push(...rows);
+    for (let i = 0; i < starts.length; i += TOGETHER) {
+      const answers = await Promise.all(starts.slice(i, i + TOGETHER).map((at) => build(false).order(TIEBREAK[table] ?? "id").range(at, at + step - 1)));
+      for (const { data, error } of answers) {
+        if (error) return fail(error);
+        out.push(...((data as unknown as Row[]) ?? []));
+      }
     }
     if (out.length < total) {
       console.error(`gestion read incomplete (${table}): ${out.length} of ${total} rows`);
@@ -269,12 +277,35 @@ export async function buildRealDataFrom(
     })();
     return propertyDocumentsRead;
   };
-  /** A filter over many ids, in chunks an address can carry. */
+  /** A filter over many ids, in chunks an address can carry, a few chunks at a time and answered in the order asked. */
   const inChunks = async (ids: string[], read: (chunk: string[]) => Promise<Row[]>): Promise<Row[]> => {
     const unique = [...new Set(ids.filter(Boolean))];
+    const chunks: string[][] = [];
+    for (let i = 0; i < unique.length; i += 100) chunks.push(unique.slice(i, i + 100));
     const out: Row[] = [];
-    for (let i = 0; i < unique.length; i += 100) out.push(...(await read(unique.slice(i, i + 100))));
+    for (let i = 0; i < chunks.length; i += TOGETHER) {
+      for (const rows of await Promise.all(chunks.slice(i, i + TOGETHER).map(read))) out.push(...rows);
+    }
     return out;
+  };
+
+  const GENERATED_COLS = "document_id,kind,lang,template_version,source_type,source_id,generated_at";
+  /**
+   * The pieces the application produced for many sources, newest first. A
+   * whole portfolio names thousands of sources: when one answer holds the
+   * workspace's entire register, it is read once and narrowed here; a longer
+   * register is read by its sources, in chunks.
+   */
+  const generatedFor = async (ids: string[]): Promise<Row[]> => {
+    const wanted = new Set(ids.filter(Boolean));
+    if (wanted.size === 0) return [];
+    if (wanted.size > 300) {
+      const base = g.from("generated_documents").select(GENERATED_COLS, { count: "exact" }).eq("org_id", oid) as unknown as Narrow;
+      const { data, error, count } = await base.order("generated_at", { ascending: false }).range(0, PAGE - 1);
+      const rows = (data as unknown as Row[]) ?? [];
+      if (!error && typeof count === "number" && count <= rows.length) return rows.filter((r) => wanted.has(s(r.source_id)));
+    }
+    return inChunks([...wanted], (chunk) => q("generated_documents", GENERATED_COLS, (b) => b.in("source_id", chunk).order("generated_at", { ascending: false })));
   };
 
   // ── A. The portfolio: read whole, it is what a cabinet manages. On a sheet, the one property. ──
@@ -451,10 +482,7 @@ export async function buildRealDataFrom(
     // The pieces the application produced for what is on screen: by their sources.
     shell
       ? none()
-      : inChunks(
-          [...periodIds, ...lateOutsideWindow, ...leaseIds, ...depositRows.map((d) => s(d.id)), ...chargePeriodRows.map((cp) => s(cp.id)), ...edlRows.map((e) => s(e.id)), ...leaseLetterRows.map((l) => s(l.id)), ...arrearsRows.map((a) => s(a.id))],
-          (ids) => q("generated_documents", "document_id,kind,lang,template_version,source_type,source_id,generated_at", (b) => b.in("source_id", ids).order("generated_at", { ascending: false })),
-        ),
+      : generatedFor([...periodIds, ...lateOutsideWindow, ...leaseIds, ...depositRows.map((d) => s(d.id)), ...chargePeriodRows.map((cp) => s(cp.id)), ...edlRows.map((e) => s(e.id)), ...leaseLetterRows.map((l) => s(l.id)), ...arrearsRows.map((a) => s(a.id))]),
     scope.audit ? q("audit_log", "id,actor,verb,object_type,object_id,at", (b) => b.order("at", { ascending: false }), 50) : none(),
     scope.audit ? q("deliveries", "id,kind,recipient_kind,recipient_email,subject,status,created_at", (b) => b.order("created_at", { ascending: false }), 50) : none(),
   ]);
@@ -465,7 +493,7 @@ export async function buildRealDataFrom(
   );
   // The letters a period carries name more sources: read their pieces too.
   const periodLetterGenerated = periodLetterRows.length > 0
-    ? await inChunks(periodLetterRows.map((l) => s(l.id)), (ids) => q("generated_documents", "document_id,kind,lang,template_version,source_type,source_id,generated_at", (b) => b.in("source_id", ids).order("generated_at", { ascending: false })))
+    ? await generatedFor(periodLetterRows.map((l) => s(l.id)))
     : [];
   const allGeneratedRows = [...generatedRows, ...periodLetterGenerated];
   // What went out to be signed electronically, and who signed (0027). Until the base carries
