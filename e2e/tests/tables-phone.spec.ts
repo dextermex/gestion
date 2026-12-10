@@ -27,7 +27,6 @@ const STACKED: Array<[string, string, string | null]> = [
 const FOLDED: Array<[string, string]> = [
   ["charges", "/app/charges"],
   ["assurances", "/app/assurances"],
-  ["reglages", "/app/reglages"],
   ["paiements", "/locataire/paiements"],
 ];
 
@@ -103,4 +102,14 @@ test("the ledgers keep their columns, fewer of them, and fit the screen", async 
       await test.info().attach(`fold-${name}`, { body: await page.screenshot(), contentType: "image/png" });
     });
   }
+});
+
+// The templates were a folded table; they are a list now (Paramètres, Modèles de documents): nothing to fold, nothing to scroll.
+test("the document templates are a list that fits a phone", async ({ page, context }) => {
+  await enter(page, context, owner, false);
+  await page.goto("/app/reglages/modeles");
+  const rows = page.locator("[data-template]");
+  await expect(rows.first()).toBeVisible();
+  expect(await page.locator("table").count(), "no table on the templates page").toBe(0);
+  expect(await overflow(page), "the page fits the screen").toBeLessThanOrEqual(0);
 });

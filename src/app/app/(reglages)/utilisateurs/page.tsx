@@ -1,4 +1,6 @@
-import { Badge, Card, PageHeader } from "@/components/pro/ui";
+import { Badge } from "@/components/pro/ui";
+import { SettingsCard, SettingsHead, SettingsNote, SettingsRow } from "@/components/gestion/settings/kit";
+import { fmt } from "@/lib/i18n/config";
 import { getDatasetId, getDemo } from "@/lib/demo";
 import { authedClient, getSession } from "@/lib/supabase/server";
 import { getIdentity } from "@/lib/workspace";
@@ -69,42 +71,36 @@ export default async function UtilisateursPage() {
     ];
   }
 
+  const h = d.settingsHub;
+  const roles: Record<string, string> = { owner: h.roles.owner, admin: h.roles.admin, manager: h.roles.manager, agent: h.roles.agent, member: h.roles.member, viewer: h.roles.viewer };
+  const [inviteBefore = "", inviteAfter = ""] = h.membersInvite.split("{email}");
+
   return (
-    <div>
-      <PageHeader title={d.utilisateurs.title} subtitle={d.utilisateurs.subtitle} />
-
-      <div className="mx-auto max-w-3xl">
-        <Card className="overflow-hidden">
-          <ul className="divide-y divide-sand-100">
-            {rows.map((m) => (
-              <li key={m.key} className="flex items-center gap-3 px-5 py-3.5">
-                <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-brand-100 text-sm font-bold text-brand-800">
-                  {initials(m.name)}
-                </span>
-                <div className="min-w-0 flex-1">
-                  <p className="truncate text-sm font-semibold text-ink">
-                    {m.name}
-                    {m.self && <span className="ml-2 text-xs font-medium text-ink-soft">{d.utilisateurs.you}</span>}
-                  </p>
-                  <p className="truncate text-xs text-ink-soft">{m.email}</p>
-                </div>
-                <Badge className="bg-sand-100 text-ink-soft">{m.role}</Badge>
-              </li>
-            ))}
-          </ul>
-        </Card>
-
-        <Card className="mt-5 border-dashed bg-sand-50/50 p-4">
-          <p className="text-xs leading-relaxed text-ink-soft">
-            {d.utilisateurs.manageByTeam}{" "}
-            <a
-              href={`mailto:${TEAM_EMAIL}`}
-              className="font-semibold text-brand-700 hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-600 max-sm:inline-flex max-sm:min-h-10 max-sm:items-center"
-            >
-              {TEAM_EMAIL}
-            </a>
-          </p>
-        </Card>
+    <div className="max-w-3xl">
+      <SettingsHead title={h.sections.members} subtitle={d.utilisateurs.subtitle} />
+      <SettingsCard title={fmt("{title} · {n}", { title: h.membersTitle, n: rows.length })} data-members>
+        {rows.map((m) => (
+          <SettingsRow
+            key={m.key}
+            strong
+            lead={
+              <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-brand-100 text-sm font-bold text-brand-800" aria-hidden>
+                {initials(m.name)}
+              </span>
+            }
+            label={m.self ? `${m.name} ${d.utilisateurs.you}` : m.name}
+            hint={m.email}
+            action={<Badge className={m.role === "owner" ? "bg-brand-100 text-brand-800" : "bg-sand-100 text-ink-soft"}>{roles[m.role] ?? m.role}</Badge>}
+            data-member-role={m.role}
+          />
+        ))}
+      </SettingsCard>
+      <div className="mt-5">
+        <SettingsNote icon="team">
+          {inviteBefore}
+          <a href={`mailto:${TEAM_EMAIL}`}>{TEAM_EMAIL}</a>
+          {inviteAfter}
+        </SettingsNote>
       </div>
     </div>
   );
