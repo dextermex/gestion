@@ -521,7 +521,7 @@ export const en: Dict = {
     docReceipt: "Receipt",
     docLetter: "Letter",
     title: "Rent & payments",
-    subtitle: "The month's rents: every period, its status and balance, derived from the allocation ledger.",
+    subtitle: "This month's rents: what is paid, what is still to collect and what is late.",
     expected: "Expected",
     collected: "Collected",
     colUnit: "Unit · Tenant",
@@ -636,7 +636,7 @@ export const en: Dict = {
 
   banque: {
     title: "Banking",
-    subtitle: "Automatic rent reconciliation, read-only on the funds. The firm recognises payments, it never collects them (no CSSF licence required).",
+    subtitle: "Your accounts, read-only. Morada recognises the rents received and suggests the matches, and never moves funds.",
     kpiAuto: "Recognition rate",
     kpiAutoSub: "target ≥ 90% at steady state",
     kpiReview: "Needs review",
@@ -762,7 +762,7 @@ export const en: Dict = {
     docCertificate: "Housing certificate",
     edlReport: "Report",
     title: "Tenancies",
-    subtitle: "Each lease applies the rules of its regime: residential or commercial, deposit ceiling, notice calendar, VAT.",
+    subtitle: "Your residential and commercial leases, each with its rent, deposit and key dates.",
     tabsAria: "Lease sections",
     tabLoyer: "Rent & payments",
     tabContrat: "Contract & documents",
@@ -1512,7 +1512,7 @@ export const en: Dict = {
 
   workflows: {
     title: "Move-ins and move-outs",
-    subtitle: "The four journeys of the rental cycle. Every hard stop maps to a legal rule, not an oversight.",
+    subtitle: "Move-ins and move-outs in progress, step by step. A blocked step says what is missing.",
     moveInTitle: "Move-in: from listing to installation",
     moveInLegal: "Key handover stays blocked until the joint EDL is signed: without an entry EDL, the deposit can no longer cover damage. Publishing a listing requires the CPE class.",
     moveOutTitle: "Move-out: from notice to closing",
@@ -1533,7 +1533,7 @@ export const en: Dict = {
 
   compteurs: {
     title: "Meters",
-    subtitle: "No meter API exists in Luxembourg: every reading goes through a timestamped photo, OCR, then validation by tenant and manager.",
+    subtitle: "Meter readings: a dated photo, the value read, then the tenant's validation and yours.",
     kpiTracked: "Meters tracked",
     kpiPendingAck: "Acknowledgement pending",
     kpiNoReading: "No reading",
@@ -1614,7 +1614,7 @@ export const en: Dict = {
     decompteMetaPlain: "Tenant: {tenant}",
     noneYet: "No décompte yet.",
     title: "Operating costs",
-    subtitle: "Only expenses actually incurred, invoice-evidenced and for the tenant's benefit are recoverable. The legal blocks cannot be overridden.",
+    subtitle: "Service charge statements, lease by lease: what is recharged to the tenant, with its invoice, and what stays with the landlord.",
     decompteTitle: "{year} statement · {unit}",
     decompteMeta: "Co-ownership statement approved at the general meeting (presumption of justification) · lot {t}/{tt} thousandths · tenant: {tenant}",
     colItem: "Item",
@@ -1627,8 +1627,8 @@ export const en: Dict = {
     actual: "Actual recoverable",
     balanceDue: "Balance due by the tenant",
     balanceRefund: "To refund to the tenant",
-    decompteLegal: "Charges dispute: justice de paix, not the rent commission. After the statement, the engine offers to adjust the advances.",
-    blocksTitle: "Non-negotiable blocks (residential)",
+    decompteLegal: "Charges dispute: justice de paix, not the rent commission. After the statement, Morada offers to adjust the advances.",
+    blocksTitle: "Never recharged (residential)",
     blockNever: "Never",
     blockManagement: "Management fees",
     blockInsurance: "Building insurance",
@@ -1637,7 +1637,7 @@ export const en: Dict = {
     blockMeter: "Meter rental / reading",
     blockMajor: "Major repairs",
     blockVetuste: "Wear-and-tear renewal",
-    blocksLegal: "These items cannot be recharged to a residential tenant: recharging is an engine decision with its legal basis.",
+    blocksLegal: "These items are not recharged to a residential tenant: Morada leaves them out of the statement and names the applicable text.",
     regimesTitle: "Current regimes · {month}",
     regimeAdvances: "Advances",
     regimeForfait: "Flat",
@@ -1645,7 +1645,7 @@ export const en: Dict = {
 
   contacts: {
     title: "Contacts",
-    subtitle: "One person, several roles: the owner of unit 3 can be the tenant of unit 7. Roles are dated links on a single record.",
+    subtitle: "Tenants, owners, tradespeople: one record per person, even when they hold several roles.",
     facetAll: "All",
     facetOwners: "Owners",
     facetTenants: "Tenants",
@@ -2218,10 +2218,13 @@ export const en: Dict = {
 
   conformite: {
     title: "Legal deadlines",
-    subtitle: "The calendar is generated from the data, and every deadline cites its legal basis.",
+    subtitle: "The dates not to miss for your properties, each with the text that sets it.",
     calendarTitle: "Deadline calendar",
-    calendarEmpty: "No deadline generated yet: they appear as soon as your properties carry a CPE, a syndic or a notice.",
-    vacancyTitle: "Vacancy clock (INOL)",
+    calendarEmpty: "No deadline yet: they appear as soon as your properties carry a CPE, a syndic or a notice.",
+    groupAct: "To act on",
+    groupUpcoming: "Ahead",
+    groupDone: "Done",
+    vacancyTitle: "Vacant homes",
     vacancyRow: "{unit} : vacant since {date} ({months} months)",
     vacancyBadge: "6-month threshold crossed",
     vacancyBody: "If the INOL reform passes: {y1} € the first year, then 900 € more per year up to 7,500 €. Adoption not confirmed to date. The defence file (published listings, works, received offers) is already being built.",
@@ -2266,13 +2269,13 @@ export const en: Dict = {
     lagReminded: "Reminder sent in the lease's conversation.",
     lagMessage: "Hello, your {month} transfer arrived at {paid}, the previous amount. The rent has been {rent} since {date}: could you update your standing order and settle the {shortfall} difference? Thank you.",
     title: "Indexation & adjustments",
-    subtitle: "Residential: the statutory calendar (24 months, +10% per step, 5% ceiling of the revalued invested capital). Commercial: the contractual STATEC CPI clause. Never the other way round.",
-    residentialTitle: "Residential adjustments, engine-computed",
+    subtitle: "What each rent can become, and from when: the statutory rule for residential leases, the lease's own clause for commercial ones.",
+    residentialTitle: "Residential rents",
     colLease: "Lease",
     colCurrent: "Current rent",
     colCeiling: "5% ceiling",
     colProposal: "Proposal",
-    colDecision: "Engine decision",
+    colDecision: "What is possible",
     colActions: "Actions",
     lastAdjusted: "last adjusted {date}",
     neverAdjusted: "never adjusted",
@@ -2340,7 +2343,7 @@ export const en: Dict = {
     actRefused: "The action is not allowed at this stage.",
     actAlready: "Already done.",
     title: "Tenancy deposits",
-    subtitle: "Five statutory forms, statutory clocks, and a versioned settlement engine where every deduction points to its inspection line, its photo and its invoice.",
+    subtitle: "The deposits you hold and the returns in progress, with each deduction and its evidence.",
     settlementTitle: "Settlement in progress · {label}",
     keysReturned: "keys returned {date}",
     deposit: "Deposit",
@@ -2517,7 +2520,7 @@ export const en: Dict = {
 
   edl: {
     title: "États des lieux",
-    subtitle: "Every inventory report, entry to exit, hash-sealed. Each row opens its lease sheet.",
+    subtitle: "Entry and exit inventory reports. Each row opens its lease.",
     colUnit: "Lease",
     colKind: "Type",
     colDate: "Date",
@@ -2527,7 +2530,7 @@ export const en: Dict = {
 
   assurances: {
     title: "Insurance",
-    subtitle: "The policy register: buildings, PNO, rent guarantees, liability. Expiry carries the same vigilance as the compliance calendar.",
+    subtitle: "Your insurance policies, property by property, with premium and expiry.",
     add: "Add a policy",
     colPolicy: "Policy",
     colScope: "Scope",
@@ -2570,7 +2573,7 @@ export const en: Dict = {
 
   aml: {
     title: "AML / KYC",
-    subtitle: "Two-speed onboarding: a light journey for the mass of tenants, full CDD auto-triggered on the thresholds. The real risk sits with owners, not tenants.",
+    subtitle: "What anti-money-laundering law asks you to verify, depending on the person and the amount, and where each file stands.",
     triggersTitle: "Triggers, computed live",
     caseTenant: "Ordinary tenancy : €1,850/month, natural person",
     caseTenantBody: "No trigger: below the €10,000/month threshold, no cash, natural person.",
@@ -2598,7 +2601,7 @@ export const en: Dict = {
 
   contrats: {
     title: "Templates & contracts",
-    subtitle: "The cabinet's contracts, the validated templates that produce them, and the signature journey down to the lease sealed in the register.",
+    subtitle: "Your contracts, the templates that produce them and the progress of signatures.",
     heroTitle: "Running contracts",
     draftsOne: "{n} dossier in progress",
     draftsMany: "{n} dossiers in progress",

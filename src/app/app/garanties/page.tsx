@@ -1,7 +1,7 @@
 import Link from "next/link";
 import PropertyFilter, { lotsOf, withProperty } from "@/components/gestion/PropertyFilter";
 import { Badge, Card, PageHeader, EmptyState } from "@/components/pro/ui";
-import { LegalNote, MetaBadge, Panel } from "@/components/gestion/bits";
+import { IconWell, LegalNote, MetaBadge, Panel } from "@/components/gestion/bits";
 import { DepositLineActions, DepositReceive, DepositSettlementActions } from "@/components/gestion/DepositActions";
 import GenerateDocument from "@/components/gestion/GenerateDocument";
 import { getDemo, isSampleData } from "@/lib/demo";
@@ -273,23 +273,24 @@ export default async function GarantiesPage({ searchParams }: { searchParams: Pr
                 const facts = leaseFacts(dep.leaseId);
                 return (
                   <li key={dep.id} className="py-3" data-deposit={dep.id}>
-                    <div className="flex items-center gap-3">
+                    <div className="flex items-center gap-3.5">
+                      <IconWell name="shield-check" tone={dep.status === "pending" ? "amber" : "brand"} />
                       <div className="min-w-0 flex-1">
                         {facts.live ? (
                           <Link
                             href={`/app/baux/${dep.leaseId}`}
-                            className="block truncate text-sm font-semibold text-ink hover:text-brand-700 max-sm:leading-10"
+                            className="block text-sm font-semibold text-ink hover:text-brand-700 max-sm:py-2"
                           >
                             {facts.label}
                           </Link>
                         ) : (
-                          <p className="block truncate text-sm font-semibold text-ink">{facts.label}</p>
+                          <p className="block text-sm font-semibold text-ink">{facts.label}</p>
                         )}
-                        <p className="truncate text-xs text-ink-soft">
+                        <p className="text-xs text-ink-soft">
                           {facts.tenant} · {formLabels[dep.form]}
                         </p>
                       </div>
-                      <div className="flex shrink-0 flex-col items-end gap-1 sm:flex-row sm:items-center sm:gap-3">
+                      <div className="flex shrink-0 flex-col items-end gap-1">
                         <span className="tabular-nums text-sm font-semibold text-ink">{euros(dep.amountCents, locale)}</span>
                         <MetaBadge meta={statusMeta[dep.status]} />
                       </div>

@@ -8,6 +8,24 @@ export function MetaBadge({ meta }: { meta: Meta }) {
   return <Badge className={meta.color}>{meta.label}</Badge>;
 }
 
+const WELL_TONE = {
+  brand: "bg-brand-50 text-brand-700",
+  quiet: "bg-sand-100 text-ink-soft",
+  amber: "bg-amber-50 text-amber-700",
+  red: "bg-red-50 text-red-700",
+  green: "bg-emerald-50 text-emerald-700",
+} as const;
+export type WellTone = keyof typeof WELL_TONE;
+
+/** The symbol that opens a row: one icon in a tinted well, the tint saying how the row stands. */
+export function IconWell({ name, tone = "brand", className }: { name: IconName; tone?: WellTone; className?: string }) {
+  return (
+    <span className={"grid h-10 w-10 shrink-0 place-items-center rounded-2xl " + WELL_TONE[tone] + (className ? " " + className : "")} aria-hidden>
+      <Icon name={name} size={19} />
+    </span>
+  );
+}
+
 /** Panel with the standard card heading. */
 export function Panel({
   title,

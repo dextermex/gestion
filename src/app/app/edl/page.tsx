@@ -1,7 +1,7 @@
 import Link from "next/link";
 import PropertyFilter, { lotsOf, withProperty } from "@/components/gestion/PropertyFilter";
 import { Badge, Card, EmptyState, PageHeader } from "@/components/pro/ui";
-import { MetaBadge } from "@/components/gestion/bits";
+import { IconWell, MetaBadge } from "@/components/gestion/bits";
 import { getDemo } from "@/lib/demo";
 import { edlStatusMeta, formatDate } from "@/lib/types";
 import { getI18n } from "@/lib/i18n";
@@ -65,6 +65,8 @@ export default async function EdlPage({ searchParams }: { searchParams: Promise<
               {rows.map((e) => (
                 <tr key={e.id} className="border-b border-sand-50 last:border-0 hover:bg-sand-50/50">
                   <td className="px-4 py-3">
+                    <span className="flex items-center gap-3.5">
+                    <IconWell name={e.kind === "exit" ? "arrow-out" : e.kind === "entry" ? "arrow-in" : "camera"} tone={e.status === "draft" ? "quiet" : "brand"} />
                     {sheets.has(e.leaseId) ? (
                       <Link
                         href={`/app/baux/${e.leaseId}?onglet=edl`}
@@ -75,6 +77,7 @@ export default async function EdlPage({ searchParams }: { searchParams: Promise<
                     ) : (
                       <span className="font-semibold text-ink">{e.unitLabel || d.common.none}</span>
                     )}
+                    </span>
                   </td>
                   <td className="px-3 py-3 text-xs text-ink-soft" data-label={d.edl.colKind}>{KIND[e.kind]}</td>
                   <td className="px-3 py-3 text-right text-xs tabular-nums text-ink" data-label={d.edl.colDate}>
