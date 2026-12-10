@@ -1233,6 +1233,8 @@ export const de: Dict = {
     photoChoose: "Foto auswählen",
     photoRemove: "Foto entfernen",
     photoNone: "Kein Foto",
+    coverAdd: "Foto hinzufügen",
+    coverSending: "Foto wird gesendet",
     payerAdd: "Dieses Konto hinzufügen",
     payerNone: "Kein Zahlerkonto hinterlegt.",
     remove: "Entfernen",

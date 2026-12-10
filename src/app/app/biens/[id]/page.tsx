@@ -2,6 +2,7 @@ import { notFound, redirect } from "next/navigation";
 import { Icon } from "@/components/pro/icons";
 import PropertyPhoto from "@/components/gestion/PropertyPhoto";
 import ModifyMenu from "@/components/gestion/ModifyMenu";
+import CoverAdd from "@/components/gestion/CoverAdd";
 import BackLink from "@/components/gestion/BackLink";
 import { propertyMenu } from "@/lib/gestion/property-menu";
 import { dossierOf } from "@/lib/gestion/dossier";
@@ -102,13 +103,16 @@ export default async function BienDetailPage({
           (`contents`) so its two children can take their places; above `sm` the layout is
           the one declared. */}
       <div className="mb-5 grid grid-cols-1 gap-5 lg:grid-cols-[minmax(0,22rem)_1fr]">
-        <div className={`aspect-[4/3] w-full overflow-hidden rounded-2xl max-sm:order-last max-sm:aspect-[16/9] ${p.photoUrl ? "" : "max-sm:hidden"}`} data-cover>
+        <div className={`aspect-[4/3] w-full overflow-hidden rounded-2xl max-sm:order-last max-sm:aspect-[16/9] relative ${p.photoUrl ? "" : "max-sm:hidden"}`} data-cover>
           <PropertyPhoto
             url={p.photoUrl}
             kind={card.kind}
+            cover={card.cover}
+            plate
             alt={fmt(d.biens.photoAlt, { property: p.name })}
             rounded="rounded-2xl"
           />
+          {!p.photoUrl && <CoverAdd propertyId={p.id} labels={{ add: d.modify.coverAdd, sending: d.modify.coverSending, failed: d.modify.failed }} />}
         </div>
         <div className="@container min-w-0 max-sm:flex max-sm:flex-col">
           <div className="flex flex-wrap items-start justify-between gap-3 max-sm:contents">
