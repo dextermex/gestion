@@ -2,7 +2,8 @@ import type { DemoData } from "@/lib/demo";
 import type { DemoLease, DemoProperty, DemoRentPeriod, DemoUnit } from "@/lib/demo/data";
 import { addMonths, diffDays } from "@/domain/dates";
 import { effectiveLeaseStatus, isOverdue } from "@/lib/gestion/ledger";
-import { isLettable, kindOf, type PropertyKind } from "@/lib/gestion/portfolio";
+import { isLettable, kindOf, propertyCover, unitCover, type PropertyKind } from "@/lib/gestion/portfolio";
+import type { Cover } from "@/lib/gestion/cover";
 
 /**
  * Loyers, read by rental unit.
@@ -75,6 +76,8 @@ export interface UnitBook {
   photoThumbUrl: string | null;
   /** What the placeholder draws when there is no photograph. */
   kind: PropertyKind;
+  /** The drawing itself: the property's, or the lot's own inside a building. */
+  cover: Cover;
   /** The tenancy the line speaks for: the one in force, else the last one that still owes. */
   lease: DemoLease;
   tenantNames: string[];
@@ -176,6 +179,16 @@ export function buildRentBook(demo: Pick<DemoData, "TODAY" | "LEASES" | "UNITS" 
     if (list) list.push(u);
     else unitsOf.set(u.propertyId, [u]);
   }
+  // One drawing per property, worked out once; a lot in a building of several lots carries its own.
+  const coverOfProperty = new Map<string, Cover>();
+  const coverFor = (property: DemoProperty, unit: DemoUnit): Cover => {
+    let cover = coverOfProperty.get(property.id);
+    if (!cover) {
+      cover = propertyCover(property, unitsOf.get(property.id) ?? [unit]);
+      coverOfProperty.set(property.id, cover);
+    }
+    return (lettableCount.get(property.id) ?? 0) <= 1 ? cover : unitCover(cover, unit);
+  };
 
   const books: UnitBook[] = [];
   for (const [unitId, leases] of leasesByUnit) {
@@ -229,6 +242,7 @@ export function buildRentBook(demo: Pick<DemoData, "TODAY" | "LEASES" | "UNITS" 
       photoUrl: unit.photoUrl ? unit.photoUrl : (property.photoUrl ?? null),
       photoThumbUrl: (unit.photoUrl ? unit.photoThumbUrl : property.photoThumbUrl) ?? null,
       kind: kindOf(property, unitsOf.get(property.id) ?? [unit]),
+      cover: coverFor(property, unit),
       lease: own.lease,
       tenantNames: own.tenantNames,
       live: own.live,

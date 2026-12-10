@@ -1,5 +1,7 @@
 import Link from "next/link";
 import { Badge, PageHeader, EmptyState } from "@/components/pro/ui";
+import { buttonClass } from "@/components/pro/button-class";
+import { Icon } from "@/components/pro/icons";
 import QuerySelect from "@/components/gestion/QuerySelect";
 import { MetaBadge, Panel } from "@/components/gestion/bits";
 import { getDemo } from "@/lib/demo";
@@ -139,7 +141,16 @@ export default async function ConformitePage({ searchParams }: { searchParams: P
   // this screen is the full calendar Aujourd'hui opens, nothing else.
   return (
     <div>
-      <PageHeader title={d.conformite.title} subtitle={d.conformite.subtitle} />
+      <PageHeader
+        title={d.conformite.title}
+        subtitle={d.conformite.subtitle}
+        actions={
+          <Link href="/app/conformite/score" className={buttonClass("secondary", "md")} data-score-link>
+            <Icon name="shield-check" size={16} />
+            {d.score.matrixTitle}
+          </Link>
+        }
+      />
 
       <div className="mx-auto max-w-3xl">
           {(PROPERTIES.length > 1 || property) && (
