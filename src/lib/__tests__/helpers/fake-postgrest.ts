@@ -1239,6 +1239,8 @@ class FakeQuery implements PromiseLike<Result> {
           }
           if (this.rangeFrom !== null && this.rangeTo !== null) rows = rows.slice(this.rangeFrom, this.rangeTo + 1);
           if (this.limitN !== null) rows = rows.slice(0, this.limitN);
+          // One answer carries at most a thousand rows, whatever was asked: the API's own bound.
+          rows = rows.slice(0, 1000);
           const shaped = this.shaped(rows.map((r) => ({ ...r })));
           return this.wantCount ? { ...shaped, count: total } : shaped;
         }
