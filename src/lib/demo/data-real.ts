@@ -242,16 +242,14 @@ export async function buildRealDataFrom(
     }
     return { rows: (data as unknown as Row[]) ?? [], total: count ?? 0 };
   };
-  /** The whole register's class, seal and clocks, one light row per piece, and its exact count. */
+  /**
+   * The whole register's class, seal and clocks, one light row per piece. Read
+   * in pages like any register longer than one answer, so the shelves are
+   * counted over every piece and never over the first answer alone.
+   */
   const readDocumentFacts = async (): Promise<{ rows: Row[]; total: number }> => {
-    const base = g.from("documents").select("class,sealed,retention_until,created_at", { count: "exact" }).eq("org_id", oid) as unknown as Narrow;
-    const { data, error, count } = await base.order("created_at", { ascending: false }).range(0, CAP - 1);
-    if (error) {
-      console.error("gestion documents summary read failed:", error.code, error.message);
-      markFailed("documents", error);
-      return { rows: [], total: 0 };
-    }
-    return { rows: (data as unknown as Row[]) ?? [], total: count ?? 0 };
+    const rows = await q("documents", "class,sealed,retention_until,created_at");
+    return { rows, total: rows.length };
   };
   /**
    * One property's pieces, read whole and newest first: those hanging off the

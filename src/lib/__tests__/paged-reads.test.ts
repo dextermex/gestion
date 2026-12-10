@@ -139,3 +139,21 @@ describe("the pieces produced for a whole portfolio", () => {
     expect(seen.asked("generated_documents")).toBeLessThanOrEqual(6);
   });
 });
+
+describe("a register of more pieces than one answer carries", () => {
+  it("counts every shelf over the whole register", async () => {
+    const db = new FakeDb(isoToday());
+    seedProperty(db);
+    for (let i = 0; i < 1500; i += 1) {
+      db.insertRow("documents", { org_id: ORG, class: i < 1200 ? "lease" : "invoice", retention_class: "accounting_10y", name: `piece-${i}.pdf`, storage_path: `${ORG}/documents/piece-${i}.pdf`, sealed: i % 3 === 0 });
+    }
+
+    const data = await buildRealDataFrom(db.client(), org, async () => new Map());
+
+    expect(data.DEGRADED).toEqual([]);
+    expect(data.DOCUMENT_SUMMARY.total).toBe(1500);
+    expect(data.DOCUMENT_SUMMARY.byGroup.tenancy).toBe(1200);
+    expect(data.DOCUMENT_SUMMARY.byGroup.money).toBe(300);
+    expect(data.DOCUMENT_SUMMARY.sealed).toBe(500);
+  });
+});
