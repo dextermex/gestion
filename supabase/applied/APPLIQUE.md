@@ -633,3 +633,18 @@ décompte, les retenues d'une garantie, les photos d'un état des lieux, les
 recommandés, les relances et les relevés par date). Elle ne lit ni n'écrit
 aucune ligne, ne change aucune structure, aucune policy, aucun droit. Les
 quinze index sont présents en production.
+
+## 0041 · les dossiers du registre des documents (à appliquer, pas encore en production)
+
+`0041_dossiers.sql` ajoute la table `gestion.document_folders` (les dossiers
+que le cabinet crée, quatre niveaux au plus), la colonne facultative
+`gestion.documents.folder_id`, deux fonctions de garde et leurs triggers.
+Tout est additif : aucune ligne existante n'est lue ni modifiée, aucune
+policy existante ne change. La marche arrière est écrite en tête du fichier.
+
+Elle n'est pas appliquée en production : elle attend l'accord du
+propriétaire et une copie préalable, comme les précédentes. D'ici là,
+l'application lit le registre comme avant : sans la table, la page Documents
+ne propose ni dossiers ni matrice de rangement par dossier, et rien n'échoue
+(`FOLDERS_READY` dans `src/lib/demo/data-real.ts`). La base de test de la CI
+l'applique, comme chaque fichier de ce dossier.

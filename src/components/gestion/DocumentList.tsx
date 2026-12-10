@@ -40,6 +40,9 @@ export interface DocumentRow {
   klass: string;
   /** Filed by the desk and unsealed: its class can change and it can be taken out. */
   editable: boolean;
+  /** The folder the desk filed it in, and how it reads; none when it is only on its shelf. */
+  folderId?: string | null;
+  folderLabel?: string | null;
 }
 
 export interface ListLabels {
@@ -72,6 +75,9 @@ export interface ListLabels {
   removeConfirm: string;
   removeInUse: string;
   editFailed: string;
+  folder: string;
+  folderNone: string;
+  fileInFolder: string;
 }
 
 export default function DocumentList({
@@ -79,6 +85,8 @@ export default function DocumentList({
   labels,
   writable = false,
   classes = [],
+  folders = [],
+  view = "list",
 }: {
   rows: DocumentRow[];
   labels: ListLabels;
@@ -86,6 +94,10 @@ export default function DocumentList({
   writable?: boolean;
   /** The shelves a piece may be put on. */
   classes?: Array<{ value: string; label: string }>;
+  /** The folders a piece may be filed in, in reading order. */
+  folders?: Array<{ id: string; label: string }>;
+  /** Lines with their columns, or tiles. */
+  view?: "list" | "grid";
 }) {
   const router = useRouter();
   const [open, setOpen] = useState<DocumentRow | null>(null);
@@ -95,6 +107,8 @@ export default function DocumentList({
   const [shareError, setShareError] = useState<string | null>(null);
   const sharedOf = (r: DocumentRow): boolean | null => (r.id in sharedNow ? sharedNow[r.id] : r.shared);
   const [klass, setKlass] = useState("");
+  const [folderId, setFolderId] = useState("");
+  const [filing, setFiling] = useState(false);
   const [confirming, setConfirming] = useState(false);
   const [editing, setEditing] = useState(false);
   const [editError, setEditError] = useState<string | null>(null);
@@ -102,6 +116,7 @@ export default function DocumentList({
   const show = (r: DocumentRow | null) => {
     setOpen(r);
     setKlass(r?.klass ?? "");
+    setFolderId(r?.folderId ?? "");
     setConfirming(false);
     setShareError(null);
     setEditError(null);
@@ -124,6 +139,23 @@ export default function DocumentList({
     setConfirming(false);
   };
 
+  /** The piece put in another folder, or taken out of its folder. Its type and its seal are untouched. */
+  const file = async (r: DocumentRow) => {
+    setEditError(null);
+    setFiling(true);
+    try {
+      const res = await callJson(`/api/documents/${encodeURIComponent(r.id)}`, "PATCH", { folderId: folderId || null }, "/app/documents");
+      if (!res) return;
+      if (res.ok) {
+        show(null);
+        router.refresh();
+      } else setEditError(labels.editFailed);
+    } catch {
+      setEditError(labels.editFailed);
+    }
+    setFiling(false);
+  };
+
   const share = async (r: DocumentRow, next: boolean) => {
     setShareError(null);
     setSharing(true);
@@ -143,7 +175,23 @@ export default function DocumentList({
 
   return (
     <>
-      <div className="table-scroll crm-doc-table">
+      {view === "grid" ? (
+        <ul className="doc-grid" data-documents-view="grid">
+          {rows.map((r) => (
+            <li key={r.id} className="min-w-0">
+              <button type="button" className="doc-card tactile" onClick={() => show(r)} data-document-row={r.id} aria-label={`${labels.details} : ${r.name}`}>
+                <span className={"crm-doc-icon" + (r.sealed ? " is-sealed" : "")} aria-hidden>
+                  <Icon name={r.sealed ? "lock" : "documents"} size={18} />
+                </span>
+                <span className="doc-card-name">{r.name}</span>
+                <span className="doc-card-sub">{[r.classLabel, r.addedLabel].join(" · ")}</span>
+                <span className="doc-card-sub">{[r.relatedLabel, r.sizeLabel].filter(Boolean).join(" · ")}</span>
+              </button>
+            </li>
+          ))}
+        </ul>
+      ) : (
+      <div className="table-scroll crm-doc-table" data-documents-view="list">
         <table className="w-full text-sm">
           <thead>
             <tr className="border-b border-sand-100 text-left text-ink-soft">
@@ -210,6 +258,8 @@ export default function DocumentList({
         </table>
       </div>
 
+      )}
+
       <Modal
         open={open !== null}
         onClose={() => show(null)} title={open?.name ?? ""} closeLabel={labels.close}>
@@ -227,6 +277,12 @@ export default function DocumentList({
             <dl>
               <dt>{labels.related}</dt>
               <dd>{open.relatedLabel || labels.relatedNone}</dd>
+              {open.folderLabel && (
+                <>
+                  <dt>{labels.folder}</dt>
+                  <dd>{open.folderLabel}</dd>
+                </>
+              )}
               <dt>{labels.added}</dt>
               <dd>{open.addedLabel}</dd>
               <dt>{labels.size}</dt>
@@ -263,6 +319,24 @@ export default function DocumentList({
                     {shareError}
                   </p>
                 )}
+              </div>
+            )}
+            {writable && folders.length > 0 && (
+              <div className="mt-4 flex flex-wrap items-end gap-2" data-document-filing>
+                <label className="min-w-0 flex-1 text-sm">
+                  <span className="mb-1 block font-semibold text-ink-soft">{labels.folder}</span>
+                  <Select value={folderId} onChange={(e) => setFolderId(e.target.value)} disabled={filing}>
+                    <option value="">{labels.folderNone}</option>
+                    {folders.map((f) => (
+                      <option key={f.id} value={f.id}>
+                        {f.label}
+                      </option>
+                    ))}
+                  </Select>
+                </label>
+                <Button size="sm" variant="secondary" loading={filing} disabled={folderId === (open.folderId ?? "")} onClick={() => void file(open)}>
+                  {labels.fileInFolder}
+                </Button>
               </div>
             )}
             {writable && open.editable && (

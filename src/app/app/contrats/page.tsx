@@ -205,7 +205,7 @@ export default async function ContratsPage() {
               <span style={{ width: `${slots > 0 ? Math.round((validated / slots) * 100) : 0}%` }} />
             </div>
           </div>
-          <Link href="/app/reglages#modeles" className="crm-metric-action">
+          <Link href="/app/reglages/modeles" className="crm-metric-action">
             {d.contrats.templatesAction}
             <Icon name="chevron-right" size={15} />
           </Link>
@@ -347,7 +347,7 @@ export default async function ContratsPage() {
         title={d.contrats.templatesListTitle}
         className="mt-5"
         action={
-          <Link href="/app/reglages#modeles" className="crm-contract-link">
+          <Link href="/app/reglages/modeles" className="crm-contract-link">
             {d.contrats.templatesAction}
           </Link>
         }

@@ -5,7 +5,7 @@ import { DOCUMENT_CLASSES, type DocumentClass } from "@/lib/gestion/documents-ru
 
 /**
  * The register's housekeeping for one piece of the active workspace:
- * renamed or put on another shelf (PATCH), or taken out with its file when
+ * renamed, put on another shelf or filed in a folder (PATCH), or taken out with its file when
  * it was filed by mistake (DELETE). What is sealed, produced by the
  * application, or named by a work order, a retention or a bill stays.
  */
@@ -19,7 +19,8 @@ export async function PATCH(req: NextRequest, { params }: { params: Promise<{ id
   const name = typeof body.name === "string" ? body.name.slice(0, 200) : undefined;
   const klass = typeof body.class === "string" ? body.class : undefined;
   if (klass !== undefined && !DOCUMENT_CLASSES.includes(klass as DocumentClass)) return NextResponse.json({ error: "invalid", field: "class" }, { status: 400 });
-  const result = await reclassDocument(ctx, id, { name, klass: klass as DocumentClass | undefined });
+  const folderId = body.folderId === null ? null : typeof body.folderId === "string" && body.folderId !== "" ? body.folderId.slice(0, 64) : undefined;
+  const result = await reclassDocument(ctx, id, { name, klass: klass as DocumentClass | undefined, folderId });
   if ("error" in result) return NextResponse.json({ error: result.error }, { status: STATUS[result.error] });
   return NextResponse.json({ ok: true, ...result });
 }

@@ -108,6 +108,8 @@ test("settings: nothing is produced before the templates are validated and the l
 
   await page.goto("/app/reglages");
   await expect(page.locator("[data-settings-incomplete]")).toBeVisible();
+  // The templates have a section of their own in Paramètres.
+  await page.goto("/app/reglages/modeles");
   await expect(page.locator("[data-template]")).toHaveCount(KINDS.length);
   await expect(page.locator('[data-template-status="validated"]')).toHaveCount(0);
   // The preview: the wording with fictitious values, as a PDF; no template in another language, no unknown kind.
@@ -142,7 +144,11 @@ test("settings: nothing is produced before the templates are validated and the l
   expect(await noIdentity.json()).toMatchObject({ error: "settings_incomplete", missing: ["legalName", "address", "payment"] });
 
   // The form: an IBAN that fails its check is refused by name; the rest is saved and read back.
+  await page.goto("/app/reglages");
   const form = page.locator("#settings-form");
+  // Nothing is filled in yet: each line offers to add it, and its card opens in place.
+  await expect(form.locator('[data-settings-add="legalName"]')).toBeVisible();
+  for (const group of ["identity", "address", "contact", "payment", "contract"]) await form.locator(`[data-settings-edit="${group}"]`).click();
   await form.getByLabel("Nom ou raison sociale").fill("Nora Kremer");
   await form.getByLabel("Signataire").fill("Nora Kremer");
   await form.getByLabel("Rue", { exact: true }).fill("Rue de Bonnevoie");
@@ -170,11 +176,17 @@ test("settings: nothing is produced before the templates are validated and the l
   await expect(form.getByRole("status")).toContainText("Réglages enregistrés.");
   await page.reload();
   await expect(page.locator("[data-settings-incomplete]")).toHaveCount(0);
-  await expect(page.locator("#settings-form").getByLabel("IBAN du compte à payer")).toHaveValue("LU280019400644750000");
-  await expect(page.locator("#settings-form").getByLabel("Nom ou raison sociale")).toHaveValue("Nora Kremer");
-  await expect(page.locator("#settings-form").getByLabel("Le bailleur est")).toHaveValue("natural");
-  await expect(page.locator("#settings-form").getByLabel("Lieu de naissance")).toHaveValue("Esch-sur-Alzette");
+  // Read back as lines, the IBAN in fours; opened again, the card holds what was saved.
+  await expect(form.locator('[data-settings-value="iban"]')).toHaveText("LU28 0019 4006 4475 0000");
+  await expect(form.locator('[data-settings-value="legalName"]')).toHaveText("Nora Kremer");
+  await expect(form.locator('[data-settings-value="lessorBirthPlace"]')).toHaveText("Esch-sur-Alzette");
+  await expect(form.locator("[data-settings-savebar]")).toHaveCount(0);
+  await form.locator('[data-settings-edit="payment"]').click();
+  await form.locator('[data-settings-edit="contract"]').click();
+  await expect(form.getByLabel("IBAN du compte à payer")).toHaveValue("LU280019400644750000");
+  await expect(form.getByLabel("Le bailleur est")).toHaveValue("natural");
   // The base's own journal: the settings and the validations, written by this account.
+  await page.goto("/app/reglages/historique");
   await expect(page.locator('[data-journal-entry="workspace_settings"]').first()).toBeVisible();
   await expect(page.locator('[data-journal-entry="template_validations"]').first()).toBeVisible();
   await expect(page.locator("[data-journal]")).toContainText("Nora Kremer");
@@ -407,7 +419,7 @@ test("the register lists what was produced, by kind and fingerprint; the journal
   await expect(row).toContainText("Empreinte SHA-256");
   await expect(row).toContainText(houseName);
   await expect(row).toContainText("Bail");
-  await page.goto("/app/reglages");
+  await page.goto("/app/reglages/historique");
   await expect(page.locator('[data-journal-entry="documents"]').first()).toBeVisible();
   await expect(page.locator('[data-journal-entry="edl_sessions"]').first()).toBeVisible();
   await expect(page.locator('[data-journal-entry="edl_media"]').first()).toBeVisible();

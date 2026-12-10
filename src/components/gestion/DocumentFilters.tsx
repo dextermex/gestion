@@ -19,7 +19,7 @@ export interface FilterLabels {
   groups: Array<{ value: string; label: string }>;
 }
 
-export default function DocumentFilters({ group, q, purge, labels, shelf = true, property = "" }: { group: string; q: string; purge: boolean; labels: FilterLabels; /** The shelf as a select; off where the page shows the shelves as folders. */ shelf?: boolean; /** The property the register is narrowed to: kept by every search and reset. */ property?: string }) {
+export default function DocumentFilters({ group, q, purge, labels, shelf = true, property = "", keep = {} }: { group: string; q: string; purge: boolean; labels: FilterLabels; /** The shelf as a select; off where the page shows the shelves as folders. */ shelf?: boolean; /** The property the register is narrowed to: kept by every search and reset. */ property?: string; /** What the address keeps besides (the open folder, the tiles view). */ keep?: Record<string, string> }) {
   const router = useRouter();
   const [text, setText] = useState(q);
 
@@ -31,6 +31,7 @@ export default function DocumentFilters({ group, q, purge, labels, shelf = true,
     if (words) params.set("q", words);
     if (purge) params.set("vue", "purge");
     if (property) params.set("bien", property);
+    for (const [k, v] of Object.entries(keep)) if (v) params.set(k, v);
     const qs = params.toString();
     router.push(`/app/documents${qs ? `?${qs}` : ""}`);
   };

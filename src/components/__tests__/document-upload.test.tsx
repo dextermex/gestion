@@ -136,6 +136,27 @@ describe("the register's upload dialog", () => {
     expect(refresh).toHaveBeenCalled();
   });
 
+  it("keeps its confirmation when the page moves the control: the first piece of a register takes it from the empty card to the header", async () => {
+    stubFetch(() => ({ status: 201, body: { id: "d-1" } }));
+    const dialog = await openDialog(false);
+    await choose(pdf("quittance.pdf"));
+    const save = Array.from(dialog.querySelectorAll("button")).find((b) => b.textContent === fr.documents.save)!;
+    await act(async () => save.click());
+    const said = () => Array.from(document.querySelectorAll("[role=status]")).some((n) => n.textContent === fr.documents.saved);
+    expect(said()).toBe(true);
+    // The page comes back with the control somewhere else: another instance, the same notice.
+    await act(async () => root.unmount());
+    expect(said()).toBe(false);
+    root = createRoot(host);
+    const { default: DocumentUpload } = await import("@/components/gestion/DocumentUpload");
+    await act(async () =>
+      root.render(
+        <DocumentUpload classes={classes} properties={[]} leases={[]} writable sampleNote={null} labels={{ ...fr.documents, close: fr.common.close }} recognition={false} locale="fr" />,
+      ),
+    );
+    expect(said()).toBe(true);
+  });
+
   it("does not share a piece of a property, whatever was ticked before", async () => {
     const calls = stubFetch(() => ({ status: 201, body: { id: "d-1" } }));
     const dialog = await openDialog(false);
