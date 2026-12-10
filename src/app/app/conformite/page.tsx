@@ -1,7 +1,8 @@
 import Link from "next/link";
 import { Badge, PageHeader, EmptyState } from "@/components/pro/ui";
 import QuerySelect from "@/components/gestion/QuerySelect";
-import { MetaBadge, Panel } from "@/components/gestion/bits";
+import { IconWell, MetaBadge, Panel, type WellTone } from "@/components/gestion/bits";
+import type { IconName } from "@/components/pro/icons";
 import { getDemo } from "@/lib/demo";
 import { deadlineStatusMeta, formatDate, formatNumber } from "@/lib/types";
 import { getI18n } from "@/lib/i18n";
@@ -17,8 +18,35 @@ import {
   syndicMandateDeadline,
   vacancyClock,
   type Deadline,
+  type DeadlineKind,
+  type DeadlineStatus,
 } from "@/domain/compliance/deadlines";
 import { getParamValue } from "@/domain/legal/params";
+import { groupDeadlines } from "@/lib/gestion/deadline-groups";
+
+/** The symbol of each kind of deadline, and the tint of each state. */
+const KIND_ICON: Record<DeadlineKind, IconName> = {
+  cpe_expiry: "gauge",
+  commune_arrival_declaration: "id",
+  commune_departure_declaration: "id",
+  smoke_detector_check: "bell",
+  rc_locative_renewal: "shield-check",
+  manager_pi_insurance: "shield-check",
+  syndic_mandate_expiry: "properties",
+  ag_convocation: "calendar",
+  boiler_service: "settings",
+  decompte_issuance: "euro",
+  deposit_first_tranche: "euro",
+  deposit_balance: "euro",
+  deposit_justification: "documents",
+  renewal_request_window: "contract",
+  landlord_answer: "mail",
+  preemption_window: "contract",
+  defect_window_end: "key",
+  inol_vacancy_trigger: "home",
+  licence_expiry: "shield-check",
+};
+const STATUS_TONE: Record<DeadlineStatus, WellTone> = { overdue: "red", due_soon: "amber", upcoming: "brand", done: "green" };
 
 /** Deadline label from its stable kind — never from the engine's English label. */
 function deadlineLabel(d: Dict, dl: Deadline, today: string, what?: string): string {
@@ -130,6 +158,10 @@ export default async function ConformitePage({ searchParams }: { searchParams: P
     .map((x) => ({ ...x, status: deadlineStatus(x.dl, TODAY, x.done) }))
     .sort((a, b) => (a.dl.dueAt < b.dl.dueAt ? -1 : 1));
 
+  // What to act on first, then what is ahead, then what is done.
+  const GROUP_TITLE = { act: d.conformite.groupAct, upcoming: d.conformite.groupUpcoming, done: d.conformite.groupDone };
+  const groups = groupDeadlines(sorted).map((g) => ({ ...g, title: GROUP_TITLE[g.key] }));
+
   const vacantUnits = UNITS.filter((u) => u.vacantSince && (property === null || u.propertyId === property.id)).map((u) => ({
     unit: u,
     clock: vacancyClock(u.label, u.vacantSince!, TODAY),
@@ -159,38 +191,45 @@ export default async function ConformitePage({ searchParams }: { searchParams: P
           )}
           <Panel title={d.conformite.calendarTitle}>
             {sorted.length === 0 && <p className="text-sm text-ink-soft">{d.conformite.calendarEmpty}</p>}
-            <ul className="divide-y divide-sand-100">
-              {sorted.map(({ dl, what, status }) => (
-                <li key={`${dl.kind}-${dl.relatedLabel}-${dl.dueAt}`} className="flex items-start gap-3 py-3">
-                  <div
-                    className={
-                      "mt-1 h-2 w-2 shrink-0 rounded-full " +
-                      (status === "overdue"
-                        ? "bg-red-500"
-                        : status === "due_soon"
-                          ? "bg-amber-500"
-                          : status === "done"
-                            ? "bg-emerald-500"
-                            : "bg-sand-300")
-                    }
-                    aria-hidden
-                  />
-                  <div className="min-w-0 flex-1">
-                    <p className="text-sm font-semibold text-ink">{deadlineLabel(d, dl, TODAY, what)}</p>
-                    <p className="text-xs text-ink-soft">
-                      {dl.relatedLabel}
-                      {deadlineBasis(d, dl, TODAY) && ` · ${deadlineBasis(d, dl, TODAY)}`}
-                    </p>
+            <div className="space-y-6">
+              {groups.map((g) => (
+                <section key={g.key} aria-labelledby={`deadlines-${g.key}`} data-deadlines={g.key}>
+                  <div className="mb-1 flex items-center gap-2.5">
+                    <h3 id={`deadlines-${g.key}`} className="text-sm font-semibold text-ink">{g.title}</h3>
+                    <span className="rounded-full border border-sand-200/80 bg-white/70 px-2 py-0.5 text-xs font-semibold tabular-nums text-ink-soft">{g.rows.length}</span>
                   </div>
-                  <div className="shrink-0 text-right">
-                    <p className="tabular-nums text-sm font-semibold text-ink">{formatDate(dl.dueAt, locale)}</p>
-                    <MetaBadge meta={statusMeta[status]} />
-                  </div>
-                </li>
+                  <ul className="divide-y divide-sand-100">
+                    {g.rows.map(({ dl, what, status }) => {
+                      const basis = deadlineBasis(d, dl, TODAY);
+                      return (
+                        <li key={`${dl.kind}-${dl.relatedLabel}-${dl.dueAt}`} className="flex items-center gap-3.5 py-3 max-sm:items-start" data-deadline={dl.kind}>
+                          <IconWell name={KIND_ICON[dl.kind]} tone={STATUS_TONE[status]} />
+                          <div className="min-w-0 flex-1">
+                            <p className="text-sm font-semibold text-ink">{deadlineLabel(d, dl, TODAY, what)}</p>
+                            <p className="text-xs text-ink-soft">
+                              {dl.relatedLabel}
+                              {basis && ` · ${basis}`}
+                            </p>
+                            {/* On a phone the date sits under the label, which keeps its width. */}
+                            <p className="mt-1.5 flex flex-wrap items-center gap-2 sm:hidden">
+                              <span className="tabular-nums text-sm font-semibold text-ink">{formatDate(dl.dueAt, locale)}</span>
+                              <MetaBadge meta={statusMeta[status]} />
+                            </p>
+                          </div>
+                          <div className="shrink-0 text-right max-sm:hidden">
+                            <p className="tabular-nums text-sm font-semibold text-ink">{formatDate(dl.dueAt, locale)}</p>
+                            <MetaBadge meta={statusMeta[status]} />
+                          </div>
+                        </li>
+                      );
+                    })}
+                  </ul>
+                </section>
               ))}
-            </ul>
+            </div>
           </Panel>
 
+          {vacantUnits.length > 0 && (
           <Panel title={d.conformite.vacancyTitle} className="mt-5">
             {vacantUnits.map(({ unit, clock }) => (
               <div key={unit.id} className="rounded-xl border border-red-200 bg-red-50/60 p-4">
@@ -210,6 +249,7 @@ export default async function ConformitePage({ searchParams }: { searchParams: P
               </div>
             ))}
           </Panel>
+          )}
       </div>
     </div>
   );

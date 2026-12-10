@@ -300,7 +300,17 @@ export default async function BiensPage({
     return (
       <div>
         <PageHeader title={d.biens.title} subtitle={d.biens.subtitle} actions={addButton} />
-        <EmptyState icon="properties" title={d.biens.emptyFirstTitle} body={d.biens.emptyFirstBody} action={addButton} />
+        <EmptyState
+          icon="properties"
+          title={d.biens.emptyFirstTitle}
+          body={d.biens.emptyFirstBody}
+          points={[
+            { icon: "properties", text: d.biens.emptyFirstPoints.lots },
+            { icon: "key", text: d.biens.emptyFirstPoints.tenant },
+            { icon: "euro", text: d.biens.emptyFirstPoints.rents },
+          ]}
+          action={addButton}
+        />
         {archivedLink}
       </div>
     );

@@ -526,7 +526,7 @@ export const lu: Dict = {
     docReceipt: "Quittance",
     docLetter: "Bréif",
     title: "Loyeren & Paiementen",
-    subtitle: "D'Loyere vum Mount: all Echeance mat Status a Solde, ofgeleet aus dem Allocatiouns-Register.",
+    subtitle: "D'Loyere vum Mount: wat bezuelt ass, wat nach aussteet a wat am Retard ass.",
     expected: "Erwaart",
     collected: "Agezunn",
     colUnit: "Unitéit · Locataire",
@@ -641,7 +641,7 @@ export const lu: Dict = {
 
   banque: {
     title: "Bank",
-    subtitle: "Automatescht Rapprochement vun de Loyeren, nëmme liesend op de Fongen. De Cabinet erkennt d'Zuelungen, hien encaisséiert se net (keng CSSF-Lizenz néideg).",
+    subtitle: "Är Konten, nëmme liesend. Morada erkennt d'Loyeren, déi erakomm sinn, a proposéiert d'Rapprochementer, ouni jee Suen ze beweegen.",
     kpiAuto: "Erkennungstaux",
     kpiAutoSub: "Zil ≥ 90 % am Reegelbetrib",
     kpiReview: "Ze préiwen",
@@ -694,7 +694,12 @@ export const lu: Dict = {
     emptyBody: "Keng Operatiounen an dëser Vue.",
     accountsTitle: "Konten",
     connectAccount: "Bankkonto verbannen",
-    connectBody: "Bankverbindung (PSD2) oder CSV-Auszuchimport. Nëmme liesen, ni Zuelungsinitiatioun.",
+    connectBody: "Morada liest Är Auszich an erkennt dran d'Loyeren, déi erakomm sinn. Nëmme liesen: vun hei kann keng Zuelung erausgoen.",
+    connectPoints: {
+      match: "D'Loyeren, déi erakommen, ginn Äre Bailen zougeuerdnet",
+      review: "Dir bestätegt d'Zuelungen, déi Morada net erkannt huet",
+      overview: "Agäng a Réckstänn op engem Écran",
+    },
     connectDone: "Demande registréiert. A Produktioun geet hei de PSD2-Consentement op.",
     retrieve: "Nei Operatiounen ofruffen",
     retrieveDone: "Flux aktuell, lescht Synchronisatioun grad elo (Demo).",
@@ -715,7 +720,7 @@ export const lu: Dict = {
     connectReturned: "Bankverbindung hiergestallt. Konten an Operatioune ginn elo ofgeruff.",
     syncFailed: "D'Ofruffe vun den Operatiounen huet net fonctionnéiert. Probéiert et gläich nach eng Kéier.",
     schemaUnexposed: "De Bankspäicher ass iwwer d'API nach net erreechbar. An Supabase ënner Settings, dann API, de Schema gestion bei Exposed schemas dobäisetzen.",
-    noAccountTitle: "Kee Bankkonto verbonnen",
+    noAccountTitle: "Verbannt Äre Bankkonto",
     searchPlaceholder: "Operatioune sichen…",
     periodLabel: "Zäitraum",
     periodAll: "Ganze Zäitraum",
@@ -767,7 +772,7 @@ export const lu: Dict = {
     docCertificate: "Wunnengsbescheinegung",
     edlReport: "Rapport",
     title: "Bailen",
-    subtitle: "All Bail wennt d'Reegele vu sengem Regime un: Wunnen oder Commerce, Garantie-Plafong, Preaviskalenner, TVA.",
+    subtitle: "Är Wunn- a Geschäftsbailen, all mat sengem Loyer, senger Garantie a sengen Echeancen.",
     tabsAria: "Sektioune vum Bail",
     tabLoyer: "Loyer & Paiementen",
     tabContrat: "Kontrakt & Dokumenter",
@@ -1458,6 +1463,11 @@ export const lu: Dict = {
     kpiRent: "Méintlech Loyeren",
     emptyFirstTitle: "Hei fänkt Äre Patrimoine un",
     emptyFirstBody: "Luet en éischt Bien un. Morada féiert Iech duerno zum Locataire, zum Bail an zur Suivi vun de Loyeren.",
+    emptyFirstPoints: {
+      lots: "Gebai, Haus oder Appartement, mat senge Loten",
+      tenant: "De Locataire an de Bail ginn duerno dem Lot zougeuerdnet",
+      rents: "D'Loyere gi vum éischte Bail u suivéiert",
+    },
     title: "Immobilien",
     subtitle: "Gebaier, Haiser a Lotten, mat hire Proprietären an de Kadasterdaten.",
     lots: "Unitéiten",
@@ -1517,7 +1527,7 @@ export const lu: Dict = {
 
   workflows: {
     title: "Aan- an Auszich",
-    subtitle: "Déi véier Parcoursen vum Loyerszyklus. All Blockage entsprécht enger gesetzlecher Reegel, kengem Versinn.",
+    subtitle: "D'Entréeën an d'Sortien, déi amgaang sinn, Schrëtt fir Schrëtt. E gespaarte Schrëtt seet, wat feelt.",
     moveInTitle: "Verlounung: vun der Annonce bis den Anzuch",
     moveInLegal: "D'Schlësseliwwergab bleift blockéiert, bis den EDL contradictoire ënnerschriwwen ass: ouni Entrée-EDL kann d'Garantie keng Schied méi decken. D'Annonce-Publikatioun verlaangt d'CPE-Klass.",
     moveOutTitle: "Sortie: vum Preavis bis den Ofschloss",
@@ -1538,7 +1548,7 @@ export const lu: Dict = {
 
   compteurs: {
     title: "Compteuren",
-    subtitle: "Keng Compteuren-API zu Lëtzebuerg: All Ofliesung leeft iwwer eng Foto mat Zäitstempel, OCR an d'Validatioun vum Locataire a vum Gestionnaire.",
+    subtitle: "D'Ofliesunge vun de Compteuren: eng datéiert Foto, de gelies Wäert, dann d'Validatioun vum Locataire an Är.",
     kpiTracked: "Suivéiert Compteuren",
     kpiPendingAck: "Acquittement amgaang",
     kpiNoReading: "Ouni Relevé",
@@ -1619,7 +1629,7 @@ export const lu: Dict = {
     decompteMetaPlain: "Locataire: {tenant}",
     noneYet: "Nach keen Décompte.",
     title: "Chargen",
-    subtitle: "Nëmmen tatsächlech entstanen, mat Rechnung beluechten Depensen am Notze vum Locataire si recuperabel. Déi legal Späre sinn net z'iwwersteieren.",
+    subtitle: "D'Décomptë vun de Chargen, Bail fir Bail: wat mat Rechnung dem Locataire verrechent gëtt, a wat beim Proprietär bleift.",
     decompteTitle: "Décompte {year} · {unit}",
     decompteMeta: "An der AG approuvéierten Copropriétéits-Décompte (Justifikatiounsvermutung) · Lot {t}/{tt} Dausendstel · Locataire: {tenant}",
     colItem: "Posten",
@@ -1632,8 +1642,8 @@ export const lu: Dict = {
     actual: "Reell recuperabel",
     balanceDue: "Solde vum Locataire ze bezuelen",
     balanceRefund: "Dem Locataire zréckzebezuelen",
-    decompteLegal: "Chargen-Sträit: Friddensgeriicht, net d'Loyers-Kommissioun. Nom Décompte proposéiert de Motor, d'Provisiounen unzepassen.",
-    blocksTitle: "Net verhandelbar Späre (Wunnen)",
+    decompteLegal: "Chargen-Sträit: Friddensgeriicht, net d'Loyers-Kommissioun. Nom Décompte proposéiert Morada, d'Provisiounen unzepassen.",
+    blocksTitle: "Ni verrechent (Wunnen)",
     blockNever: "Ni",
     blockManagement: "Gestiounsfraisen",
     blockInsurance: "Gebai-Assurance",
@@ -1642,7 +1652,7 @@ export const lu: Dict = {
     blockMeter: "Compteurslocatioun / Relevé",
     blockMajor: "Grouss Reparaturen",
     blockVetuste: "Erneierung wéinst Vétusté",
-    blocksLegal: "Dës Poste sinn net op de Wunn-Locataire refakturéierbar: D'Refakturatioun ass eng Motor-Decisioun mat senger legaler Basis.",
+    blocksLegal: "Dës Poste ginn dem Wunn-Locataire net verrechent: Morada léisst se aus dem Décompte a nennt den Text, dee gëllt.",
     regimesTitle: "Lafend Regimer · {month}",
     regimeAdvances: "Provisiounen",
     regimeForfait: "Forfait",
@@ -1650,7 +1660,7 @@ export const lu: Dict = {
 
   contacts: {
     title: "Kontakter",
-    subtitle: "Eng Persoun, méi Rollen: D'Proprietärin vum Lot 3 kann d'Locatairin vum Lot 7 sinn. Rolle sinn datéiert Verbindungen op enger eenzeger Fiche.",
+    subtitle: "Locatairen, Proprietären, Handwierker: eng Fiche pro Persoun, och wa si méi Rollen huet.",
     facetAll: "All",
     facetOwners: "Proprietären",
     facetTenants: "Locatairen",
@@ -2223,10 +2233,13 @@ export const lu: Dict = {
 
   conformite: {
     title: "Gesetzlech Fristen",
-    subtitle: "De Kalenner gëtt aus den Donnéeë generéiert, an all Echeance zitéiert hir legal Basis.",
+    subtitle: "D'Datumer, déi Dir fir Är Immobilien net verpassen däerft, all mam Text, deen en festleet.",
     calendarTitle: "Echéancëkalenner",
-    calendarEmpty: "Nach keng Echéance generéiert: si erschéngen, soubal Är Immobilien e CPE, e Syndic oder e Preavis droen.",
-    vacancyTitle: "Leerstandsauer (INOL)",
+    calendarEmpty: "Nach keng Echéance: si erschéngen, soubal Är Immobilien e CPE, e Syndic oder e Preavis droen.",
+    groupAct: "Ze maachen",
+    groupUpcoming: "Kënnt nach",
+    groupDone: "Gemaach",
+    vacancyTitle: "Eidel Wunnengen",
     vacancyRow: "{unit} : eidel zënter dem {date} ({months} Méint)",
     vacancyBadge: "6-Méint-Schwell iwwerschratt",
     vacancyBody: "Wann d'INOL-Reform kënnt: {y1} € dat éischt Joer, duerno 900 € méi pro Joer bis 7 500 €. Adoptioun bis haut net confirméiert. Den Defense-Dossier (publizéiert Annoncen, Aarbechten, kritt Offeren) gëtt elo schonn opgebaut.",
@@ -2271,13 +2284,13 @@ export const lu: Dict = {
     lagReminded: "Erënnerung an d'Conversatioun vum Bail geschéckt.",
     lagMessage: "Bonjour, Är Iwwerweisung vum {month} ass mat {paid} ukomm, dem alen Betrag. De Loyer ass zënter dem {date} {rent}: kéint Dir Ären Dauerordre upassen an den Ënnerscheed vun {shortfall} iwwerweisen? Merci.",
     title: "Indexéierung & Upassungen",
-    subtitle: "Wunnen: de gesetzleche Kalenner (24 Méint, +10 % pro Schrëtt, 5-%-Plafong vum revaloriséierte Capital investi). Commerce: déi vertraglech STATEC-IPC-Klausel. Ni ëmgedréint.",
-    residentialTitle: "Wunn-Upassungen, vun der Engine berechent",
+    subtitle: "Wat aus all Loyer ka ginn, a vu wéini un: déi gesetzlech Reegel fir d'Wunnen, d'Klausel vum Bail fir de Commerce.",
+    residentialTitle: "Wunnloyeren",
     colLease: "Bail",
     colCurrent: "Aktuelle Loyer",
     colCeiling: "5-%-Plafong",
     colProposal: "Propositioun",
-    colDecision: "Engine-Decisioun",
+    colDecision: "Wat méiglech ass",
     colActions: "Aktiounen",
     lastAdjusted: "lescht Upassung {date}",
     neverAdjusted: "ni ugepasst",
@@ -2345,7 +2358,7 @@ export const lu: Dict = {
     actRefused: "D'Aktioun ass op dësem Stadium net erlaabt.",
     actAlready: "Scho gemaach.",
     title: "Garantien",
-    subtitle: "Fënnef gesetzlech Formen, gesetzlech Aueren, an eng versionéiert Réckgab-Engine, an där all Retenue op hir EDL-Zeil, hir Foto an hir Rechnung weist.",
+    subtitle: "D'Garantien, déi Dir haalt, an d'Réckgaben, déi amgaang sinn, mat all Retenue an hirem Beleeg.",
     settlementTitle: "Réckgab amgaang · {label}",
     keysReturned: "Schlësselen den {date} zréckginn",
     deposit: "Garantie",
@@ -2522,7 +2535,7 @@ export const lu: Dict = {
 
   edl: {
     title: "États des lieux",
-    subtitle: "All État des lieux, vun der Entrée bis zur Sortie, mat Hash verséigelt. All Linn mécht de Bail op.",
+    subtitle: "D'États des lieux bei der Entrée a bei der Sortie. All Linn mécht de Bail op.",
     colUnit: "Bail",
     colKind: "Typ",
     colDate: "Datum",
@@ -2532,7 +2545,7 @@ export const lu: Dict = {
 
   assurances: {
     title: "Assurancen",
-    subtitle: "De Registre vun de Policen: Gebaier, PNO, Loyersgarantien, RC. D'Echéance huet déiselwecht Vigilance wéi de Konformitéitskalenner.",
+    subtitle: "Är Versécherungspolicen, Immobilie fir Immobilie, mat Primm an Echéance.",
     add: "Police dobäisetzen",
     colPolicy: "Police",
     colScope: "Perimeter",
@@ -2575,7 +2588,7 @@ export const lu: Dict = {
 
   aml: {
     title: "AML / KYC",
-    subtitle: "Onboarding mat zwou Vitessen: liichte Wee fir d'Mass vun de Locatairen, voll CDD automatesch ab de Schwellen. Dat richtegt Risiko läit bei de Proprietären, net de Locatairen.",
+    subtitle: "Wat d'Gesetz géint d'Geldwäsch verlaangt ze kontrolléieren, jee no Persoun a Betrag, a wou all Dossier drun ass.",
     triggersTitle: "Ausléiser, live berechent",
     caseTenant: "Gewéinlech Locatioun : 1.850 €/Mount, natierlech Persoun",
     caseTenantBody: "Keen Ausléiser: ënner der 10.000-€/Mount-Schwell, kee Boergeld, natierlech Persoun.",
@@ -2603,7 +2616,7 @@ export const lu: Dict = {
 
   contrats: {
     title: "Modeller & Kontrakter",
-    subtitle: "D'Kontrakter vum Cabinet, déi validéiert Modeller, aus deene se entstinn, an de Signaturwee bis zum Bail, dee verséigelt am Register läit.",
+    subtitle: "Är Kontrakter, d'Modeller, aus deene se entstinn, an de Stand vun den Ënnerschrëften.",
     heroTitle: "Lafend Kontrakter",
     draftsOne: "{n} Dossier am Gaang",
     draftsMany: "{n} Dossieren am Gaang",

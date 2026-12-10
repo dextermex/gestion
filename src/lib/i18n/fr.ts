@@ -535,7 +535,7 @@ export const fr = {
     docReceipt: "Quittance",
     docLetter: "Lettre",
     title: "Loyers & paiements",
-    subtitle: "Les loyers du mois : chaque échéance, son statut et son solde, dérivés du registre d'allocations.",
+    subtitle: "Les loyers du mois : ce qui est payé, ce qui reste à encaisser et ce qui est en retard.",
     expected: "Attendu",
     collected: "Encaissé",
     viewAll: "toutes les échéances",
@@ -650,7 +650,7 @@ export const fr = {
 
   banque: {
     title: "Banque",
-    subtitle: "Rapprochement automatique des loyers, en lecture seule sur les fonds. Le cabinet reconnaît les paiements, il ne les encaisse pas (aucune licence CSSF requise).",
+    subtitle: "Vos comptes, en lecture seule. Morada reconnaît les loyers reçus et propose les rapprochements, sans jamais déplacer de fonds.",
     kpiAuto: "Taux de reconnaissance",
     kpiAutoSub: "objectif ≥ 90 % en régime établi",
     kpiReview: "À vérifier",
@@ -701,7 +701,12 @@ export const fr = {
     emptyBody: "Aucune opération dans cette vue.",
     accountsTitle: "Comptes",
     connectAccount: "Connecter un compte",
-    connectBody: "Connexion bancaire (PSD2) ou import d'un relevé CSV. Lecture seule, jamais d'initiation de paiement.",
+    connectBody: "Morada lit vos relevés et y reconnaît les loyers reçus. Lecture seule : aucun paiement ne peut partir d'ici.",
+    connectPoints: {
+      match: "Les loyers reçus sont rapprochés de vos baux",
+      review: "Vous confirmez les paiements que Morada n'a pas reconnus",
+      overview: "Encaissements et retards sur un seul écran",
+    },
     connectDone: "Demande enregistrée. En production, le parcours de consentement PSD2 s'ouvre ici.",
     retrieve: "Récupérer les opérations",
     retrieveDone: "Flux à jour, dernière synchronisation à l'instant (démo).",
@@ -722,7 +727,7 @@ export const fr = {
     connectReturned: "Connexion bancaire établie. Récupération des comptes et des opérations en cours.",
     syncFailed: "La récupération des opérations n'a pas abouti. Réessayez dans un instant.",
     schemaUnexposed: "Le stockage bancaire n'est pas encore joignable par l'API. Dans Supabase, Settings puis API, ajoutez le schéma gestion aux Exposed schemas.",
-    noAccountTitle: "Aucun compte bancaire relié",
+    noAccountTitle: "Connectez votre compte bancaire",
     searchPlaceholder: "Rechercher une opération…",
     periodLabel: "Période",
     periodAll: "Toute la période",
@@ -776,7 +781,7 @@ export const fr = {
     docCertificate: "Attestation de logement",
     edlReport: "Rapport",
     title: "Baux",
-    subtitle: "Chaque bail applique les règles de son régime : habitation ou commercial, plafond de garantie, calendrier de préavis, TVA.",
+    subtitle: "Vos baux d'habitation et commerciaux, avec le loyer, la garantie et les échéances de chacun.",
     tabsAria: "Sections du bail",
     tabLoyer: "Loyer & paiements",
     tabContrat: "Contrat & documents",
@@ -1467,6 +1472,11 @@ export const fr = {
     kpiRent: "Loyers mensuels",
     emptyFirstTitle: "Votre patrimoine commence ici",
     emptyFirstBody: "Ajoutez un premier bien. Morada vous guide ensuite vers le locataire, le bail et le suivi des loyers.",
+    emptyFirstPoints: {
+      lots: "Immeuble, maison ou appartement, avec ses lots",
+      tenant: "Le locataire et le bail se rattachent ensuite au lot",
+      rents: "Les loyers se suivent dès le premier bail",
+    },
     title: "Biens",
     subtitle: "Immeubles, maisons et lots, avec leurs propriétaires et leurs données cadastrales.",
     lots: "Lots",
@@ -1526,7 +1536,7 @@ export const fr = {
 
   workflows: {
     title: "Entrées et sorties",
-    subtitle: "Les quatre parcours du cycle locatif. Chaque blocage correspond à une règle légale, pas à un oubli.",
+    subtitle: "Les mises en location et les sorties en cours, étape par étape. Une étape bloquée dit ce qui manque.",
     moveInTitle: "Mise en location : de l'annonce à l'installation",
     moveInLegal: "La remise des clés reste bloquée tant que l'EDL contradictoire n'est pas signé : sans EDL d'entrée, la garantie ne peut plus couvrir les dégâts. La publication d'annonce exige la classe CPE.",
     moveOutTitle: "Sortie : du préavis à la clôture",
@@ -1547,7 +1557,7 @@ export const fr = {
 
   compteurs: {
     title: "Compteurs",
-    subtitle: "Pas d'API compteurs au Luxembourg : chaque relevé passe par une photo horodatée, l'OCR, puis la validation du locataire et du gestionnaire.",
+    subtitle: "Les relevés de compteurs : une photo datée, la valeur lue, puis la validation du locataire et la vôtre.",
     kpiTracked: "Compteurs suivis",
     kpiPendingAck: "Acquittement en attente",
     kpiNoReading: "Sans relevé",
@@ -1628,7 +1638,7 @@ export const fr = {
     decompteMetaPlain: "Locataire : {tenant}",
     noneYet: "Aucun décompte pour l'instant.",
     title: "Charges locatives",
-    subtitle: "Seules les dépenses réellement engagées, justifiées par facture et au bénéfice du locataire sont récupérables. Les blocages légaux ne sont pas contournables.",
+    subtitle: "Les décomptes de charges, bail par bail : ce qui se refacture au locataire, facture à l'appui, et ce qui reste à la charge du bailleur.",
     decompteTitle: "Décompte {year} · {unit}",
     decompteMeta: "Décompte de copropriété approuvé en AG (présomption de justification) · lot {t}/{tt} millièmes · locataire : {tenant}",
     colItem: "Poste",
@@ -1641,8 +1651,8 @@ export const fr = {
     actual: "Réel récupérable",
     balanceDue: "Solde dû par le locataire",
     balanceRefund: "À rembourser au locataire",
-    decompteLegal: "Litige charges : justice de paix, pas la commission des loyers. Après le décompte, le moteur propose d'ajuster les provisions.",
-    blocksTitle: "Blocages non négociables (habitation)",
+    decompteLegal: "Litige charges : justice de paix, pas la commission des loyers. Après le décompte, Morada propose d'ajuster les provisions.",
+    blocksTitle: "Ce qui ne se refacture jamais (habitation)",
     blockNever: "Jamais",
     blockManagement: "Frais de gérance",
     blockInsurance: "Assurance de l'immeuble",
@@ -1651,7 +1661,7 @@ export const fr = {
     blockMeter: "Location / relevé de compteurs",
     blockMajor: "Grosses réparations",
     blockVetuste: "Renouvellement pour vétusté",
-    blocksLegal: "Ces postes ne sont pas refacturables au locataire résidentiel : la refacturation est une décision du moteur, avec sa base légale.",
+    blocksLegal: "Ces postes ne se refacturent pas au locataire d'un logement : Morada les écarte du décompte et indique le texte applicable.",
     regimesTitle: "Régimes en cours · {month}",
     regimeAdvances: "Provisions",
     regimeForfait: "Forfait",
@@ -1659,7 +1669,7 @@ export const fr = {
 
   contacts: {
     title: "Contacts",
-    subtitle: "Une personne, plusieurs rôles : la propriétaire du lot 3 peut être locataire du lot 7. Les rôles sont des liens datés sur une fiche unique.",
+    subtitle: "Locataires, propriétaires, artisans : une fiche par personne, même quand elle tient plusieurs rôles.",
     facetAll: "Tous",
     facetOwners: "Propriétaires",
     facetTenants: "Locataires",
@@ -2232,10 +2242,13 @@ export const fr = {
 
   conformite: {
     title: "Échéances légales",
-    subtitle: "Le calendrier se génère depuis les données et chaque échéance cite sa base légale.",
+    subtitle: "Les dates à ne pas manquer pour vos biens, avec le texte qui fixe chacune.",
     calendarTitle: "Calendrier des échéances",
-    calendarEmpty: "Aucune échéance générée pour l'instant : elles apparaissent dès que vos biens portent un CPE, un syndic ou un préavis.",
-    vacancyTitle: "Horloge de vacance (INOL)",
+    calendarEmpty: "Aucune échéance pour l'instant : elles apparaissent dès que vos biens portent un CPE, un syndic ou un préavis.",
+    groupAct: "À traiter",
+    groupUpcoming: "À venir",
+    groupDone: "Fait",
+    vacancyTitle: "Logements vacants",
     vacancyRow: "{unit} : vacant depuis le {date} ({months} mois)",
     vacancyBadge: "Seuil 6 mois franchi",
     vacancyBody: "Si la réforme INOL est adoptée : {y1} € la première année, puis 900 € de plus par an jusqu'à 7 500 €. Adoption non confirmée à ce jour. Le dossier de défense (annonces publiées, travaux, offres reçues) se constitue dès maintenant.",
@@ -2280,13 +2293,13 @@ export const fr = {
     lagReminded: "Rappel envoyé dans la conversation du bail.",
     lagMessage: "Bonjour, votre virement de {month} est arrivé à {paid}, l'ancien montant. Le loyer est de {rent} depuis le {date} : pourriez-vous mettre à jour votre ordre permanent et régler la différence de {shortfall} ? Merci.",
     title: "Indexation & ajustements",
-    subtitle: "Habitation : le calendrier légal (24 mois, +10 % par palier, plafond 5 % du capital investi réévalué). Commercial : la clause contractuelle IPC STATEC. Jamais l'inverse.",
-    residentialTitle: "Ajustements résidentiels, calculés par le moteur",
+    subtitle: "Ce que chaque loyer peut devenir, et à partir de quand : la règle légale pour l'habitation, la clause du bail pour le commercial.",
+    residentialTitle: "Loyers d'habitation",
     colLease: "Bail",
     colCurrent: "Loyer actuel",
     colCeiling: "Plafond 5 %",
     colProposal: "Proposition",
-    colDecision: "Décision du moteur",
+    colDecision: "Ce qui est possible",
     colActions: "Actions",
     lastAdjusted: "dernier ajustement {date}",
     neverAdjusted: "jamais ajusté",
@@ -2354,7 +2367,7 @@ export const fr = {
     actRefused: "L'action n'est pas permise à ce stade.",
     actAlready: "Déjà fait.",
     title: "Garanties locatives",
-    subtitle: "Cinq formes légales, des horloges statutaires, et un moteur de restitution versionné où chaque retenue pointe vers sa ligne d'EDL, sa photo et sa facture.",
+    subtitle: "Les garanties que vous détenez et les restitutions en cours, avec chaque retenue et son justificatif.",
     settlementTitle: "Restitution en cours · {label}",
     keysReturned: "clés rendues le {date}",
     deposit: "Garantie",
@@ -2531,7 +2544,7 @@ export const fr = {
 
   edl: {
     title: "États des lieux",
-    subtitle: "Chaque état des lieux, de l'entrée à la sortie, scellé par empreinte. Chaque ligne ouvre la fiche du bail concerné.",
+    subtitle: "Les états des lieux d'entrée et de sortie. Chaque ligne ouvre le bail concerné.",
     colUnit: "Bail",
     colKind: "Type",
     colDate: "Date",
@@ -2541,7 +2554,7 @@ export const fr = {
 
   assurances: {
     title: "Assurances",
-    subtitle: "Le registre des polices : immeubles, PNO, garanties loyers, RC. L'échéance porte la même vigilance que le calendrier de conformité.",
+    subtitle: "Vos polices d'assurance, bien par bien, avec leur prime et leur échéance.",
     add: "Ajouter une police",
     colPolicy: "Police",
     colScope: "Périmètre",
@@ -2584,7 +2597,7 @@ export const fr = {
 
   aml: {
     title: "AML / KYC",
-    subtitle: "Onboarding à deux vitesses : parcours allégé pour la masse des locataires, CDD complète auto-déclenchée sur les seuils. Le vrai risque est côté propriétaires, pas locataires.",
+    subtitle: "Ce que la loi anti-blanchiment demande de vérifier, selon la personne et le montant, et où en est chaque dossier.",
     triggersTitle: "Déclencheurs, calculés en direct",
     caseTenant: "Location ordinaire : 1 850 €/mois, personne physique",
     caseTenantBody: "Aucun déclencheur : sous le seuil de 10 000 €/mois, pas d'espèces, personne physique.",
@@ -2612,7 +2625,7 @@ export const fr = {
 
   contrats: {
     title: "Modèles & contrats",
-    subtitle: "Les contrats du cabinet, les modèles validés qui les produisent, et le parcours de signature jusqu'au bail scellé au registre.",
+    subtitle: "Vos contrats, les modèles qui les produisent et l'avancement des signatures.",
     heroTitle: "Contrats en cours",
     draftsOne: "{n} dossier en cours",
     draftsMany: "{n} dossiers en cours",
