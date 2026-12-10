@@ -3,10 +3,12 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 
 /**
  * Property photographs live in a private bucket, so what a row stores is a
- * path, never a URL. Turning paths into links is one batched call per render,
- * made with the caller's own token: the signature is short-lived and the
- * storage policy has already decided whether this account may see the object
- * at all.
+ * path, never a URL. A link is always made with the caller's own token: the
+ * signature is short-lived and the storage policy has already decided
+ * whether this account may see the object at all. The manager's screens name
+ * a photograph by the application's own address and let its route sign it
+ * when it is shown (`photoHref`, `signPhoto`); the tenant's space, which
+ * shows one home, signs its few paths in one batched call (`signMedia`).
  */
 
 export const MEDIA_BUCKET = "gestion-media";
@@ -41,26 +43,52 @@ export async function signMedia(
 /** The width of a card's render: enough for a phone's card at 2x, a fraction of an original. */
 export const THUMB_WIDTH = 640;
 
+/** A bucket path as the uploads write it: the workspace's id, then folders and a file name. Never a link, never a way up. */
+const MEDIA_PATH = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}(\/[A-Za-z0-9][A-Za-z0-9._-]*)+$/;
+export function isMediaPath(path: string): boolean {
+  return path.length <= 300 && MEDIA_PATH.test(path);
+}
+
+/** Where the application answers for a photograph: the route signs it when a screen actually shows it. */
+export const PHOTO_ROUTE = "/api/media/photo";
+
 /**
- * path -> signed render of the photograph at card size, for the cards and
- * the lists; the sheet and the viewer keep the original. The storage API
- * signs renders one path at a time, so these go out together, and a path
- * whose render could not be signed is simply absent: that card shows the
- * original, as before.
+ * path -> the application's own address for that photograph, at card size or
+ * whole. Nothing is asked of the storage here: a portfolio of several hundred
+ * photographs used to cost as many requests on every screen, whether or not
+ * a single card was looked at. The address is stable, so the browser keeps
+ * what it already fetched.
  */
-export async function signThumbnails(client: SupabaseClient, paths: string[], width = THUMB_WIDTH): Promise<Map<string, string>> {
+export function photoHref(path: string, card = false): string {
+  return `${PHOTO_ROUTE}?p=${encodeURIComponent(path)}${card ? "&v=card" : ""}`;
+}
+
+/** paths -> their addresses in the application, for the paths that are bucket paths. */
+export function photoHrefs(paths: string[], card = false): Map<string, string> {
   const out = new Map<string, string>();
-  const wanted = [...new Set(paths.filter((p) => p && !p.startsWith("http")))];
-  if (wanted.length === 0) return out;
-  const results = await Promise.allSettled(
-    wanted.map((path) =>
-      client.storage.from(MEDIA_BUCKET).createSignedUrl(path, TTL_SECONDS, {
-        transform: { width, height: Math.round((width * 3) / 4), resize: "cover", quality: 75 },
-      }),
-    ),
-  );
-  results.forEach((r, i) => {
-    if (r.status === "fulfilled" && r.value.data?.signedUrl) out.set(wanted[i], r.value.data.signedUrl);
-  });
+  for (const path of paths) if (isMediaPath(path)) out.set(path, photoHref(path, card));
   return out;
 }
+
+/**
+ * One photograph's signed link, whole or as a card-sized render, made with
+ * the caller's own token: the storage policy decides whether this account
+ * may see the object at all. Null when it may not, or when the storage does
+ * not answer.
+ */
+export async function signPhoto(client: SupabaseClient, path: string, card: boolean, width = THUMB_WIDTH): Promise<string | null> {
+  if (!isMediaPath(path)) return null;
+  try {
+    const bucket = client.storage.from(MEDIA_BUCKET);
+    const { data, error } = card
+      ? await bucket.createSignedUrl(path, TTL_SECONDS, { transform: { width, height: Math.round((width * 3) / 4), resize: "cover", quality: 75 } })
+      : await bucket.createSignedUrl(path, TTL_SECONDS);
+    if (error || !data?.signedUrl) return null;
+    return data.signedUrl;
+  } catch {
+    return null;
+  }
+}
+
+/** How long a browser may reuse the answer of the photograph route: a little less than the signature lives. */
+export const PHOTO_REUSE_SECONDS = TTL_SECONDS - 10 * 60;

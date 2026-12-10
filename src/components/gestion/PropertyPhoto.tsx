@@ -32,11 +32,14 @@ export default function PropertyPhoto({
   className?: string;
   rounded?: string;
 }) {
-  // The render is tried first; should the storage refuse it, the original is loaded instead.
+  // The render is tried first; should the storage refuse it, the original is
+  // loaded instead; should that be refused too, the drawing stands in.
   const [src, setSrc] = useState(thumbUrl ?? url);
-  if (url) {
-    // A signed storage URL, not a build-time asset: next/image would have to
-    // proxy a short-lived private link on every render.
+  const [failed, setFailed] = useState(false);
+  if (url && !failed) {
+    // The application's own address for a private photograph (its route
+    // answers with a short-lived signed link), not a build-time asset:
+    // next/image would have to proxy it on every render.
     return (
       // eslint-disable-next-line @next/next/no-img-element
       <img
@@ -46,6 +49,7 @@ export default function PropertyPhoto({
         decoding="async"
         onError={() => {
           if (src !== url) setSrc(url);
+          else setFailed(true);
         }}
         className={`${rounded} ${className} h-full w-full bg-sand-100 object-cover`}
       />
